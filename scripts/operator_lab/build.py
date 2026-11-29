@@ -26,7 +26,7 @@ def build(output:Path):
     for p in sorted((ROOT/'design/phase2').glob('*.sql')):
         if p.name[:3] in {f'{n:03}' for n in range(1,19)} and '.down.' not in p.name:copy(p,output/'schema'/p.name)
     for name in ['billing_permissions.sql','club_permissions.sql','profile_permissions.sql']:copy(ROOT/'design/phase2'/name,output/'schema'/name)
-    for name in ['seed.php','guard.php','index.php','install.py','reset.py']:copy(ROOT/'scripts/operator_lab'/name,output/name)
+    for name in ['seed.php','guard.php','finance_help.php','index.php','install.py','reset.py']:copy(ROOT/'scripts/operator_lab'/name,output/name)
     copy(ROOT/'scripts/operator_lab/lab.css',output/'site/lab.css')
     copy(ROOT/'scripts/operator_lab/lab.htaccess',output/'site/.htaccess')
     # 共有名簿の実在クラブも候補へ出さず、専用DBの架空2クラブだけで練習する。

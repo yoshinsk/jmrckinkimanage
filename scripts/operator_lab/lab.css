@@ -7,3 +7,6 @@
 .operator-guide a{color:#004d91;text-decoration:underline;display:inline-block;padding:.35rem 0}
 .operator-guide h1{font-size:1.7rem}.operator-guide h2{font-size:1.3rem}
 .operator-guide li{margin:.6rem 0}.operator-guide code{overflow-wrap:anywhere;white-space:normal}
+.operator-lab-next{border:3px solid #18598a;background:#f1f8ff;overflow-wrap:anywhere}
+.operator-lab-next code{font-size:1.15rem;font-weight:700;white-space:normal}
+.operator-lab-next .office-button{min-block-size:3rem;white-space:normal}

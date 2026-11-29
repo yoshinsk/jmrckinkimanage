@@ -38,7 +38,7 @@ def install(bundle:Path):
     marker['gate_hash']=run([PHP,'-r','echo password_hash(stream_get_contents(STDIN),PASSWORD_DEFAULT);'],data=gate.encode()).decode()
     (private/'operator-lab.json').write_text(json.dumps(marker),encoding='utf8')
     for folder in ['src','schema']:shutil.copytree(bundle/folder,private/folder)
-    for name in ['seed.php','guard.php','manifest.json','reset.py']:shutil.copyfile(bundle/name,private/name)
+    for name in ['seed.php','guard.php','finance_help.php','manifest.json','reset.py']:shutil.copyfile(bundle/name,private/name)
     public=ROOT/'httpdocs'
     cfg={'club_intake_enabled':True,'profile_corrections_enabled':False,'bank_master_enabled':False,'temporary_intake_enabled':False,'staff_role_requests_enabled':False,'license_self_service_enabled':False,'license_export_enabled':False,'insurance_intents_enabled':False,'yucho_import_enabled':False,'data_key':data_key,'db':{'dsn':f'mysql:host=127.0.0.1;dbname={DB};charset=utf8mb4','user':USER,'password':dbpass},'session':{'save_path':str(private/'sessions'),'name':'JMRC_OPERATOR_LAB','lifetime':28800,'secure':True,'legacy_session_until':'2000-01-01T00:00:00Z'}}
     # JSONからPHP配列へ変換し、設定の文字列をシェルへ埋め込まない。

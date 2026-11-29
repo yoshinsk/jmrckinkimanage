@@ -40,6 +40,10 @@ ob_start(static function(string $body):string{
         if(str_starts_with(strtolower($header),'content-type:')&&!str_contains(strtolower($header),'text/html')){return $body;}
     }
     if(!str_contains($body,'<body')){return $body;}
+    if(parse_url($_SERVER['REQUEST_URI']??'/',PHP_URL_PATH)==='/manage/club-finance.php'&&isset($GLOBALS['caps'])&&is_array($GLOBALS['caps'])){
+        require_once __DIR__.'/finance_help.php';
+        $body=operator_lab_finance_html($body,$GLOBALS['record']??null,$GLOBALS['caps']??[],$GLOBALS['error']??null,$_SERVER['REQUEST_METHOD']??'GET');
+    }
     $body=str_replace('</head>','<link rel="stylesheet" href="/lab.css"></head>',$body);
     $banner='<aside class="operator-lab-notice" role="note">操作練習専用：すべて架空データです。実在する個人情報を入力せず、実際に振り込まないでください。<a href="/">操作手順へ戻る</a></aside>';
     return preg_replace('/(<body\b[^>]*>)/i','$1'.$banner,$body,1)??$body;

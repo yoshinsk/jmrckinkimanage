@@ -1,0 +1,87 @@
+{
+  "date": "2026-11-29",
+  "scope": "portal-test.gymkinki.com only",
+  "deployment": {
+    "status": "PASS",
+    "backup": "/var/www/vhosts/portal-test.gymkinki.com/private/operator-lab-backups/finance-help-20261129T101506Z",
+    "files": {
+      "private/operator-lab/finance_help.php": {
+        "old": null,
+        "new": "789a40153e696499adcc4e9e88f36ade649e2e4230039173d74b2e817d498456",
+        "uid": 0,
+        "gid": 1004,
+        "mode": 416
+      },
+      "httpdocs/lab.css": {
+        "old": "6bc3fc916689eef49e5faf508471d91ee0d69f3dfe62191eef10d0b1a57ff7a9",
+        "new": "ce37fd17c6e44e2e4b52d0674afbf0686b693acae268645db8c8858b61f11d4e",
+        "uid": 0,
+        "gid": 0,
+        "mode": 420
+      },
+      "httpdocs/index.php": {
+        "old": "99db31ea000fc57adee33eacace32386fd0a8ad69fd0524275937c112a8d0ccb",
+        "new": "8a6afe8a24ddff5f3aa54ae34add7e7517ce7d67e883953417e22ae3882cd241",
+        "uid": 0,
+        "gid": 0,
+        "mode": 420
+      },
+      "private/operator-lab/guard.php": {
+        "old": "6f8b609e5dbc9ad0055e22c7e41fa21f99db3ed2487da7e70594d97b5c97c80f",
+        "new": "3389c7bca2a421a381b48ae265c0a20b75099bd4e03ad38d0bfc4de06e6a551f",
+        "uid": 0,
+        "gid": 1004,
+        "mode": 416
+      }
+    }
+  },
+  "tests": {
+    "php_assertions": 16,
+    "fixture_browser_assertions": 80,
+    "live_browser_assertions": 24,
+    "safety_assertions": 8,
+    "live_browser_business_posts": 0,
+    "invalid_reproduction": {
+      "status": 422,
+      "error": "入金額と取引番号を確認してください",
+      "scenario": "Japanese placeholder sent literally; invalid request only"
+    },
+    "rollback": {
+      "status": "PASS",
+      "restored_files": 4,
+      "protected_data": "unchanged",
+      "isolated_only": true
+    }
+  },
+  "preservation": {
+    "lab_business_checksums_equal": true,
+    "lab_business_counts": {
+      "portal_club_intakes": "1",
+      "portal_invoices": "1",
+      "portal_payments": "0"
+    },
+    "lab_business_checksum_sha256": "a11785af4691298db0c8a3b4bc9ed4c1e33ce49046126c9e7ba2789d441d3f93",
+    "production_and_sibling_snapshots_equal": true,
+    "production_schema_objects": 95,
+    "entry_sources_checked": 7,
+    "no_lab_reset": true,
+    "successful_payment_posts": 0
+  },
+  "shared_sheet": {
+    "id": "1z0WuTupTRBSXgzMNBRjosTNgOi13HyVPYtn1knIsato",
+    "tab": "クラブ操作確認_20261126",
+    "range": "C18:E20",
+    "cells_changed": 9,
+    "readback_verified": true,
+    "existing_results_and_format_preserved": true
+  },
+  "holds": [
+    "本番受付開始",
+    "権限付与",
+    "個人受付と正本同時切替",
+    "一般公開",
+    "実メール送信",
+    "削除実行",
+    "ポイント期限変更の採否"
+  ]
+}
