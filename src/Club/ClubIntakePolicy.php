@@ -6,6 +6,14 @@ namespace Jmrc\Club;
 use Jmrc\Auth\HttpFailure;
 final class ClubIntakePolicy
 {
+    /** 11/29回答: 2027更新は3/31終日まで。それ以降の申請は前年登録があっても再加入の新規料金。
+     * 受付期間の延長には使わない。元の提出日時を渡し、処理日で既存請求を再計算しない。
+     */
+    public static function registrationAtSubmission(int $year,string $kind,\DateTimeImmutable $submitted):string
+    {
+        if(!isset(ClubRegistrationData::REGISTRATIONS[$kind])){throw new \InvalidArgumentException('登録方法を確認してください');}
+        return $year===2027 && $kind==='renewal' && $submitted>=new \DateTimeImmutable('2027-04-01T00:00:00+09:00')?'rejoin':$kind;
+    }
     /** 未設定は停止。これは受付の準備保留であり、年度正本を切り替える操作ではない。 */
     public static function enabled(?array $config=null):bool
     {

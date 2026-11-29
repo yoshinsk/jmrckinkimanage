@@ -34,8 +34,9 @@ final class EntryProfile
             'rep_name'=>trim($r['rep_last'].' '.$r['rep_first']),'contact_email'=>$r['contact_email'],'same_contact'=>'0',
             'bank_details'=>implode("\n",array_filter([$r['bank_name'],$r['bank_branch'],$r['bank_type'],$r['bank_account'],$r['bank_account_holder']],static fn($x)=>$x!==null&&$x!==''))];
         if(preg_match('/^(?:[1236])?([0-9]{5})$/D',$code,$m)){$v['jaf_number']=$m[1];}
-        $c=$this->db->prepare('SELECT id FROM jmrc_affiliated_clubs WHERE club_code=? AND is_deleted=0');$c->execute([$code]);$ids=$c->fetchAll(PDO::FETCH_COLUMN);
-        if(count($ids)===1){$v['candidate_ref']='legacy:'.$ids[0];$v['registration_kind']='renewal';}
+        // N26: 旧近畿リストの存在を更新根拠にせず、本人の連絡先と前年度公式名簿を分ける。
+        require_once __DIR__.'/../Club/ClubRoster.php';
+        if($row=\Jmrc\Club\ClubRoster::find($code)){$v['club_name']=$row['name'];$v['club_short']=$row['short_name'];$v['candidate_ref']='roster2026:'.$code;$v['registration_kind']='renewal';}
         return ['values'=>$v,'legacy_code'=>$code,'rep_contact_reference'=>$r['rep_contact'],'source'=>'entry_club'];
     }
     /** 旧ロールだけでは本人確認を代替しない。停止・未認証・共通管理行欠落は既存認証と同じく拒否する。 */

@@ -60,13 +60,13 @@ final class ClubIntakeService
     {
         $this->actor($actor);$query=mb_strtolower(trim(\Jmrc\Input\TextInput::normalize($query)),'UTF-8');
         if(mb_strlen($query)>128){throw new HttpFailure(422,'クラブの検索文字は128文字以内です');}
-        $rows=$this->run("SELECT CONCAT('portal:',p.id) AS ref,p.name_full AS name,p.name_short AS short_name,p.fixed_code AS code,COALESCE(l.club_code,'') AS reference_code FROM portal_clubs p LEFT JOIN jmrc_affiliated_clubs l ON l.id=p.legacy_affiliated_id ORDER BY p.fixed_code LIMIT 2000",[])->fetchAll(PDO::FETCH_ASSOC);
-        $legacy=$this->run("SELECT CONCAT('legacy:',l.id) AS ref,l.name,l.short_name,l.club_code AS code FROM jmrc_affiliated_clubs l LEFT JOIN portal_clubs p ON p.legacy_affiliated_id=l.id WHERE l.is_deleted=0 AND p.id IS NULL ORDER BY l.club_code LIMIT 2000",[])->fetchAll(PDO::FETCH_ASSOC);
+        $rows=$this->run("SELECT CONCAT('portal:',p.id) AS ref,p.name_full AS name,p.name_short AS short_name,p.fixed_code AS code,COALESCE(l.club_code,'') AS reference_code,COALESCE(l.is_kinki_member,0) AS is_kinki_member FROM portal_clubs p LEFT JOIN jmrc_affiliated_clubs l ON l.id=p.legacy_affiliated_id ORDER BY p.fixed_code LIMIT 2000",[])->fetchAll(PDO::FETCH_ASSOC);
+        $legacy=$this->run("SELECT CONCAT('legacy:',l.id) AS ref,l.name,l.short_name,l.club_code AS code,l.is_kinki_member FROM jmrc_affiliated_clubs l LEFT JOIN portal_clubs p ON p.legacy_affiliated_id=l.id WHERE l.is_deleted=0 AND p.id IS NULL ORDER BY l.club_code LIMIT 2000",[])->fetchAll(PDO::FETCH_ASSOC);
         $found=[];foreach(ClubRoster::candidates([...$rows,...$legacy]) as $r){
-            $text=mb_strtolower(\Jmrc\Input\TextInput::normalize($r['name'].' '.$r['short_name'].' '.$r['code'].' '.($r['_search_aliases']??'')),'UTF-8');
+            $text=mb_strtolower(\Jmrc\Input\TextInput::normalize($r['name'].' '.$r['short_name'].' '.$r['code']),'UTF-8');
             if($query===''||str_contains($text,$query)){
                 $fields=ClubFeePolicy::candidateFields($r['roster_code']??$r['code']);
-                if(isset($r['source_year'])){$fields['candidate_hint'].=' 2026年度名簿の参考情報です。2027年度の会員区分・登録方法は申告し、事務局が照合します。';}
+                if(isset($r['source_year'])){$fields['candidate_hint'].=' 2026年度の更新確認資料です。名簿外は事務局が個別確認し、2027年度の会員区分・登録方法は提出後に照合します。';}
                 unset($r['_search_aliases']);$found[]=$r+$fields;
             }if(count($found)>=50){break;}
         }
@@ -172,7 +172,9 @@ final class ClubIntakeService
         if($data['candidate_ref']===''){return;}[$source,$id]=explode(':',$data['candidate_ref'],2);
         if($source==='roster2026'){if(!ClubRoster::find($id)){throw new HttpFailure(422,'2026年度名簿の候補を確認してください');}return;}
         $sql=$source==='portal'?'SELECT id FROM portal_clubs WHERE id=?':'SELECT id FROM jmrc_affiliated_clubs WHERE id=? AND is_deleted=0';
-        if(!$this->one($sql,[$id])){throw new HttpFailure(422,'更新候補を選び直してください。未選択でも名称を入力して申請できます');}
+        $candidate=$this->one($sql,[$id]);
+        if($source==='legacy' && $candidate){$legacy=$this->one('SELECT club_code,is_kinki_member FROM jmrc_affiliated_clubs WHERE id=?',[$id]);if($legacy['is_kinki_member'] && !ClubRoster::find($legacy['club_code'])){throw new HttpFailure(422,'2026年度名簿にないクラブは候補を選ばず申請し、事務局の個別確認を受けてください');}}
+        if(!$candidate){throw new HttpFailure(422,'更新候補を選び直してください。未選択でも名称を入力して申請できます');}
     }
     /** 既存の年度登録承認権限を使用する。一般会員・財務単独・クラブ代表は他人の更新照合を行えない。 */
     private function office(int $actor):void

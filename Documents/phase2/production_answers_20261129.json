@@ -1,0 +1,160 @@
+{
+  "status": "PASS",
+  "checked_at_utc": "2026-11-29T00:18:13.309230+00:00",
+  "scope": "portal-only; no entry, database, configuration or human role changes",
+  "files": {
+    "src/Series/SeriesRules.php": {
+      "old_sha256": "c2e52df1253febbd506a72970c9ac7bbd039599e24aa8c205c975cf44d341d8b",
+      "new_sha256": "2638b3727dc031e6e3712c8d38a29135989362d2b19946498e985542041de32d"
+    },
+    "src/Club/ClubIntakePolicy.php": {
+      "old_sha256": "f60b7408379d3da4d982cb67691ef4fc2eda6ebd447b0b132d4d8bec5fe1935b",
+      "new_sha256": "5e7caa838964c580b16fe38e90d8e799d89be77ccf28e199bd6f702a6e04f781"
+    },
+    "src/Club/ClubRoster.php": {
+      "old_sha256": "01b49092eca43c7685cc2e38aa23a1452e959fbbcda548d39117d538ffac3463",
+      "new_sha256": "b970dc29dec4a949a0dae4297367235b6b1ef1bab40c2292704585df1be10de2"
+    },
+    "src/Club/ClubIntakeService.php": {
+      "old_sha256": "ba221cf1021e318d254e7563f6a07ee994cacef1d09797e38b7f4a0c7257ca96",
+      "new_sha256": "f7f2713f7b1fdd4a98f8fcddf0d9d72548ad24f6bedbc6d3b2a1b279f10d8c24"
+    },
+    "src/Profile/EntryProfile.php": {
+      "old_sha256": "61f4bbc65dd740338dae913d743e2868dea58dd09b0f61476b5b7737a196a516",
+      "new_sha256": "5c71da34f09cafaea3b0be25caa0c4be42bddc571c72a5768a9616c290718a3f"
+    },
+    "src/Content/information-catalog.php": {
+      "old_sha256": "2965162c460c175b5a68bc134c05cd93e59494f9f5b151d831bc33e4481a5cec",
+      "new_sha256": "5dcf0c9fed68c8a2255f63e2d4310a63d5b7fe41820488f4af2aa179e2ec61ea"
+    },
+    "src/Content/information-template.php": {
+      "old_sha256": "c85e2583dd2257b90256ef7e23ebcf7ad345821219422fd70925f3e62140b089",
+      "new_sha256": "99501c701c6a412527232ebf6b31bb49e30e22bde8284645cedde37e693a2d60"
+    },
+    "public/manage/club-register.php": {
+      "old_sha256": "bb55ec11c50600ea9951aae9870aaca792de378ee2f6e39e1bfa80ee3821c7a4",
+      "new_sha256": "9f169024eba09aae5b7072d0a1377263d8cf28290fa3ee541aebbd7e4e004933"
+    },
+    "public/manage/bank-settings.php": {
+      "old_sha256": "149ab2614b2ca7718235f76efe6e87c5c79dd6f7a304394979c1c341bdf9bdb4",
+      "new_sha256": "d76b2a007cdd821482265304925cdd1b8fa4e8eab95ff6421a145d2646f5d886"
+    }
+  },
+  "backup": "/var/www/vhosts/gymkinki.com/private/jmrc-portal-backups/answers-20261129-20261129T001526Z",
+  "backup_verified": true,
+  "protected_state_preserved": true,
+  "integration": {
+    "schema_count": 95,
+    "schema_sha256": "89c9ee475234606fb3f49317ccafe75b169e94c1a2ecc57673befbccd368374a",
+    "event_state_sha256": "22baf58a51b2d5b206e76195a3fa8aad76ba1421736bf629fb9649e0508be5c3",
+    "billing_guard_triggers": "4",
+    "event_type_counts": "ジムカーナ\t11\t8\t0\nダートラ\t6\t6\t0",
+    "source_matches": {
+      "common/auth.php": true,
+      "common/portal_billing.php": true,
+      "common/dirt_trial_fees.php": true,
+      "common/entry_readiness.php": true,
+      "entrant/entries.php": true,
+      "login.php": true,
+      "logout.php": true
+    }
+  },
+  "legacy_commit": "d04a55e706cb58f2572d9c06dd4b49b297364c26",
+  "sibling_state_preserved": true,
+  "counts": {
+    "users": 314,
+    "jmrc_entries": 1204,
+    "jmrc_entry_fees": 1511,
+    "portal_profiles": 290,
+    "portal_applications": 0,
+    "portal_memberships": 0,
+    "portal_invoices": 0,
+    "portal_payments": 0
+  },
+  "flags": {
+    "temporary_intake_enabled": false,
+    "profile_corrections_enabled": true,
+    "bank_master_enabled": true,
+    "license_self_service_enabled": false,
+    "insurance_intents_enabled": false,
+    "yucho_import_enabled": false,
+    "staff_role_requests_enabled": false,
+    "club_intake_enabled": false,
+    "license_export_enabled": false
+  },
+  "source_mode": "2027\tshadow",
+  "validation": {
+    "http_cases": 1797,
+    "browser_cases": 2444,
+    "php_lint_files": 161,
+    "network_internal": true,
+    "fixture_only": true,
+    "published_ports": [],
+    "release_restore_tests": 86,
+    "production_browser_cases": 640,
+    "production_business_posts": 0,
+    "production_suites": {
+      "information": {
+        "cases": 472,
+        "browsers": [
+          {
+            "engine": "chromium",
+            "version": "156.0.8078.4",
+            "device": "Pixel 7"
+          },
+          {
+            "engine": "webkit",
+            "version": "27.2",
+            "device": "iPhone 13"
+          }
+        ]
+      },
+      "club": {
+        "cases": 168,
+        "browsers": [
+          {
+            "engine": "chromium",
+            "version": "156.0.8078.4",
+            "device": "Pixel 7"
+          },
+          {
+            "engine": "webkit",
+            "version": "27.2",
+            "device": "iPhone 13"
+          }
+        ]
+      }
+    }
+  },
+  "sheet": {
+    "tabs": 12,
+    "received_answer_changes": 4,
+    "verified_authored_cell_changes": 34,
+    "existing_answers_formulas_preserved": true,
+    "new_question": "N28",
+    "answer_cell": "ここだけ回答_20261126!F46",
+    "source_row": "整合性チェック_20261101!A145:I145",
+    "visual_check": "XLSX export rendered and inspected with native values and hyperlinks read back. No direct Google UI inspection."
+  },
+  "held": [
+    "受付開始",
+    "人の権限付与",
+    "個人受付・正本切替",
+    "一般公開",
+    "実メール送信",
+    "削除実行",
+    "N24の自動結合",
+    "N28の締切後受付期間・料金判定基準",
+    "更新期限判定部品の請求経路への接続",
+    "過去資格根拠取得・既存エントリーの注意表示・正式ポイント接続",
+    "ダートTemporaryの入口・参加料区分接続",
+    "実決済URLの設定"
+  ],
+  "notes": [
+    "初回ブラウザー試験は旧近畿候補を出す旧前提で失敗。N26の非表示要件に試験を更新し、全体を再検証して成功。",
+    "公式90件と一意な6桁コードで候補名称を表示。旧名称の検索別名を廃止し、名簿外の旧近畿IDの直送を拒否。",
+    "本人の登録連絡先は再利用可能。旧コード・履歴を変更せず、人の権限を付与しない。",
+    "提出日時基準の締切後判定は未接続の部品。実請求の変更・受付延長は未実施。",
+    "共用の運営者向け検証サイトは初期化・更新せず保持。"
+  ]
+}

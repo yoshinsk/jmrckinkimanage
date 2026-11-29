@@ -36,6 +36,16 @@ foreach([[2028,'official','regular','new'],[2027,'business','regular','new'],[20
     catch(InvalidArgumentException) { check('未確定年度・数字コード・非賛助企業を拒否',true); }
 }
 check('2台はクラス不成立',!\Jmrc\Series\SeriesRules::classEstablished(2,false));
+foreach (['gymkhana','dirt'] as $discipline) {
+    check('11/29 両競技の正会員資格 '.$discipline,\Jmrc\Series\SeriesRules::disciplinePointRight(2027,$discipline,true,'general',true,true,true,true)==='eligible');
+    check('11/29 両競技とも期限後は対象外 '.$discipline,\Jmrc\Series\SeriesRules::disciplinePointRight(2027,$discipline,true,'general',true,true,false,true)==='ineligible');
+}
+foreach (['2027-03-01T09:00:00+09:00'=>'2027-02-28 23:59:59.999999', '2027-01-01T00:00:00+09:00'=>'2026-12-31 23:59:59.999999'] as $opens=>$deadline) {
+    check('11/29 実申込開始日の前日末 '.$opens,\Jmrc\Series\SeriesRules::pointDeadline(new DateTimeImmutable($opens))->format('Y-m-d H:i:s.u')===$deadline);
+}
+foreach (['2027-03-31T23:59:59.999999+09:00'=>'renewal','2027-04-01T00:00:00+09:00'=>'rejoin'] as $date=>$kind) {
+    check('11/29 更新期限の境界 '.$date,\Jmrc\Club\ClubIntakePolicy::registrationAtSubmission(2027,'renewal',new DateTimeImmutable($date))===$kind);
+}
 foreach ([[true,true,'eligible'],[true,false,'ineligible'],[false,true,'ineligible'],[false,false,'ineligible'],
     [null,true,'unconfirmed'],[true,null,'unconfirmed'],[null,false,'ineligible']] as [$approved,$paid,$expected]) {
     check('N25 開幕受付開始時点の承認と満額入金 '.json_encode([$approved,$paid]),

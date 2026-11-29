@@ -57,9 +57,7 @@ async function run(engine,name,device){
     check(prefix+' 日本語変換中は整形を待つ',ime[0]==='Ａ　Ⅲ'&&ime[1]==='A Ⅲ');
     if(!live){
      await p.locator('#candidate-query').fill('ＡＢＣ　Ⅲ');await Promise.all([p.waitForNavigation(),p.getByRole('button',{name:'更新候補を探す',exact:true}).tap()]);
-     const value=await p.locator('#club-candidate_ref option').evaluateAll(es=>es.find(e=>e.textContent.includes('99991'))?.value);assert.ok(value);
-     await p.locator('#club-candidate_ref').selectOption(value);check(prefix+' 候補選択で更新を補助',await p.locator('#club-registration_kind').inputValue()==='renewal'&&(await p.locator('#club-club_name').inputValue()).includes('ABC Ⅲ'));
-     check(prefix+' 5桁候補は番号だけ補助',await p.locator('#club-jaf_number').inputValue()==='99991'&&await p.locator('#club-jaf_kind').inputValue()==='');
+     check(prefix+' N26名簿外の旧近畿情報を候補に流用しない',!(await p.locator('#club-candidate_ref option').evaluateAll(es=>es.some(e=>e.textContent.includes('199991')||e.textContent.includes('99991')))));
      const known=await p.locator('#club-candidate_ref option').evaluateAll(es=>es.find(e=>e.textContent.includes('199975'))?.value);
      await p.locator('#club-candidate_ref').selectOption(known);check(prefix+' 先頭区分で公認を補助',await p.locator('#club-jaf_number').inputValue()==='99975'&&await p.locator('#club-jaf_kind').inputValue()==='official');
      const unknown=await p.locator('#club-candidate_ref option').evaluateAll(es=>es.find(e=>e.textContent.includes('699974'))?.value);

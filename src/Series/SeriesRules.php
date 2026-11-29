@@ -6,14 +6,29 @@ namespace Jmrc\Series;
 
 final class SeriesRules
 {
-    /** N25: 2027ジムカーナ専用。開幕戦の受付開始時点の承認・満額入金の記録を渡す。
-     * 現在の状態で過去を補完しない。他競技やエントリー受理の可否には流用しない。
-     */
+    /** 11/29補足: 開幕戦の申込開始日の前日末を返す。固定31日を引かず、実際の開始日を使う。 */
+    public static function pointDeadline(\DateTimeImmutable $entryOpensAt): \DateTimeImmutable
+    {
+        return $entryOpensAt->setTimezone(new \DateTimeZone('Asia/Tokyo'))->setTime(0,0)->modify('-1 microsecond');
+    }
+
+    /** 旧呼出しとの互換用。真偽値の根拠は開始時刻ではなく、開始日の前日末までの完了記録。 */
     public static function gymkhanaPointRight(int $year, bool $authoritative, ?string $memberType,
         ?bool $memberActiveAtEntry, ?bool $clubActiveAtEntry,
         ?bool $clubApprovedAtOpening, ?bool $clubPaidAtOpening): string
     {
-        if ($year !== 2027) { throw new \InvalidArgumentException('2027年度ジムカーナの判定を指定してください'); }
+        return self::disciplinePointRight($year,'gymkhana',$authoritative,$memberType,$memberActiveAtEntry,
+            $clubActiveAtEntry,$clubApprovedAtOpening,$clubPaidAtOpening);
+    }
+
+    /** 2027ジムカーナ・ダート共通。開始日前日末までの正会員クラブ承認・満額入金の記録を渡す。
+     * 現在の状態で過去を補完しない。他競技やエントリー受理の可否には流用しない。
+     */
+    public static function disciplinePointRight(int $year, string $discipline, bool $authoritative, ?string $memberType,
+        ?bool $memberActiveAtEntry, ?bool $clubActiveAtEntry,
+        ?bool $clubApprovedAtOpening, ?bool $clubPaidAtOpening): string
+    {
+        if ($year !== 2027 || !in_array($discipline,['gymkhana','dirt'],true)) { throw new \InvalidArgumentException('2027年度ジムカーナ・ダートの判定を指定してください'); }
         if (!$authoritative) { return 'unconfirmed'; }
         $atEntry = self::pointRight(true, $memberType, $memberActiveAtEntry, $clubActiveAtEntry);
         // 開幕後の承認・入金による救済は行わず、申込時の個人資格条件も維持する。
