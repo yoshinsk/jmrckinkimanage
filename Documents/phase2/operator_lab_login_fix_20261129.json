@@ -1,0 +1,31 @@
+{
+  "status": "PASS",
+  "environment": "operator-lab only",
+  "url": "https://portal-test.gymkinki.com/",
+  "deployment": {
+    "status": "PASS",
+    "backup": "/var/www/vhosts/portal-test.gymkinki.com/private/operator-lab-backups/login-return-20261129T073353Z",
+    "target": "/var/www/vhosts/portal-test.gymkinki.com/private/operator-lab/guard.php",
+    "old_sha256": "2e4eb81bfe6138d9dc44d4de50535d1aead9715dc0827d99454ac30ecfec9c87",
+    "new_sha256": "6f8b609e5dbc9ad0055e22c7e41fa21f99db3ed2487da7e70594d97b5c97c80f",
+    "mode": 416,
+    "uid": 0,
+    "gid": 1004
+  },
+  "tests": {
+    "pure_cases": 29,
+    "safety_cases": 8,
+    "browser_cases": 42,
+    "business_posts": 0,
+    "production_requests": 0
+  },
+  "lab_business_data_preserved": true,
+  "lab_counts": {
+    "portal_club_intakes": "1",
+    "portal_invoices": "0",
+    "portal_payments": "0"
+  },
+  "production_files_schema_intake_and_business_data_preserved": true,
+  "business_policy_changed": false,
+  "series_points_proposal_status": "相談・未確定、未実装"
+}

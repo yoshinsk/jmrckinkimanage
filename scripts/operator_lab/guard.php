@@ -2,6 +2,17 @@
 // Path: scripts/operator_lab/guard.php
 // 機能: 専用検証ホストだけで実行し、不要な画面を閉じ、全HTMLへ架空データの注意を表示する。
 declare(strict_types=1);
+/** 検証サイトの直接ログイン・サインアウト後も、未配置の旧役割別画面へ進ませない。
+ * 明示した戻り先や不正な配列は共通認証の検査へ渡し、認証・CSRFの検査は省略しない。
+ */
+function operator_lab_login_context(string $path,array &$get,array $post):void
+{
+    if($path!=='/entry/login.php'){return;}
+    foreach(['app','return_key','next'] as $key){
+        if(array_key_exists($key,$get)||array_key_exists($key,$post)){return;}
+    }
+    $get['app']='manage';$get['return_key']='dashboard';
+}
 if(PHP_SAPI==='cli'){return;}
 $host=$_SERVER['HTTP_HOST']??'';
 if($host!=='portal-test.gymkinki.com'||!is_file(__DIR__.'/operator-lab.json')){http_response_code(503);exit('検証環境の確認が必要です');}
@@ -22,6 +33,7 @@ putenv('JMRC_AUTH_BOOTSTRAP='.__DIR__.'/src/bootstrap.php');putenv('JMRC_AUTH_CO
 $path=parse_url($_SERVER['REQUEST_URI']??'/',PHP_URL_PATH);
 $allowed=['/','/index.php','/manage/','/manage/index.php','/manage/login.php','/manage/club-register.php','/manage/club-finance.php','/manage/logout.php','/entry/login.php','/entry/logout.php'];
 if(!in_array($path,$allowed,true)){http_response_code(404);exit('この検証環境ではクラブ登録と会計の画面だけを使用します。操作手順へ戻ってください。');}
+operator_lab_login_context($path,$_GET,$_POST);
 header('X-Robots-Tag: noindex, nofollow, noarchive');header('Cache-Control: no-store');header('X-JMRC-Environment: operator-lab');
 ob_start(static function(string $body):string{
     foreach(headers_list() as $header){
