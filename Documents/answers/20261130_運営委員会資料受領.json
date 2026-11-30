@@ -1,0 +1,156 @@
+{
+  "received_date_jst": "2026-11-30",
+  "document_date": "2026-12-09",
+  "document_type": "運営委員会向け追加検討資料。採択済み議事録ではない",
+  "source_path": "Documents/20261209‗運営委員会での報告用.pdf",
+  "source_sha256": "d559a121604f8f7d3ed7f82c8ac2ca0292551cfb41eae8c8c1cc16c45d56b0a4",
+  "pages": 21,
+  "source_bytes": 1624052,
+  "read_route": "local text extraction and visual review of all pages",
+  "drive_file_id": "1XGkHAanHmoZzVIuy4SrOIYPVd7Pjjz3W",
+  "drive_api_status": "404 NOT_FOUND; unchanged",
+  "drive_and_local_bytes_verified_equal": false,
+  "content_received": true,
+  "new_confirmed_runtime_requirement": false,
+  "findings": [
+    {
+      "pages": [
+        3,
+        4
+      ],
+      "issue": "A/Bの見出し・日付と脚注が逆",
+      "status": "既存N25で12/9決定を確認。原本は未変更"
+    },
+    {
+      "pages": [
+        6,
+        8
+      ],
+      "issue": "開発費120万円/年と、120万円の3年分割・年間65万円の相違",
+      "question": "N31"
+    },
+    {
+      "pages": [
+        8
+      ],
+      "issue": "クラブ会費へのカード利用とF11の相違",
+      "question": "N32"
+    },
+    {
+      "pages": [
+        6
+      ],
+      "issue": "クラブ会費の自動会計投入とF17の相違",
+      "question": "N33"
+    },
+    {
+      "pages": [
+        5,
+        6
+      ],
+      "issue": "手動収支承認者の範囲とF04/F13の関係",
+      "question": "N34"
+    },
+    {
+      "pages": [
+        3,
+        4
+      ],
+      "issue": "個人入会と大会申込を同時に行う処理順が不明",
+      "question": "N35"
+    },
+    {
+      "pages": [
+        7
+      ],
+      "issue": "会計保存期間の確認",
+      "status": "F05回答済み。2027年分は2030年末まで。再質問なし"
+    },
+    {
+      "pages": [
+        8
+      ],
+      "issue": "同一5桁クラブコード",
+      "status": "N24へ集約。自動結合しない"
+    },
+    {
+      "pages": [
+        2,
+        11,
+        13
+      ],
+      "issue": "相談日程・旧日程・移行目標を開始承認と区別",
+      "status": "D07/Q14等の既存確認を維持"
+    },
+    {
+      "pages": [
+        6
+      ],
+      "issue": "個人会員予算2080000円と備考593件は単価2000円を掛けた1186000円と不一致",
+      "status": "人数の意味と承認済み予算は不明。自動登録せず正式予算確認時に扱う"
+    }
+  ],
+  "new_questions": [
+    {
+      "id": "N31",
+      "question": "資料の開発費は、総額120万円を3年間に分け、2027～2029年は毎年40万円支払う理解でよいですか。維持費24万円とドメイン費1万円を加え、年間65万円になる計算です。",
+      "answer_example": "「その理解でよい」または「開発費の総額・毎年の支払額・支払年」をご記入ください。",
+      "reason": "PDF8ページは「開発費120万円/年」ですが、6ページの予算表は「400,000円（1,200千円/3年分割）」です。2030年以降25万円/年という注記とも照合したいです。回答・承認まで実予算に登録しません。",
+      "answer_cell": "ここだけ回答_20261126!F49",
+      "source_record_row": 148
+    },
+    {
+      "id": "N32",
+      "question": "クラブ会費もペイメントコア（カード払い）で支払えるように変更しますか。",
+      "answer_example": "「今までどおり個人会費だけ」または「クラブ会費にも使う」にしてください。",
+      "reason": "PDF8ページはクラブ登録・個人会員登録で使いたいとしています。既回答F11は個人会費に限定し、クラブ会費とスポ安は対象外です。変更指示が確認できるまで、クラブの銀行振込と既存設定を維持します。",
+      "answer_cell": "ここだけ回答_20261126!F50",
+      "source_record_row": 149
+    },
+    {
+      "id": "N33",
+      "question": "会計へ自動で入れるのは、個人会費だけですか。クラブ会費も自動で入れますか。",
+      "answer_example": "「個人会費だけ。クラブ会費は手入力」または「個人会費とクラブ会費の両方を自動」とご記入ください。",
+      "reason": "PDF6ページはクラブ会費・個人会費を自動投入としています。既回答F17は個人会費だけ自動で、それ以外は事務局の手入力です。二重計上を避けるため、回答まで連携範囲を変えません。",
+      "answer_cell": "ここだけ回答_20261126!F51",
+      "source_record_row": 150
+    },
+    {
+      "id": "N34",
+      "question": "事務局が手入力した収入・支出を承認するのは、事務局長だけですか。「承認者」の全員が承認できますか。",
+      "answer_example": "「事務局長だけ」または「運営委員長・副運営委員長・事務局長が可能」。別の範囲なら担当する役職をご記入ください。",
+      "reason": "PDF5～6ページの「承認者」は複数役職を含みます。既回答F04・F13では会計確認・予算承認は事務局長です。今回は手入力した収支の承認範囲を確認します。実アカウントの権限は変更しません。",
+      "answer_cell": "ここだけ回答_20261126!F52",
+      "source_record_row": 151
+    },
+    {
+      "id": "N35",
+      "question": "PDFの「個人会員入会は大会申込と同時可」は、どちらの意味ですか。①入会・入金確認・必要な承認を済ませ、続けて大会へ申し込む。②入会手続き中でも大会申込を仮に預かる。",
+      "answer_example": "「①でよい」または「②が必要。その後いつまでに入会を完了するか：○○」とご記入ください。",
+      "reason": "PDF3～4ページの表現を確認します。入会申請中の人を会員扱いするかどうかで、料金・資格の確認順が変わります。回答まで会員資格を先に有効にせず、既存大会の一般参加の受付条件も変更しません。",
+      "answer_cell": "ここだけ回答_20261126!F53",
+      "source_record_row": 152
+    }
+  ],
+  "spreadsheet_id": "1z0WuTupTRBSXgzMNBRjosTNgOi13HyVPYtn1knIsato",
+  "tabs_read": 13,
+  "existing_values_preserved": true,
+  "new_question_answer_cells_empty": true,
+  "application_changed": false,
+  "production_deployed": false,
+  "database_changed": false,
+  "source_commit_reviewed": "efa667a10af11c5881a5b4a76e12d34e718b2359",
+  "runtime_tests": "not run; document-only update",
+  "prior_runtime_evidence": "Documents/phase2/production_answers_20261130.json",
+  "holds": [
+    "本番受付開始",
+    "実権限付与",
+    "個人受付と正本切替",
+    "一般公開",
+    "実メール送信",
+    "削除実行",
+    "実予算投入",
+    "決済用途の変更",
+    "DNS変更と旧HP停止"
+  ]
+}
