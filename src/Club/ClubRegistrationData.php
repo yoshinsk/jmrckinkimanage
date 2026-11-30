@@ -6,7 +6,9 @@ namespace Jmrc\Club;
 use Jmrc\Auth\HttpFailure;
 final class ClubRegistrationData
 {
-    public const REGISTRATIONS=['new'=>'新規','renewal'=>'更新','rejoin'=>'再加入（前年登録なし・新規扱い）'];
+    public const REGISTRATIONS=['new'=>'新規入会','renewal'=>'更新','rejoin'=>'新規入会（旧区分：再加入）'];
+    // 過去申請の保存値・再送判定は保持し、新しく選ぶ表示だけを二つに限定する。
+    public const REGISTRATION_CHOICES=['new'=>'新規入会','renewal'=>'更新'];
     public const MEMBERSHIPS=['regular'=>'正会員','supporting'=>'賛助会員'];
     public const LABELS=\Jmrc\Operations\MaterialsReview::CLUB_FIELDS;
     public static function normalize(array $in):array

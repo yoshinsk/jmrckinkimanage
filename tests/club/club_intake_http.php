@@ -40,6 +40,9 @@ use Jmrc\Input\TextInput as TextInput;
     // 英数字と空白だけを変換するため、区切り記号は半角で入力する。
     $input['club_postcode']='０００-００００';
     $input['jaf_number']='９９９９０';
+    foreach([['rep_phone'=>'','rep_mobile'=>'0000000000'],['rep_phone'=>'0000000000','rep_mobile'=>'']] as $phones){$n=Registration::normalize(array_replace($input,$phones));check('代表者は片方の電話だけで兼任を転記',$n['contact_phone']===$n['rep_phone']&&$n['contact_mobile']===$n['rep_mobile']);}
+    foreach([['rep_phone'=>'　','rep_mobile'=>''],['same_contact'=>'0','contact_phone'=>'','contact_mobile'=>'']] as $phones){try{Registration::normalize(array_replace($input,$phones));check('担当者ごとの電話両方空欄を拒否',false);}catch(\Jmrc\Auth\HttpFailure $e){check('担当者ごとの電話両方空欄を拒否',$e->status===422);}}
+    check('旧再加入コードは読込互換のため保持',Registration::normalize(array_replace($input,['registration_kind'=>'rejoin']))['registration_kind']==='rejoin');
     $owner=new Browser();$owner->login(1);$office=new Browser();$office->login(7);$other=new Browser();$other->login(2);$anon=new Browser();
     $post=static function(Browser $b,array $in)use($path):array{return $b->request($path.'?format=json',$in+['_csrf'=>identity($b)['csrf']]);};
     $get=static fn(Browser $b,int $id)=>$b->request($path.'?format=json&id='.$id);
@@ -62,6 +65,10 @@ use Jmrc\Input\TextInput as TextInput;
     check('入力は暗号保存し暗号文とHMACは応答へ返さない',str_starts_with($raw['payload_cipher'],'gcm1:')&&!str_contains($raw['payload_cipher'],'架空ABC')&&!str_contains($response['body'],'payload_cipher')&&!str_contains($response['body'],'payload_hmac'));
     check('他人の申請参照を拒否',$get($other,$id)['status']===403&&$get($office,$id)['status']===200);
     $replay=$post($owner,$form);check('同じ申請の再送は一件のみ',json_decode($replay['body'],true)['replayed']&&(int)$db->query('SELECT COUNT(*) FROM portal_club_intakes')->fetchColumn()===$before+1);
+    $htmlReplay=$owner->request($path,$form+['_csrf'=>identity($owner)['csrf']]);
+    $htmlDone=$owner->request($path.'?id='.$id);
+    check('HTMLの成功後に上部で申請完了を通知',$htmlReplay['status']===303&&str_contains($htmlDone['body'],'id="submitted-title"')&&str_contains($htmlDone['body'],'事務局の確認待ちです。'));
+    check('再読込やGETの偽完了パラメータでは完了通知を作らない',!str_contains($owner->request($path.'?id='.$id.'&done=submit')['body'],'id="submitted-title"'));
     check('内容を変えた同キー再送を拒否',$post($owner,array_replace($form,['club_name'=>'別の申請']))['status']===409);
     check('不存在の更新候補を拒否',$post($owner,array_replace($form,['request_key'=>bin2hex(random_bytes(24)),'registration_kind'=>'renewal','candidate_ref'=>'legacy:99999999']))['status']===422);
     check('不存在の名簿候補を拒否',$post($owner,array_replace($form,['request_key'=>bin2hex(random_bytes(24)),'registration_kind'=>'renewal','candidate_ref'=>'roster2026:999999']))['status']===422);

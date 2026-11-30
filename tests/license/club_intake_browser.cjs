@@ -73,12 +73,16 @@ async function run(engine,name,device){
      await e.fill(key.endsWith('email')?'club@example.invalid':key.includes('postcode')?'0000000':key.includes('phone')||key.includes('mobile')?'0000000000':'架空クラブⅢ');
     }
     await p.locator('#club-region').selectOption('27');await p.locator('#club-jaf_kind').selectOption('organization');await p.locator('#club-membership_kind').selectOption('regular');await p.locator('#club-same_contact').selectOption('1');
+    // 代表者の二つの電話欄は個別必須にせず、一方のみで提出できることを確認する。
+    await p.locator('#club-rep_phone').fill('0000000000');await p.locator('#club-rep_mobile').fill('');
+    check(prefix+' 登録方法は新規入会と更新のみ',JSON.stringify(await p.locator('#club-registration_kind option').evaluateAll(es=>es.map(e=>e.value)))===JSON.stringify(['','new','renewal']));
     // 他試験の未来年度もあるため、選んだ年度の料金確認でサーバーの受付表示を更新する。
     await Promise.all([p.waitForNavigation(),p.getByRole('button',{name:'会費だけ確認する',exact:true}).tap()]);
     check(prefix+' 2027年度は特別団体を選択不可',await p.locator('#club-jaf_kind option[value=special_org]').isDisabled());
     assert.deepEqual(await p.locator('#club-intake-form :invalid').evaluateAll(es=>es.map(e=>({name:e.name,message:e.validationMessage}))),[],'正式入力のブラウザー制約');
     await Promise.all([p.waitForNavigation(),p.getByRole('button',{name:'申請を提出する',exact:true}).tap()]);
     check(prefix+' 正式入力の保存と再表示',await p.locator('#club-jaf_number').inputValue()===(js?'99981':'99982'));
+    check(prefix+' 提出完了を画面上部へ表示',(await p.locator('#submitted-title').innerText()).includes('申請を提出しました。事務局の確認待ちです。'));
     const r=await (await c.request.get(p.url()+'&format=json')).json();check(prefix+' 兼任の住所をサーバーで転記',r.record.data.contact_address===r.record.data.rep_address&&r.record.club_year_id===null);
    }
    await p.screenshot({path:`/artifacts/club-${name}-${a.role}-${js?'js':'nojs'}.png`,fullPage:true});

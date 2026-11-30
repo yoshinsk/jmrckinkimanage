@@ -67,7 +67,9 @@ final class MaterialsReview
     {
         $out=[];foreach(self::CLUB_FIELDS as $key=>$label){$v=$input[$key]??'';if(!is_string($v)||mb_strlen($v)>255||!preg_match('//u',$v)||preg_match('/[\x00-\x1f]/',$v)){throw new HttpFailure(422,$label.'を確認してください');}$out[$key]=trim($v);}
         $out=array_replace($out,\Jmrc\Club\ClubContact::normalize($input));
-        foreach(self::CLUB_FIELDS as $key=>$label){if($key!=='company'&&$out[$key]===''){throw new HttpFailure(422,$label.'を入力してください');}}
+        // 固定電話・携帯電話はどちらか一つでよい。代表者兼任の転記後も、両方空欄は拒否する。
+        foreach(['rep'=>'代表者','contact'=>'連絡先'] as $prefix=>$label){if($out[$prefix.'_phone']===''&&$out[$prefix.'_mobile']===''){throw new HttpFailure(422,$label.'電話または'.$label.'携帯電話を一つ以上入力してください');}}
+        foreach(self::CLUB_FIELDS as $key=>$label){if(!in_array($key,['company','rep_phone','rep_mobile','contact_phone','contact_mobile'],true)&&$out[$key]===''){throw new HttpFailure(422,$label.'を入力してください');}}
         return $out;
     }
     /** すべての変更を版と操作インスタンスで保護する。失敗した入力は呼出元の状態へ部分反映しない。 */

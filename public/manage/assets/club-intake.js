@@ -14,6 +14,17 @@
     document.getElementById('candidate-help').textContent=option.dataset.candidateHelp||'番号と格式は登録資料を確認して入力してください。';
   });
   const same=document.querySelector('#club-same_contact');
-  const copyState=()=>document.querySelectorAll('[data-contact]').forEach(input=>{input.disabled=same.value==='1';input.required=same.value!=='1';});
+  const copyState=()=>document.querySelectorAll('[data-contact]').forEach(input=>{input.disabled=same.value==='1';input.required=same.value!=='1'&&!['contact_phone','contact_mobile'].includes(input.name);});
   same?.addEventListener('change',copyState);if(same)copyState();
+  // 組み合わせの必須判定は送信時だけ示す。JavaScriptなしでもサーバーで同じ条件を検証する。
+  const form=document.querySelector('#club-intake-form'),phone=document.querySelector('#club-rep_phone'),mobile=document.querySelector('#club-rep_mobile');
+  if(form&&phone&&mobile){
+    for(const input of [phone,mobile])input.addEventListener('input',()=>{phone.setCustomValidity('');phone.removeAttribute('aria-invalid');});
+    form.addEventListener('submit',event=>{
+      if(event.submitter?.formNoValidate)return;
+      if(!phone.value.trim()&&!mobile.value.trim()){
+        event.preventDefault();phone.setCustomValidity('代表者電話または代表者携帯電話を一つ以上入力してください。');phone.setAttribute('aria-invalid','true');phone.reportValidity();phone.focus();
+      }
+    });
+  }
 })();

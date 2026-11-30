@@ -1,0 +1,201 @@
+{
+  "date_jst": "2026-11-30",
+  "status": "PASS",
+  "production": {
+    "status": "PASS",
+    "backup": "/var/www/vhosts/gymkinki.com/private/jmrc-portal-backups/answers-20261130-20261130T001736Z",
+    "protected_state_unchanged": true,
+    "files": {
+      "src/Operations/MaterialsReview.php": {
+        "old_sha256": "cd438e9f85e296ef56f88533ad6674e50c636556e4f85d6c03dd7bddce221132",
+        "new_sha256": "6a38c345500604757c4ed6aaff4de955535f3a6568eaac7826c48deffec006e7",
+        "metadata": [
+          416,
+          10003,
+          1004
+        ]
+      },
+      "src/Club/ClubRegistrationData.php": {
+        "old_sha256": "1f2e08e673212029f7adf47cddbb381c91ea8127e094864196a04d478b92b365",
+        "new_sha256": "a4fc42a0245ac11d94d75f3a8df4317ed906bdef590078c7d3a574a4e428bfa3",
+        "metadata": [
+          416,
+          10003,
+          1004
+        ]
+      },
+      "public/manage/club-register.php": {
+        "old_sha256": "9f169024eba09aae5b7072d0a1377263d8cf28290fa3ee541aebbd7e4e004933",
+        "new_sha256": "8e462885cebc0197e9551d7fdfb46586b3a6747da175e0bcdd31bca2228eaf49",
+        "metadata": [
+          420,
+          10003,
+          1004
+        ]
+      },
+      "public/manage/assets/club-intake.js": {
+        "old_sha256": "3a138696fbdea7beed0ac2693db3a0d6d04c3737a2777249fa78b4ffebcfd48c",
+        "new_sha256": "294b7657063f1d3af4cb974249d64fbebf74dfa693b421079018f564430022bb",
+        "metadata": [
+          420,
+          10003,
+          1004
+        ]
+      },
+      "public/manage/preparation.php": {
+        "old_sha256": "9a747f1c524a50e8b99deace965122b10509b8c5267dbbd430af5d86782f3683",
+        "new_sha256": "972e00a6314d421d0ee416811eaa6c1853939b4b2c2620a2aaf1d21807a4a42d",
+        "metadata": [
+          420,
+          10003,
+          1004
+        ]
+      },
+      "public/manage/accounting-review.php": {
+        "old_sha256": "43f2411928bc20c89281800928dbacf47a850f10784b4a55507591a849c0d68f",
+        "new_sha256": "ec0751d0a98a7dbfc197fa780b68ecd316d26c52753a1323591684cc4ff3cd83",
+        "metadata": [
+          420,
+          10003,
+          1004
+        ]
+      }
+    },
+    "script_sha256": "b936e1285c4219616fc07e095792e012be559d050b76a88d3c12e47ce0cf935e",
+    "stage": "/home/alma/jmrc_answers_20261130_20261130T001734Z"
+  },
+  "completion": {
+    "status": "PASS",
+    "backup_verified": true,
+    "protected_state_unchanged": true,
+    "entry_files_unchanged": true,
+    "business_tables": 91,
+    "protected_files": 697,
+    "counts": {
+      "users": 314,
+      "jmrc_entries": 1204,
+      "jmrc_entry_fees": 1511,
+      "portal_profiles": 290,
+      "portal_applications": 0,
+      "portal_memberships": 0,
+      "portal_invoices": 0,
+      "portal_payments": 0
+    },
+    "years": "2027\tshadow",
+    "flags": {
+      "temporary_intake_enabled": false,
+      "profile_corrections_enabled": true,
+      "bank_master_enabled": true,
+      "license_self_service_enabled": false,
+      "insurance_intents_enabled": false,
+      "yucho_import_enabled": false,
+      "staff_role_requests_enabled": false,
+      "club_intake_enabled": false,
+      "license_export_enabled": false
+    },
+    "stage_removed": true
+  },
+  "tests": {
+    "isolated_http": 1804,
+    "isolated_browser": 2452,
+    "php_lint": 161,
+    "release_restore_tests": 89,
+    "production_readonly_browser": 168,
+    "production_business_posts": 0,
+    "lab_browser": 30,
+    "lab_business_posts": 0,
+    "lab_restore": {
+      "status": "PASS",
+      "restored_files": 4,
+      "protected_data": "unchanged",
+      "isolated_only": true
+    }
+  },
+  "lab": {
+    "deployment": {
+      "status": "PASS",
+      "backup": "/var/www/vhosts/portal-test.gymkinki.com/private/operator-lab-backups/club-help-20261130-20261130T001756Z",
+      "files": {
+        "private/operator-lab/src/Club/ClubRegistrationData.php": {
+          "old": "21726631b610759a5ff80d4a97e2c119ef09c9b3ac88d8baed668723ca80085e",
+          "new": "a4fc42a0245ac11d94d75f3a8df4317ed906bdef590078c7d3a574a4e428bfa3",
+          "uid": 0,
+          "gid": 1004,
+          "mode": 416
+        },
+        "private/operator-lab/src/Operations/MaterialsReview.php": {
+          "old": "cd438e9f85e296ef56f88533ad6674e50c636556e4f85d6c03dd7bddce221132",
+          "new": "6a38c345500604757c4ed6aaff4de955535f3a6568eaac7826c48deffec006e7",
+          "uid": 0,
+          "gid": 1004,
+          "mode": 416
+        },
+        "httpdocs/manage/assets/club-intake.js": {
+          "old": "3a138696fbdea7beed0ac2693db3a0d6d04c3737a2777249fa78b4ffebcfd48c",
+          "new": "294b7657063f1d3af4cb974249d64fbebf74dfa693b421079018f564430022bb",
+          "uid": 0,
+          "gid": 0,
+          "mode": 420
+        },
+        "httpdocs/manage/club-register.php": {
+          "old": "ffcc79a773bee52ce9f9b393b46845365849764e9cf674de7aa362910266085a",
+          "new": "8e462885cebc0197e9551d7fdfb46586b3a6747da175e0bcdd31bca2228eaf49",
+          "uid": 0,
+          "gid": 0,
+          "mode": 420
+        }
+      }
+    },
+    "business_data_preserved": true,
+    "counts": {
+      "portal_club_intakes": "1",
+      "portal_invoices": "1",
+      "portal_payments": "0"
+    },
+    "business_checksum_sha256": "a11785af4691298db0c8a3b4bc9ed4c1e33ce49046126c9e7ba2789d441d3f93"
+  },
+  "integration": {
+    "schema_count": 95,
+    "schema_sha256": "89c9ee475234606fb3f49317ccafe75b169e94c1a2ecc57673befbccd368374a",
+    "event_state_sha256": "22baf58a51b2d5b206e76195a3fa8aad76ba1421736bf629fb9649e0508be5c3",
+    "billing_guard_triggers": "4",
+    "event_type_counts": "ジムカーナ\t11\t8\t0\nダートラ\t6\t6\t0",
+    "source_matches": {
+      "common/auth.php": true,
+      "common/portal_billing.php": true,
+      "common/dirt_trial_fees.php": true,
+      "common/entry_readiness.php": true,
+      "entrant/entries.php": true,
+      "login.php": true,
+      "logout.php": true
+    }
+  },
+  "source_preserved": true,
+  "sibling_head": "d04a55e706cb58f2572d9c06dd4b49b297364c26",
+  "sibling_dirty_state_preserved": true,
+  "answers_and_test_results_preserved": true,
+  "new_questions": [
+    "N29",
+    "N30"
+  ],
+  "holds": [
+    "N29 更新免除の判定日と3/1の誤記確認",
+    "N30 期限超過後の追加請求",
+    "新規受付期間の実マスター延長",
+    "12/9のポイント期限再確認",
+    "利用者登録の共通画面改修",
+    "一般向け表紙と新しい一般公開",
+    "受付開始",
+    "権限付与",
+    "個人受付と正本同時切替",
+    "実メール送信",
+    "削除実行",
+    "N24"
+  ],
+  "new_document": {
+    "id": "1XGkHAanHmoZzVIuy4SrOIYPVd7Pjjz3W",
+    "read_status": "404 NOT_FOUND",
+    "content_received": false,
+    "implemented": false
+  }
+}

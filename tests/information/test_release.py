@@ -745,5 +745,22 @@ class ReleaseTest(unittest.TestCase):
         update.snapshot=lambda:copy.deepcopy(state)
         with self.assertRaisesRegex(RuntimeError,'Existing portal qualifications'):update.preflight()
 
+    def test_answer30_roundtrip_and_scope(self):
+        update,payload=self.confirmed_stage('answers-20261130')
+        self.assertEqual(len(update.order),6)
+        with self.assertRaisesRegex(RuntimeError,'allowlist'):update.target('integration/jmrckinki/login.php')
+        backup=Path(update.apply(self.stage)['backup']);update.restore(backup,json.loads((backup/'manifest.json').read_text()))
+        for name,spec in payload['files'].items():self.assertEqual(deploy.sha(update.target(name)),spec['old_sha256'])
+
+    def test_answer30_cache_failure_restores(self):
+        update,payload=self.confirmed_stage('answers-20261130');update.fail_cache_once=True
+        with self.assertRaisesRegex(RuntimeError,'Synthetic cache failure'):update.apply(self.stage)
+        for name,spec in payload['files'].items():self.assertEqual(deploy.sha(update.target(name)),spec['old_sha256'])
+
+    def test_answer30_reception_must_remain_held(self):
+        update,_=self.confirmed_stage('answers-20261130');state=update.snapshot();state['flags']['club_intake_enabled']=True
+        update.snapshot=lambda:copy.deepcopy(state)
+        with self.assertRaisesRegex(RuntimeError,'Intake or roles enabled'):update.preflight()
+
 if __name__ == '__main__':
     unittest.main()
