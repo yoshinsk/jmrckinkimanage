@@ -89,7 +89,7 @@ use Jmrc\Input\TextInput as TextInput;
     $savedBanks=$db->query("SELECT id,enabled FROM portal_bank_accounts WHERE purpose_code='club_fee'")->fetchAll(PDO::FETCH_ASSOC);$db->exec("UPDATE portal_bank_accounts SET enabled=0 WHERE purpose_code='club_fee'");
     $db->exec("INSERT INTO portal_bank_accounts(purpose_code,year,display_name,details_cipher,payment_url,enabled,updated_by) VALUES('club_fee',2027,'架空C1確認口座','fixture','https://example.invalid/ignored',1,7)");$bank=(int)$db->lastInsertId();
     $bill=$post($owner,['action'=>'issue','id'=>$id]);$invoice=json_decode($bill['body'],true);$inv=(int)($invoice['id']??0);
-    check('正会員登録団体の新規は年会費と入会金の合計を一意請求',$bill['status']===200&&(int)$invoice['amount_yen']===30000&&$invoice['payment_url_snapshot']===null);
+    check('正会員登録団体の新規は年会費と入会金と決済URLを一意請求',$bill['status']===200&&(int)$invoice['amount_yen']===30000&&$invoice['payment_url_snapshot']==='https://example.invalid/ignored');
     check('クラブ請求の再送でも二重請求なし',(int)json_decode($post($owner,['action'=>'issue','id'=>$id])['body'],true)['id']===$inv);
     $billing=new \Jmrc\Billing\BillingService($db);$paymentOperation=bin2hex(random_bytes(24));$billing->confirm(7,$inv,30000,'fixture-intake-'.$id,$paymentOperation);
     $approved=(new \Jmrc\Club\ClubService($db,$cfg['data_key']))->approve(7,$cy);

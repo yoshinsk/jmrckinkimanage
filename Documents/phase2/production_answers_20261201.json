@@ -1,0 +1,274 @@
+{
+  "date_jst": "2026-12-01",
+  "status": "PASS",
+  "implemented_scope": "N32 only; other confirmed development work is explicitly queued",
+  "production": {
+    "status": "PASS",
+    "backup": "/var/www/vhosts/gymkinki.com/private/jmrc-portal-backups/answers-20261201-20261201T001148Z",
+    "protected_state_unchanged": true,
+    "files": {
+      "src/Bank/BankMasterService.php": {
+        "old_sha256": "d5aa64cdd72aab44a609814d77719c369a2066886478d5d8712c482425928b9e",
+        "new_sha256": "2a043cb7e16c0d282176feb4d89a242ce5a39effe3e5a0425f93b1c6ace22a71",
+        "metadata": [
+          416,
+          10003,
+          1004
+        ]
+      },
+      "src/Bank/PaymentCoreCsv.php": {
+        "old_sha256": "1dd491b0563db12046841aadd949f5c07895c16211d98888fd8439d17b0f25bd",
+        "new_sha256": "fb5072a6574054da26ef1d21c9438289e31de3f5c660e76943035f7d262b177a",
+        "metadata": [
+          416,
+          10003,
+          1004
+        ]
+      },
+      "src/Billing/BillingService.php": {
+        "old_sha256": "3af5cfc69fb7cb1986086e28046ce9041479272ebba82677d544638dce790677",
+        "new_sha256": "323ecdbac3408f028596944d494e47a62200aea9ac43eed01ac3d2f9be7f3d96",
+        "metadata": [
+          416,
+          10003,
+          1004
+        ]
+      },
+      "public/manage/bank-settings.php": {
+        "old_sha256": "d76b2a007cdd821482265304925cdd1b8fa4e8eab95ff6421a145d2646f5d886",
+        "new_sha256": "10fdc73e7f04b48903728a6ce53a1f08e82baa3f1f17cb1240720df4574ebcc2",
+        "metadata": [
+          420,
+          10003,
+          1004
+        ]
+      },
+      "public/manage/accounting-review.php": {
+        "old_sha256": "ec0751d0a98a7dbfc197fa780b68ecd316d26c52753a1323591684cc4ff3cd83",
+        "new_sha256": "93e0db5f4d3c4d690286d62f7ac9f4976697fe0cab3659d96b18f4ac561be24a",
+        "metadata": [
+          420,
+          10003,
+          1004
+        ]
+      },
+      "public/manage/club-finance.php": {
+        "old_sha256": "f049b97942adbc3520c235302ff5de9415967b00620f66a95b0f1e02c0490404",
+        "new_sha256": "966ef4b9fef38d1c4648994c1bd103bff124a9ddad948aa033cc6abffd1e03d5",
+        "metadata": [
+          420,
+          10003,
+          1004
+        ]
+      }
+    },
+    "script_sha256": "9b7178645f10599b551821f2aa1567b34be9db920514d4bbe7ec96fb54ddffc4",
+    "stage": "/home/alma/jmrc_answers_20261201_20261201T001146Z"
+  },
+  "completion": {
+    "status": "PASS",
+    "backup_verified": true,
+    "protected_state_unchanged": true,
+    "entry_files_unchanged": true,
+    "business_tables": 91,
+    "protected_files": 697,
+    "counts": {
+      "users": 314,
+      "jmrc_entries": 1204,
+      "jmrc_entry_fees": 1511,
+      "portal_profiles": 290,
+      "portal_applications": 0,
+      "portal_memberships": 0,
+      "portal_invoices": 0,
+      "portal_payments": 0
+    },
+    "years": "2027\tshadow",
+    "flags": {
+      "temporary_intake_enabled": false,
+      "profile_corrections_enabled": true,
+      "bank_master_enabled": true,
+      "license_self_service_enabled": false,
+      "insurance_intents_enabled": false,
+      "yucho_import_enabled": false,
+      "staff_role_requests_enabled": false,
+      "club_intake_enabled": false,
+      "license_export_enabled": false
+    },
+    "stage_removed": true
+  },
+  "isolated": {
+    "cases": 1805,
+    "php_lint_files": 161,
+    "legacy_commit": "d04a55e706cb58f2572d9c06dd4b49b297364c26",
+    "fixture_only": true,
+    "internal_network": true,
+    "published_ports": [],
+    "suites": {
+      "editor_database_validation": {
+        "status": "PASS",
+        "cases": 9
+      },
+      "production_bootstrap_validation": {
+        "status": "PASS",
+        "cases": 3
+      },
+      "insurance_workbook_validation": {
+        "status": "PASS",
+        "cases": 32
+      },
+      "qr_client_validation": {
+        "status": "PASS",
+        "cases": 25
+      },
+      "club_intake_browser_validation": {
+        "status": "PASS",
+        "cases": 192
+      },
+      "club_operations_browser_validation": {
+        "status": "PASS",
+        "cases": 118
+      },
+      "mobile_browser_validation": {
+        "status": "PASS",
+        "cases": 82
+      },
+      "club_operations_held_browser_validation": {
+        "status": "PASS",
+        "cases": 116
+      },
+      "dashboard_browser_validation": {
+        "status": "PASS",
+        "cases": 240
+      },
+      "member_browser_validation": {
+        "status": "PASS",
+        "cases": 352
+      },
+      "office_browser_validation": {
+        "status": "PASS",
+        "cases": 216
+      },
+      "review_browser_validation": {
+        "status": "PASS",
+        "cases": 468
+      },
+      "information_browser_validation": {
+        "status": "PASS",
+        "cases": 252
+      },
+      "preparation_browser_validation": {
+        "status": "PASS",
+        "cases": 180
+      },
+      "editor_browser_validation": {
+        "status": "PASS",
+        "cases": 80
+      },
+      "accounting_browser_validation": {
+        "status": "PASS",
+        "cases": 156
+      },
+      "database_answers_release": {
+        "status": "PASS",
+        "cases": 14
+      }
+    }
+  },
+  "rollback_tests": {
+    "count": 92,
+    "status": "PASS",
+    "scope": "isolated filesystem; real rename, backup, restore, failure and protected state"
+  },
+  "integration": {
+    "schema_count": 95,
+    "schema_sha256": "89c9ee475234606fb3f49317ccafe75b169e94c1a2ecc57673befbccd368374a",
+    "event_state_sha256": "22baf58a51b2d5b206e76195a3fa8aad76ba1421736bf629fb9649e0508be5c3",
+    "billing_guard_triggers": "4",
+    "event_type_counts": "ジムカーナ\t11\t8\t0\nダートラ\t6\t6\t0",
+    "source_matches": {
+      "common/auth.php": true,
+      "common/portal_billing.php": true,
+      "common/dirt_trial_fees.php": true,
+      "common/entry_readiness.php": true,
+      "entrant/entries.php": true,
+      "login.php": true,
+      "logout.php": true
+    }
+  },
+  "held_flags": {
+    "temporary_intake_enabled": false,
+    "profile_corrections_enabled": true,
+    "bank_master_enabled": true,
+    "license_self_service_enabled": false,
+    "insurance_intents_enabled": false,
+    "yucho_import_enabled": false,
+    "staff_role_requests_enabled": false,
+    "club_intake_enabled": false,
+    "license_export_enabled": false
+  },
+  "year_source_mode": "2027\tshadow",
+  "business_counts": {
+    "users": 314,
+    "jmrc_entries": 1204,
+    "jmrc_entry_fees": 1511,
+    "portal_profiles": 290,
+    "portal_applications": 0,
+    "portal_memberships": 0,
+    "portal_invoices": 0,
+    "portal_payments": 0
+  },
+  "production_business_posts": 0,
+  "ddl_applied": false,
+  "grants_changed": false,
+  "entry_modified": false,
+  "operator_lab_modified": false,
+  "spreadsheet_values_verified": true,
+  "google_ui_visual_verified": false,
+  "spreadsheet_export_render_verified": true,
+  "test_history": [
+    "旧F11のクラブURL禁止を期待していた試験を含む2ファイルをN32へ更新",
+    "追加試験のGET JSON参照をrecord配下へ修正",
+    "最終の全回帰試験と92件の復元試験が成功"
+  ],
+  "rollback_command": "sudo -n python3 /var/www/vhosts/gymkinki.com/private/jmrc-portal-backups/answers-20261201-20261201T001148Z/deploy_information_preview.py --profile answers-20261201 --rollback /var/www/vhosts/gymkinki.com/private/jmrc-portal-backups/answers-20261201-20261201T001148Z",
+  "limitations": [
+    "正式なCSV入金取込は未接続",
+    "実カード決済・実振込は実施していない",
+    "共用練習サイトの担当分担は未更新",
+    "N29/N30/N33/N34/N35の未完了作業は回答スナップショット参照",
+    "本番の実アカウントでのサインインは今回は未実施。隔離認証試験と共通認証ソースの本番一致を確認"
+  ],
+  "anonymous_production_get": {
+    "status": "PASS",
+    "cases": [
+      {
+        "path": "/entry/login.php",
+        "status": 200
+      },
+      {
+        "path": "/manage/",
+        "status": 302
+      },
+      {
+        "path": "/manage/club-finance.php",
+        "status": 401
+      },
+      {
+        "path": "/manage/bank-settings.php",
+        "status": 401
+      },
+      {
+        "path": "/manage/accounting-review.php",
+        "status": 401
+      }
+    ],
+    "business_posts": 0,
+    "authentication_posts": 0
+  },
+  "csv_scope_test": {
+    "status": "PASS",
+    "cases": 4,
+    "fixture_only": true,
+    "database_access": false
+  }
+}

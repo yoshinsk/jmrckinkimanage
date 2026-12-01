@@ -27,7 +27,7 @@ $r=masterPost($mOffice,$newSource);$ms=json_decode($r['body'],true);$sid=(int)($
 check('取込元コードの重複登録を拒否',masterPost($mOffice,$newSource)['status']===409);
 check('取込元のコードは変更不可',masterPost($mOffice,['action'=>'source','id'=>$sid,'row_version'=>1,'code'=>'other','display_name'=>'架空','enabled'=>1,'reason'=>'確認'])['status']===409);
 $account=['action'=>'account','purpose_code'=>'sports_insurance','year'=>'','display_name'=>'架空保険入金先','details'=>"架空銀行 架空支店\n普通 0000000 架空名義",'payment_url'=>'','enabled'=>'0','source_id'=>$sid,'mapping_verified'=>'1','reason'=>'架空口座の登録'];
-foreach(['club_fee','sports_insurance','jmrc_condolence','gymkhana_fund','mutual_aid'] as $purpose){check('個人会費以外へ決済URLを追加しない '.$purpose,masterPost($mOffice,array_replace($account,['purpose_code'=>$purpose,'payment_url'=>'https://example.invalid/payment']))['status']===422);}
+foreach(['sports_insurance','jmrc_condolence','gymkhana_fund','mutual_aid'] as $purpose){check('個人・クラブ会費以外へ決済URLを追加しない '.$purpose,masterPost($mOffice,array_replace($account,['purpose_code'=>$purpose,'payment_url'=>'https://example.invalid/payment']))['status']===422);}
 check('口座と実口座の対応確認必須',masterPost($mOffice,array_replace($account,['mapping_verified'=>'0']))['status']===422);
 $r=masterPost($mOffice,$account);$a=json_decode($r['body'],true);$aid=(int)($a['id']??0);
 check('用途別口座とURLと取込元を登録',$r['status']===200 && $a['details']===$account['details'] && (int)$a['source_id']===$sid && (int)$a['row_version']===1);

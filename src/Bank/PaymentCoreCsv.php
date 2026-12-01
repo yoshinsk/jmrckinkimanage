@@ -45,7 +45,7 @@ final class PaymentCoreCsv
             }
         }finally{fclose($fp);}
         if(!$rows){throw new HttpFailure(422,'決済明細がありません');}
-        return ['rows'=>$rows,'auto_confirm_allowed'=>false,'fee_expense_allowed'=>false,'purpose'=>'membership_fee','principal_status'=>'confirmed_excludes_fee','transaction_id_available'=>false,'settlement_status_available'=>false,'provider_reversals_expected'=>false,'group_payments'=>'manual_review','year_source'=>$year!==null?'operator_supplied':($checkedAt===null?'missing':'confirmation_date_rule')];
+        return ['rows'=>$rows,'auto_confirm_allowed'=>false,'fee_expense_allowed'=>false,'purpose'=>null,'allowed_purposes'=>['membership_fee','club_fee'],'principal_status'=>'confirmed_excludes_fee','transaction_id_available'=>false,'settlement_status_available'=>false,'provider_reversals_expected'=>false,'group_payments'=>'manual_review','year_source'=>$year!==null?'operator_supplied':($checkedAt===null?'missing':'confirmation_date_rule')];
     }
     /** 円の整数のみ受け付け、小数、負数、指数表記、不正な桁区切りを拒否する。 */
     private static function money(string $value,bool $zero):int

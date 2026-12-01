@@ -41,9 +41,11 @@ final class BillingService
             }
             if (count($accounts)!==1) { throw new HttpFailure(422,'クラブ年会費の入金先口座を設定してください'); }
             $bank=$accounts[0];
-            // F11によりクラブ会費は対象外。旧口座設定にURLが残っていても請求へ引き継がない。
+            // N32: 新規のクラブ請求にも用途別URLを保存する。既発行の請求と入金は書き換えない。
+            $url=$bank['payment_url'];
+            if($url!==null&&!$this->validPaymentUrl($url)){throw new HttpFailure(422,'クラブ決済URLは認証情報を含まないHTTPSで設定してください');}
             $this->run("INSERT INTO portal_invoices(application_id,invoice_no,payer_club_year_id,status,account_id,account_snapshot_cipher,payment_url_snapshot,idempotency_key,issued_at)
-                VALUES(?,?,?,'issued',?,?,?,?,UTC_TIMESTAMP(6))",[$cy['application_id'],'CLUB-'.$cy['year'].'-'.$clubYear,$clubYear,$bank['id'],$bank['details_cipher'],null,'club:'.$clubYear]);
+                VALUES(?,?,?,'issued',?,?,?,?,UTC_TIMESTAMP(6))",[$cy['application_id'],'CLUB-'.$cy['year'].'-'.$clubYear,$clubYear,$bank['id'],$bank['details_cipher'],$url,'club:'.$clubYear]);
             $invoice=(int)$this->db->lastInsertId();
             $this->run("INSERT INTO portal_invoice_lines(invoice_id,fee_rule_id,purpose_code,club_year_id,description,quantity,unit_amount_yen,amount_yen)
                 VALUES(?,?,'club_fee',?,?,1,?,?)",[$invoice,$rule['id'],$clubYear,$description,$rule['amount_yen'],$rule['amount_yen']]);$line=(int)$this->db->lastInsertId();
@@ -223,8 +225,8 @@ final class BillingService
                 WHERE al.invoice_line_id=ch.invoice_line_id AND p.status='confirmed'),0) AS paid_yen
             FROM portal_invoices i JOIN portal_invoice_charge_targets ch ON ch.invoice_id=i.id WHERE i.id=?",[$id]);
         if (!$row) { throw new HttpFailure(404,'会費請求がありません'); }
-        // F11: 過去の請求スナップショットは保持し、GET・再送の双方で対象外の決済導線を返さない。
-        if($row['membership_id']===null){$row['payment_url_snapshot']=null;}
+        // N32: 用途別に発行時保存したURLを返す。現在の口座URLで過去請求を補完しない。
+        if($row['payment_url_snapshot']!==null&&!$this->validPaymentUrl($row['payment_url_snapshot'])){$row['payment_url_snapshot']=null;}
         $row['balance_yen']=max(0,(int)$row['amount_yen']-(int)$row['paid_yen']);
         unset($row['account_snapshot_cipher']);
         return $row;
@@ -268,6 +270,12 @@ final class BillingService
         $zone=new \DateTimeZone('Asia/Tokyo');$d=\DateTimeImmutable::createFromFormat('!Y-m-d',$day,$zone);
         if(!$d||$d->format('Y-m-d')!==$day||$day>(new \DateTimeImmutable('now',$zone))->format('Y-m-d')){throw new HttpFailure(422,'銀行明細の実際の入金日を確認してください');}
         return $d->setTimezone(new \DateTimeZone('UTC'))->format('Y-m-d H:i:s.u');
+    }
+    /** 口座由来でもURLを信頼せず、過去の保存値も同じ条件で検査する。外部通信は行わない。 */
+    private function validPaymentUrl(string $url):bool
+    {
+        $parts=parse_url($url);
+        return filter_var($url,FILTER_VALIDATE_URL)!==false&&$parts&&($parts['scheme']??'')==='https'&&!empty($parts['host'])&&!isset($parts['user'])&&!isset($parts['pass'])&&!preg_match('/[\x00-\x20\x7f\\\\]/',$url);
     }
     private function key(string $key): void { if (!preg_match('/^[a-f0-9]{32,64}$/D',$key)) { throw new HttpFailure(422,'処理キーが不正です'); } }
     private function audit(int $actor,string $action,int $member,string $key): void

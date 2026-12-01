@@ -762,5 +762,23 @@ class ReleaseTest(unittest.TestCase):
         update.snapshot=lambda:copy.deepcopy(state)
         with self.assertRaisesRegex(RuntimeError,'Intake or roles enabled'):update.preflight()
 
+    def test_answer01_roundtrip_and_scope(self):
+        update,payload=self.confirmed_stage('answers-20261201')
+        self.assertEqual(set(update.order),{'src/Bank/BankMasterService.php','src/Bank/PaymentCoreCsv.php','src/Billing/BillingService.php','public/manage/bank-settings.php','public/manage/accounting-review.php','public/manage/club-finance.php'})
+        with self.assertRaisesRegex(RuntimeError,'allowlist'):update.target('integration/jmrckinki/login.php')
+        backup=Path(update.apply(self.stage)['backup']);update.restore(backup,json.loads((backup/'manifest.json').read_text()))
+        for name,spec in payload['files'].items():self.assertEqual(deploy.sha(update.target(name)),spec['old_sha256'])
+
+    def test_answer01_cache_failure_restores(self):
+        update,payload=self.confirmed_stage('answers-20261201');update.fail_cache_once=True
+        with self.assertRaisesRegex(RuntimeError,'Synthetic cache failure'):update.apply(self.stage)
+        for name,spec in payload['files'].items():self.assertEqual(deploy.sha(update.target(name)),spec['old_sha256'])
+
+    def test_answer01_reception_and_roles_must_remain_held(self):
+        update,_=self.confirmed_stage('answers-20261201');original=update.snapshot()
+        for flag in ['club_intake_enabled','temporary_intake_enabled','staff_role_requests_enabled','license_export_enabled']:
+            state=copy.deepcopy(original);state['flags'][flag]=True;update.snapshot=lambda:copy.deepcopy(state)
+            with self.assertRaises(RuntimeError):update.preflight()
+
 if __name__ == '__main__':
     unittest.main()
