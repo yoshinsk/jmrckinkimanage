@@ -28,12 +28,16 @@ final class ClubOperations
         $out=[];foreach($s->fetchAll(PDO::FETCH_COLUMN) as $id){$r=$this->read($actor,(int)$id);if($filter==='all'||$filter===$r['stage']){$out[]=$r;}}return $out;
     }
     /** 暗号文を返さず、請求発行時の口座案内・申請者ID・残額・最新資格を読み出す。GETでは業務更新しない。 */
-    public function read(int $actor,int $intake):array
+    public function read(int $actor,int $intake,string $charge='annual'):array
     {
+        if(!in_array($charge,['annual','joining'],true)){throw new HttpFailure(422,'年会費または追加の入会金を選択してください');}
         $caps=$this->capabilities($actor);$r=$this->one("SELECT i.id,i.year,i.applicant_user_id,i.annual_yen,i.joining_yen,i.registration_kind,i.jaf_kind,i.membership_kind,i.club_year_id,cy.club_id,cy.display_code,cy.status,cy.name_full,cy.name_short,y.source_mode FROM portal_club_intakes i JOIN portal_club_years cy ON cy.id=i.club_year_id JOIN portal_years y ON y.year=i.year WHERE i.id=? AND i.review_state='linked'",[$intake])?:throw new HttpFailure(404,'事務局の照合が完了したクラブ申請がありません');
         if(!$caps['staff']){(new ClubService($this->db))->requireAccess($actor,(int)$r['club_id']);}
-        $charge=$this->one('SELECT invoice_id FROM portal_club_charges WHERE club_year_id=?',[$r['club_year_id']]);
-        $invoice=$charge?(new BillingService($this->db))->read($actor,(int)$charge['invoice_id']):null;
+        $base=$this->one('SELECT invoice_id FROM portal_club_charges WHERE club_year_id=?',[$r['club_year_id']]);
+        $joining=$this->one('SELECT invoice_id FROM portal_club_joining_charges WHERE club_year_id=?',[$r['club_year_id']]);$invoices=[];
+        foreach(['annual'=>$base,'joining'=>$joining] as $kind=>$target){if($target){$invoices[$kind]=(new BillingService($this->db))->read($actor,(int)$target['invoice_id']);}}
+        if($charge==='joining'&&!$joining){throw new HttpFailure(404,'追加の入会金請求はまだありません');}
+        $invoice=$invoices[$charge]??null;
         $state=(new ClubEligibility($this->db))->evaluate((int)$r['club_year_id']);$guide=['ready'=>false,'details'=>null,'notice'=>'振込先は請求の発行後に表示します。'];
         if($invoice){$bank=$this->one('SELECT account_id,account_snapshot_cipher FROM portal_invoices WHERE id=?',[$invoice['id']]);$guide=$this->guide($bank);}
         $stage=!in_array($r['status'],['pending','approved'],true)?'inactive':(!$invoice?'uninvoiced':(!$state['paid']?'unpaid':(!$state['approved']?'approval':($state['ready']?'ready':'unpaid'))));
@@ -41,15 +45,17 @@ final class ClubOperations
         $payments=$invoice?$this->run("SELECT DISTINCT p.id,p.amount_yen,p.received_at,p.confirmed_at,p.source_key,COALESCE((SELECT SUM(a.amount_yen) FROM portal_allocations a WHERE a.payment_id=p.id),0) AS allocated_yen FROM portal_payments p JOIN portal_allocations al ON al.payment_id=p.id WHERE al.invoice_line_id=? ORDER BY p.id",[$invoice['invoice_line_id']])->fetchAll(PDO::FETCH_ASSOC):[];
         foreach($payments as &$p){$p['unallocated_yen']=(int)$p['amount_yen']-(int)$p['allocated_yen'];}unset($p);
         $history=$this->run("SELECT action,actor_user_id,occurred_at FROM portal_audit_events WHERE entity_type='club_year' AND entity_id=? ORDER BY occurred_at DESC,id DESC LIMIT 30",[$r['club_year_id']])->fetchAll(PDO::FETCH_ASSOC);
-        return ['intake'=>$r,'invoice'=>$invoice,'guide'=>$guide,'eligibility'=>$state,'stage'=>$stage,'allocations'=>$allocations,'payments'=>$payments,'history'=>$history,'capabilities'=>$caps,'enabled'=>ClubIntakePolicy::enabled($this->config)];
+        return ['intake'=>$r,'invoice'=>$invoice,'invoices'=>$invoices,'charge'=>$charge,'guide'=>$guide,'eligibility'=>$state,'stage'=>$stage,'allocations'=>$allocations,'payments'=>$payments,'history'=>$history,'capabilities'=>$caps,'enabled'=>ClubIntakePolicy::enabled($this->config)];
     }
     /** 対象請求は照合済み年度クラブから解決する。POSTのinvoice_id・任意の充当先は信用しない。 */
     public function execute(int $actor,int $intake,string $action,array $in):array
     {
-        $r=$this->read($actor,$intake);$cy=(int)$r['intake']['club_year_id'];
+        $charge=$in['charge']??'annual';if(!is_string($charge)){throw new HttpFailure(422,'請求の種類を確認してください');}
+        $r=$this->read($actor,$intake,$charge);$cy=(int)$r['intake']['club_year_id'];
         if(!ClubIntakePolicy::enabled($this->config)){throw new HttpFailure(503,'クラブ会費・承認の操作は準備中です');}
         if(!in_array($r['intake']['source_mode'],['shadow','portal'],true)){throw new HttpFailure(409,'この年度はポータルのクラブ処理対象ではありません');}
         $billing=new BillingService($this->db);
+        if($action==='issue_joining'){$billing->issueClubJoining($actor,$cy);return $this->read($actor,$intake,'joining');}
         if($action==='issue'){
             if(!$r['invoice']){$this->requireBank((int)$r['intake']['year']);}
             $billing->issueClub($actor,$cy);return $this->read($actor,$intake);
@@ -72,7 +78,7 @@ final class ClubOperations
             if(($in['checked']??'')!=='1'){throw new HttpFailure(422,'申請内容と入金確認の確認欄にチェックしてください');}
             (new ClubService($this->db))->approve($actor,$cy);
         }else{throw new HttpFailure(422,'操作を選択してください');}
-        return $this->read($actor,$intake);
+        return $this->read($actor,$intake,$charge);
     }
     /** 請求が保存した口座情報だけを復号する。現在の別口座・用途・決済URLへ差し替えない。 */
     private function guide(array $bank):array

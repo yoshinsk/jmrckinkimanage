@@ -54,6 +54,36 @@ final class BillingService
         });
     }
 
+    /** N30: 期限超過の入会金だけを別請求で発行する。年度行のロックと一意制約で再送・同時実行を保護する。 */
+    public function issueClubJoining(int $actor,int $clubYear,?\DateTimeImmutable $at=null):array
+    {
+        return $this->tx(function()use($actor,$clubYear,$at):array{
+            $cy=$this->one('SELECT * FROM portal_club_years WHERE id=? FOR UPDATE',[$clubYear])?:throw new HttpFailure(404,'年度クラブがありません');
+            $this->actor($actor);$this->permission($actor,'billing.confirm');
+            if(!\Jmrc\Club\ClubIntakePolicy::enabled()){throw new HttpFailure(503,'クラブ会費の受付は準備中です');}
+            $base=$this->one('SELECT invoice_id FROM portal_club_charges WHERE club_year_id=?',[$clubYear])?:throw new HttpFailure(409,'先に元の年会費請求を発行してください');
+            $prior=$this->one('SELECT invoice_id FROM portal_club_joining_charges WHERE club_year_id=?',[$clubYear]);
+            if($prior){return $this->invoice((int)$prior['invoice_id']);}
+            $app=$this->one('SELECT status FROM portal_applications WHERE id=? FOR UPDATE',[$cy['application_id']]);
+            $year=$this->one('SELECT source_mode,valid_until FROM portal_years WHERE year=?',[$cy['year']]);
+            $now=$at??new \DateTimeImmutable('now',new \DateTimeZone('UTC'));
+            if(!in_array($app['status'],['submitted','approved'],true)||!in_array($cy['status'],['pending','approved'],true)||!in_array($year['source_mode'],['shadow','portal'],true)||$year['valid_until']<=$now->setTimezone(new \DateTimeZone('UTC'))->format('Y-m-d H:i:s.u')){throw new HttpFailure(409,'この年度登録へ追加請求できません');}
+            $rule=(new \Jmrc\Club\ClubRenewalPayment($this->db))->evaluate($clubYear,$now);$amount=$rule['joining_required_yen'];
+            if($rule['renewal_review_required']){throw new HttpFailure(409,'期限内の入金を期限後に訂正したため、入会金の扱いは事務局の確認待ちです');}
+            if($amount<=0){throw new HttpFailure(409,'更新期限前または期限内の全額入金確認済みのため、追加請求はありません');}
+            $original=$this->invoice((int)$base['invoice_id']);
+            if(!in_array($original['status'],['issued','finalized'],true)){throw new HttpFailure(409,'元の請求の状態を確認してください');}
+            // 元の請求時の口座を継承する。支払済みの年会費を削除・再請求・自動振替しない。
+            $bank=$this->one('SELECT account_snapshot_cipher,payment_url_snapshot FROM portal_invoices WHERE id=?',[$base['invoice_id']]);
+            $this->run("INSERT INTO portal_invoices(application_id,invoice_no,payer_club_year_id,status,account_id,account_snapshot_cipher,payment_url_snapshot,idempotency_key,issued_at) VALUES(?,?,?,'issued',?,?,?,?,UTC_TIMESTAMP(6))",[$cy['application_id'],'CLUB-JOIN-'.$cy['year'].'-'.$clubYear,$clubYear,$original['account_id'],$bank['account_snapshot_cipher'],$original['payment_url_snapshot'],'club-joining:'.$clubYear]);$invoice=(int)$this->db->lastInsertId();
+            $this->run("INSERT INTO portal_invoice_lines(invoice_id,purpose_code,club_year_id,description,quantity,unit_amount_yen,amount_yen) VALUES(?,'club_fee',?,?,1,?,?)",[$invoice,$clubYear,'更新期限超過の入会金 '.$cy['year'].'（元請求 '.$original['invoice_no'].'）',$amount,$amount]);$line=(int)$this->db->lastInsertId();
+            $this->run('INSERT INTO portal_club_joining_charges(club_year_id,invoice_id,invoice_line_id,amount_yen) VALUES(?,?,?,?)',[$clubYear,$invoice,$line,$amount]);
+            (new \Jmrc\Club\ClubService($this->db))->refresh($clubYear);
+            $this->record($actor,'JOINING_INVOICED',['membership_id'=>null,'club_year_id'=>$clubYear],'joining-invoice:'.$invoice);
+            return $this->invoice($invoice);
+        });
+    }
+
     /** 本人/会計担当が請求を発行。マスター未設定・重複・entry既存会費は確認が済むまで停止。 */
     public function issue(int $actor,int $member): array
     {

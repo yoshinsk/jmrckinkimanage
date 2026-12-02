@@ -1,0 +1,278 @@
+{
+  "date_jst": "2026-12-02",
+  "status": "PASS",
+  "scope": "N29/N30; N37例外は保留。入会金不要の区分を免除再判定から除外",
+  "database": {
+    "status": "PASS",
+    "rows": 0,
+    "permissions": [
+      "INSERT"
+    ],
+    "protected_base_tables": 91,
+    "backup": "/var/www/vhosts/gymkinki.com/private/jmrc-portal-backups/joining-db-20261202-20261202T001817Z",
+    "changed_objects": [
+      "portal_club_joining_charges",
+      "portal_invoice_charge_targets"
+    ],
+    "protected_object_count": 94,
+    "protected_objects_unchanged": true,
+    "source_and_flags_unchanged": true,
+    "runtime_human_grants_changed": false
+  },
+  "database_backup_verification": {
+    "status": "PASS",
+    "empty": true,
+    "permissions": [
+      "INSERT"
+    ]
+  },
+  "deployments": [
+    {
+      "status": "PASS",
+      "backup": "/var/www/vhosts/gymkinki.com/private/jmrc-portal-backups/answers-20261202-20261202T001846Z",
+      "protected_state_unchanged": true,
+      "files": {
+        "src/Club/ClubRenewalPayment.php": {
+          "old_sha256": null,
+          "new_sha256": "1ab6972409912eb097fde38355b4d6c42fcd7bc6de1110f1eed4ad19cf7a8541"
+        },
+        "src/Club/ClubEligibility.php": {
+          "old_sha256": "43a080a283d4e51e7a5fb9fe8583efd6fc537c0ccbc589184c90a780e7bef81b",
+          "new_sha256": "cd2d9fea2aff22c97c74b4c712423d73e4d6b3fbec9a8ba565f898a6aa4248c7",
+          "metadata": [
+            416,
+            10003,
+            1004
+          ]
+        },
+        "src/Billing/BillingService.php": {
+          "old_sha256": "323ecdbac3408f028596944d494e47a62200aea9ac43eed01ac3d2f9be7f3d96",
+          "new_sha256": "196ef373a19c928a98eb7c279f53f41c2d6886366cec6c8850da135777af1129",
+          "metadata": [
+            416,
+            10003,
+            1004
+          ]
+        },
+        "src/Club/ClubOperations.php": {
+          "old_sha256": "f73b4131b748dcec7ae96ea4ea96a7e2a678d2b8efe798bae39979c3801a46a0",
+          "new_sha256": "4d17757bffec8ed7fb40e86da990bd309a0aa795ba637cb2b3e03d98943c2e3d",
+          "metadata": [
+            416,
+            10003,
+            1004
+          ]
+        },
+        "public/manage/club-finance.php": {
+          "old_sha256": "966ef4b9fef38d1c4648994c1bd103bff124a9ddad948aa033cc6abffd1e03d5",
+          "new_sha256": "51e312993169a2d65d198532b7b570ae5e3cd0a18b1fc0929681fd24b81b0a88",
+          "metadata": [
+            420,
+            10003,
+            1004
+          ]
+        }
+      },
+      "script_sha256": "1ca4ece81d0e2d0fa2581d5f84da26d4be6ed68ba31fda596505e3181214d090",
+      "stage": "/home/alma/jmrc_answers_20261202_20261202T001844Z"
+    },
+    {
+      "status": "PASS",
+      "backup": "/var/www/vhosts/gymkinki.com/private/jmrc-portal-backups/joining-review-20261202-20261202T002827Z",
+      "protected_state_unchanged": true,
+      "files": {
+        "src/Club/ClubRenewalPayment.php": {
+          "old_sha256": "1ab6972409912eb097fde38355b4d6c42fcd7bc6de1110f1eed4ad19cf7a8541",
+          "new_sha256": "9b4b9d2ce2a6730d1a19afc27817a24032db912b84bf9e33e62f0460abbe6e77",
+          "metadata": [
+            416,
+            10003,
+            1004
+          ]
+        }
+      },
+      "script_sha256": "90913b2bb7aa58b21a6923f9fcbee1c448a3442c4219a2b962ba948b42927426",
+      "stage": "/home/alma/jmrc_answers_20261202_20261202T002826Z"
+    }
+  ],
+  "final_production_sha256": {
+    "src/Club/ClubRenewalPayment.php": "9b4b9d2ce2a6730d1a19afc27817a24032db912b84bf9e33e62f0460abbe6e77",
+    "src/Club/ClubEligibility.php": "cd2d9fea2aff22c97c74b4c712423d73e4d6b3fbec9a8ba565f898a6aa4248c7",
+    "src/Billing/BillingService.php": "196ef373a19c928a98eb7c279f53f41c2d6886366cec6c8850da135777af1129",
+    "src/Club/ClubOperations.php": "4d17757bffec8ed7fb40e86da990bd309a0aa795ba637cb2b3e03d98943c2e3d",
+    "public/manage/club-finance.php": "51e312993169a2d65d198532b7b570ae5e3cd0a18b1fc0929681fd24b81b0a88"
+  },
+  "completion": {
+    "status": "PASS",
+    "backup_verified": true,
+    "protected_state_unchanged": true,
+    "entry_files_unchanged": true,
+    "business_tables": 92,
+    "protected_files": 703,
+    "counts": {
+      "users": 314,
+      "jmrc_entries": 1204,
+      "jmrc_entry_fees": 1511,
+      "portal_profiles": 290,
+      "portal_applications": 0,
+      "portal_memberships": 0,
+      "portal_invoices": 0,
+      "portal_payments": 0
+    },
+    "years": "2027\tshadow",
+    "flags": {
+      "temporary_intake_enabled": false,
+      "profile_corrections_enabled": true,
+      "bank_master_enabled": true,
+      "license_self_service_enabled": false,
+      "insurance_intents_enabled": false,
+      "yucho_import_enabled": false,
+      "staff_role_requests_enabled": false,
+      "club_intake_enabled": false,
+      "license_export_enabled": false
+    },
+    "stage_removed": true
+  },
+  "isolated": {
+    "status": "PASS",
+    "cases": 1831,
+    "php_lint_files": 166,
+    "fixture_only": true,
+    "internal_network": true,
+    "published_ports": [],
+    "joining_database_validation": {
+      "status": "PASS",
+      "cases": [
+        {
+          "case": "空表とビューを追加しINSERTだけ付与",
+          "result": "PASS"
+        },
+        {
+          "case": "元のビューと権限・保護表へ復元",
+          "result": "PASS"
+        },
+        {
+          "case": "古いスナップショットで再適用を拒否",
+          "result": "PASS"
+        }
+      ]
+    },
+    "browser": {
+      "status": "PASS",
+      "cases": [
+        {
+          "engine": "chromium",
+          "version": "156.0.8078.4",
+          "device": "Pixel 7",
+          "status": "PASS",
+          "checks": 9
+        },
+        {
+          "engine": "webkit",
+          "version": "27.2",
+          "device": "iPhone 13",
+          "status": "PASS",
+          "checks": 9
+        }
+      ],
+      "business_posts": 0,
+      "fixture_only": true
+    },
+    "release_rollback_cases": 98,
+    "legacy_commit": "d04a55e706cb58f2572d9c06dd4b49b297364c26"
+  },
+  "source_commit_before_change": "616df1fb568b5cf3f2f339405a166b2363805f31",
+  "integration": {
+    "schema_count": 96,
+    "schema_sha256": "ab5b1391d511e01aeea4dc5b02b0d71f4d31262465311a9a92cb0f9298884b10",
+    "event_state_sha256": "22baf58a51b2d5b206e76195a3fa8aad76ba1421736bf629fb9649e0508be5c3",
+    "billing_guard_triggers": "4",
+    "event_type_counts": "ジムカーナ\t11\t8\t0\nダートラ\t6\t6\t0",
+    "source_matches": {
+      "common/auth.php": true,
+      "common/portal_billing.php": true,
+      "common/dirt_trial_fees.php": true,
+      "common/entry_readiness.php": true,
+      "entrant/entries.php": true,
+      "login.php": true,
+      "logout.php": true
+    }
+  },
+  "original_business_tables": 91,
+  "original_business_checksums_unchanged": true,
+  "new_table_empty": true,
+  "existing_db_objects_preserved": 94,
+  "original_source_files_preserved": 699,
+  "business_counts": {
+    "users": 314,
+    "jmrc_entries": 1204,
+    "jmrc_entry_fees": 1511,
+    "portal_profiles": 290,
+    "portal_applications": 0,
+    "portal_memberships": 0,
+    "portal_invoices": 0,
+    "portal_payments": 0
+  },
+  "held_flags": {
+    "temporary_intake_enabled": false,
+    "profile_corrections_enabled": true,
+    "bank_master_enabled": true,
+    "license_self_service_enabled": false,
+    "insurance_intents_enabled": false,
+    "yucho_import_enabled": false,
+    "staff_role_requests_enabled": false,
+    "club_intake_enabled": false,
+    "license_export_enabled": false
+  },
+  "year_source": "2027\tshadow",
+  "human_role_grants_changed": false,
+  "entry_modified": false,
+  "operator_lab_modified": false,
+  "business_posts_in_production": 0,
+  "anonymous_get": {
+    "status": "PASS",
+    "cases": [
+      {
+        "path": "/entry/login.php",
+        "status": 200
+      },
+      {
+        "path": "/manage/",
+        "status": 302
+      },
+      {
+        "path": "/manage/club-finance.php",
+        "status": 401
+      },
+      {
+        "path": "/manage/bank-settings.php",
+        "status": 401
+      },
+      {
+        "path": "/manage/accounting-review.php",
+        "status": 401
+      }
+    ],
+    "business_posts": 0,
+    "authentication_posts": 0
+  },
+  "spreadsheet_values_verified": true,
+  "spreadsheet_export_render_verified": true,
+  "google_ui_visual_verified": false,
+  "rollback_order": [
+    "sudo -n python3 /var/www/vhosts/gymkinki.com/private/jmrc-portal-backups/joining-review-20261202-20261202T002827Z/deploy_information_preview.py --profile joining-review-20261202 --rollback /var/www/vhosts/gymkinki.com/private/jmrc-portal-backups/joining-review-20261202-20261202T002827Z",
+    "sudo -n python3 /var/www/vhosts/gymkinki.com/private/jmrc-portal-backups/answers-20261202-20261202T001846Z/deploy_information_preview.py --profile answers-20261202 --rollback /var/www/vhosts/gymkinki.com/private/jmrc-portal-backups/answers-20261202-20261202T001846Z",
+    "sudo -n /opt/plesk/php/8.4/bin/php /var/www/vhosts/gymkinki.com/private/jmrc-portal-backups/joining-db-20261202-20261202T001817Z/restore.php"
+  ],
+  "rollback_limit": "コードを新しい順に戻した後、DBを復元。後続の追加請求がある場合、DB撤去を拒否し原本・入金を保持する。",
+  "test_history": [
+    "既存の口座準備試験が相対日付seedに依存して12/2に失敗。隔離fixtureの開始日時を固定し、本番コードは変更せず解消。",
+    "入会金不要区分が期限後訂正の確認待ちに入らないよう限定し、独立した合成ケースを追加して全回帰試験を再実行。"
+  ],
+  "limitations": [
+    "本番の実アカウントでのサインインは今回は未実施。匿名GET・共通認証ソース一致・隔離認証試験を確認。",
+    "本番で業務記録・実決済・実振込・実メールは作成していない。",
+    "N33/N34/N35/N36の接続と共用練習サイトの役・手順は未完了。",
+    "受付開始・実権限付与・年度資格正本切替・一般公開・削除実行は保留。"
+  ]
+}

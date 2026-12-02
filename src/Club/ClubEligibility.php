@@ -6,6 +6,7 @@ namespace Jmrc\Club;
 use PDO;
 use DateTimeImmutable;
 use DateTimeZone;
+require_once __DIR__.'/ClubRenewalPayment.php';
 final class ClubEligibility
 {
     public function __construct(private readonly PDO $db) {}
@@ -21,10 +22,12 @@ final class ClubEligibility
         $s->execute([$id]);$r=$s->fetch(PDO::FETCH_ASSOC);
         if (!$r) { throw new \Jmrc\Auth\HttpFailure(404,'年度クラブがありません'); }
         $paid=$r['amount_yen']!==null && (int)$r['paid_yen']===(int)$r['amount_yen'] && in_array($r['invoice_status'],['issued','finalized'],true);
+        $renewal=(new ClubRenewalPayment($this->db))->evaluate($id,$at);
+        $paid=$paid&&$renewal['joining_paid']&&!$renewal['renewal_review_required'];
         $approved=$r['approval']==='approved';
         $ready=$paid && $approved && $r['status']==='approved' && (int)$r['enabled']===1 && in_array($r['source_mode'],['shadow','portal'],true);
         $time=($at??new DateTimeImmutable('now',new DateTimeZone('UTC')))->setTimezone(new DateTimeZone('UTC'))->format('Y-m-d H:i:s.u');
         return ['club_year_id'=>$id,'paid'=>$paid,'approved'=>$approved,'ready'=>$ready,
-            'active'=>$ready && $r['source_mode']==='portal' && $r['valid_from']<=$time && $time<$r['valid_until'],'valid_from'=>$r['valid_from'],'valid_until'=>$r['valid_until']];
+            'active'=>$ready && $r['source_mode']==='portal' && $r['valid_from']<=$time && $time<$r['valid_until'],'valid_from'=>$r['valid_from'],'valid_until'=>$r['valid_until']]+$renewal;
     }
 }

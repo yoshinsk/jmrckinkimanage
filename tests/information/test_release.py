@@ -780,5 +780,37 @@ class ReleaseTest(unittest.TestCase):
             state=copy.deepcopy(original);state['flags'][flag]=True;update.snapshot=lambda:copy.deepcopy(state)
             with self.assertRaises(RuntimeError):update.preflight()
 
+    def test_answer02_roundtrip_and_scope(self):
+        update,payload=self.confirmed_stage('answers-20261202')
+        self.assertEqual(set(update.order),{'src/Club/ClubRenewalPayment.php','src/Club/ClubEligibility.php','src/Billing/BillingService.php','src/Club/ClubOperations.php','public/manage/club-finance.php'})
+        with self.assertRaisesRegex(RuntimeError,'allowlist'):update.target('integration/jmrckinki/login.php')
+        backup=Path(update.apply(self.stage)['backup']);update.restore(backup,json.loads((backup/'manifest.json').read_text()))
+        for name,spec in payload['files'].items():self.assertEqual(deploy.sha(update.target(name)),spec['old_sha256'])
+
+    def test_answer02_failure_restores(self):
+        update,payload=self.confirmed_stage('answers-20261202');update.fail_cache_once=True
+        with self.assertRaisesRegex(RuntimeError,'Synthetic cache failure'):update.apply(self.stage)
+        for name,spec in payload['files'].items():self.assertEqual(deploy.sha(update.target(name)),spec['old_sha256'])
+
+    def test_answer02_held_flags(self):
+        update,_=self.confirmed_stage('answers-20261202');before=update.snapshot()
+        for flag in ['club_intake_enabled','staff_role_requests_enabled','license_export_enabled']:
+            state=copy.deepcopy(before);state['flags'][flag]=True;update.snapshot=lambda:copy.deepcopy(state)
+            with self.assertRaises(RuntimeError):update.preflight()
+
+    def test_joining_review_roundtrip(self):
+        update,payload=self.confirmed_stage('joining-review-20261202')
+        self.assertEqual(update.order,['src/Club/ClubRenewalPayment.php'])
+        before=update.preflight();backup=Path(update.apply(self.stage)['backup']);update.restore(backup,json.loads((backup/'manifest.json').read_text()));self.assertEqual(update.preflight(),before)
+
+    def test_joining_review_failure_restores(self):
+        update,payload=self.confirmed_stage('joining-review-20261202');before=update.preflight();update.fail_cache_once=True
+        with self.assertRaisesRegex(RuntimeError,'Synthetic cache failure'):update.apply(self.stage)
+        self.assertEqual(update.preflight(),before)
+
+    def test_joining_review_held(self):
+        update,_=self.confirmed_stage('joining-review-20261202');state=update.snapshot();state['flags']['club_intake_enabled']=True;update.snapshot=lambda:copy.deepcopy(state)
+        with self.assertRaises(RuntimeError):update.preflight()
+
 if __name__ == '__main__':
     unittest.main()

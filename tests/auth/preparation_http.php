@@ -37,6 +37,8 @@ check('運用準備の読取で全業務表が不変',$initial===$fingerprint())
 // 料金・口座の不足を同一トランザクション内の合成データで作り、最後に必ず元へ戻す。
 $db->beginTransaction();
 try{
+    // 相対日付のseedに依存せず、開始時点だけ口座の有効期間外となる境界を固定する。
+    $db->exec("UPDATE portal_years SET club_open_at='2026-11-30 00:00:00' WHERE year=2027");
     $ready=new \Jmrc\Operations\PreparationService($db,[]);$clock=new DateTimeImmutable('2026-12-02T00:00:00Z');
     $data=$ready->clubOpening(7,2027,$clock);
     check('準備照合は13区分・対象外7と正会員企業を含めない',count($data['fee_readiness']['items'])===13&&!array_filter($data['fee_readiness']['items'],fn($i)=>$i['category']==='special_org'||($i['category']==='business'&&$i['membership']==='regular')));

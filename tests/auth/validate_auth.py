@@ -79,6 +79,7 @@ def main():
     review_paths+=['src/License/LicenseTypes.php','src/License/LicenseService.php','src/License/LicenseMigration.php','src/License/LicenseExport.php','src/Card/CardService.php','public/manage/license-export.php','public/manage/assets/licenses.css','design/phase2/015_license_details.sql','tests/license/m2_http.php']
     review_paths+=['design/phase2/016_license_registered_name.sql','scripts/LicenseNamesDatabase.php']
     review_paths+=['design/phase2/017_regular_organization_fees_2027.sql','scripts/OrganizationFeesDatabase.php','scripts/SupportingFeesDatabase.php','design/phase2/018_supporting_organization_fees_2027.sql','src/Club/ClubService.php']
+    review_paths+=['src/Club/ClubRenewalPayment.php','design/phase2/020_club_joining_charges.sql','tests/club/club_joining_http.php','scripts/ClubJoiningDatabase.php']
     review_inputs={name:hashlib.sha256((ROOT/name).read_bytes()).hexdigest() for name in review_paths}
     context = ROOT/'tmp'/('auth_lab_'+str(time.time_ns()))
     context.mkdir(parents=True)
@@ -137,6 +138,8 @@ def main():
     shutil.copyfile(ROOT/'design/phase2/2027_registration_calendar.proposal.sql',context/'tests/registration_calendar.sql')
     shutil.copytree(ROOT/'templates',context/'templates')
     (context/'scripts').mkdir()
+    shutil.copyfile(ROOT/'scripts/ClubJoiningDatabase.php',context/'tests/ClubJoiningDatabase.php')
+    shutil.copyfile(ROOT/'design/phase2/020_club_joining_charges.sql',context/'tests/020_club_joining_charges.sql')
     shutil.copyfile(ROOT/'scripts/license_migrate.php',context/'scripts/license_migrate.php')
     shutil.copyfile(ROOT/'tests/auth/identity.php',context/'site/entry/identity.php')
     shutil.copyfile(ROOT/'tests/auth/identity.php',context/'site/manage/identity.php')
@@ -191,6 +194,7 @@ def main():
         db_sql((ROOT/'design/phase2/013_club_intake.sql').read_text(encoding='utf-8'))
         db_sql((ROOT/'design/phase2/014_club_review_closure.sql').read_text(encoding='utf-8'))
         db_sql((ROOT/'design/phase2/019_club_review_events.sql').read_text(encoding='utf-8'))
+        db_sql((ROOT/'design/phase2/020_club_joining_charges.sql').read_text(encoding='utf-8'))
         db_sql((ROOT/'design/phase2/015_license_details.sql').read_text(encoding='utf-8'))
         db_sql((ROOT/'design/phase2/016_license_registered_name.sql').read_text(encoding='utf-8'))
         db_sql("CREATE TABLE email_verifications(id BIGINT UNSIGNED AUTO_INCREMENT PRIMARY KEY,user_id BIGINT UNSIGNED NOT NULL,purpose VARCHAR(32),token CHAR(64),email VARCHAR(255),expires_at DATETIME,consumed TINYINT NOT NULL DEFAULT 0);")
@@ -204,6 +208,7 @@ def main():
         for table in ['portal_membership_declarations','portal_applications','portal_memberships','portal_affiliations','portal_invoices','portal_invoice_lines','portal_membership_charges','portal_payments','portal_allocations','portal_club_years','portal_club_charges']:
             db_sql(f"GRANT INSERT,UPDATE ON jmrckinki_auth_lab.{table} TO 'auth_runtime'@'%';")
         db_sql("GRANT INSERT,UPDATE ON jmrckinki_auth_lab.portal_editor_drafts TO 'auth_runtime'@'%';GRANT INSERT ON jmrckinki_auth_lab.portal_editor_revisions TO 'auth_runtime'@'%';")
+        db_sql("GRANT INSERT ON jmrckinki_auth_lab.portal_club_joining_charges TO 'auth_runtime'@'%';")
         db_sql("GRANT INSERT ON jmrckinki_auth_lab.portal_outbox TO 'auth_runtime'@'%';")
         db_sql("GRANT INSERT ON jmrckinki_auth_lab.portal_clubs TO 'auth_runtime'@'%';GRANT INSERT,UPDATE ON jmrckinki_auth_lab.portal_club_intakes TO 'auth_runtime'@'%';GRANT INSERT ON jmrckinki_auth_lab.portal_club_intake_revisions TO 'auth_runtime'@'%';")
         db_sql("GRANT INSERT ON jmrckinki_auth_lab.portal_club_intake_closures TO 'auth_runtime'@'%';")
@@ -239,6 +244,7 @@ def main():
         database_release=json.loads(docker('exec',NAMES[1],'php','/srv/tests/database_answers.php').stdout)
         db_sql("CREATE DATABASE jmrckinki_editor_lab CHARACTER SET utf8mb4;CREATE TABLE jmrckinki_editor_lab.users(id BIGINT UNSIGNED PRIMARY KEY);CREATE USER 'editor_runtime'@'%' IDENTIFIED BY 'lab_editor_only';GRANT SELECT ON jmrckinki_editor_lab.* TO 'editor_runtime'@'%';")
         editor_release=json.loads(docker('exec',NAMES[1],'php','/srv/tests/editor_database.php').stdout)
+        joining_release=json.loads(docker('exec',NAMES[1],'php','/srv/tests/joining_database.php').stdout)
         if args.database_release_only:
             paths=['scripts/ConfirmedAnswersDatabase.php','scripts/confirmed_answers_database.php',
                    'design/phase2/011_license_declarations.sql','design/phase2/staff_permissions.sql',
@@ -270,6 +276,7 @@ def main():
         result=docker('exec','--user','www-data',NAMES[1],'php','/srv/tests/run_http.php',timeout=180)
         report=json.loads(result.stdout)
         report['editor_database_validation']=editor_release
+        report['joining_database_validation']=joining_release
         # Pleskのclear_env相当で環境変数なしの既定パスも検証する。隔離コンテナ内だけのsymlink。
         fallback='/var/www/vhosts/gymkinki.com/private/jmrc-portal'
         docker('exec',NAMES[1],'mkdir','-p',fallback)
