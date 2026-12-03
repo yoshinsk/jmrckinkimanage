@@ -62,12 +62,14 @@ erDiagram
 | --- | --- |
 | portal_years | year SMALLINT UNSIGNED PK、valid_from/valid_until DATETIME、club_open_at/club_close_at DATETIME、member_self_open_at DATETIME?、staff_open_at DATETIME、source_mode VARCHAR(16)（legacy/shadow/portal）、policy_version VARCHAR(32)。終了時刻は翌年1/1の排他的境界。2027クラブ締切2/7の時刻は運営確認後設定 |
 | portal_club_categories | category_digit CHAR(1) PK、name VARCHAR(64)、enabled BOOLEAN。数字対応は未投入 |
-| portal_clubs | id PK、fixed_code CHAR(5) UQ、name_full VARCHAR(255)、name_short VARCHAR(128)、legacy_affiliated_id BIGINT? UQ/FK jmrc_affiliated_clubs、status VARCHAR(16)。未照合クラブは本番登録せず移行保留表で管理 |
+| portal_clubs | id PK、fixed_code CHAR(5) 通常INDEX（021で重複可能）、name_full VARCHAR(255)、name_short VARCHAR(128)、legacy_affiliated_id BIGINT? UQ/FK jmrc_affiliated_clubs、roster2026_code CHAR(6)? UQ（名簿の明示対応）、status VARCHAR(16)。5桁だけで同一クラブと判断せず、旧ID・履歴は保持 |
 | portal_club_years | id PK、club_id FK、year FK、category_digit FK、display_code CHAR(6)、application_id BIGINT UQ/FK、status VARCHAR(16)、rep_name/contact_name VARCHAR(128)、postcode VARCHAR(16)、address VARCHAR(255)、phone VARCHAR(32)、email VARCHAR(190)、bank_details_cipher MEDIUMBLOB?、approved_by? FK users、approved_at?。UQ(club_id,year)、UQ(year,display_code)、UQ(id,year)、INDEX(year,status)。display_code=区分+固定番号をサービスで検証 |
 | portal_organizer_links | legacy_club_user_id FK clubs(user_id)、portal_club_id FK、verified_by FK users、verified_at DATETIME、PK(legacy_club_user_id,portal_club_id)。コード一致だけで代表権限を付けない |
 | portal_events | id PK、legacy_event_id BIGINT? UQ/FK jmrc_events、organizer_club_year_id FK、year SMALLINT、title VARCHAR(255)、starts_at/ends_at DATETIME、status VARCHAR(16)。クラブ年度との複合FK、イベント年度一致、期間整合を検証。entry外イベントも保持可 |
 
 クラブ連絡先/口座は年度申請スナップショット。公開一覧は許可した項目のみ投影する。複数主催クラブのTemporary採番元、日付変更時の資格再計算はR04と運営確認に従う。
+
+2026年12月3日更新：同じJAF番号5桁の別クラブは、異なる内部IDで保持する。年度6桁の重複は一意制約で拒否し、申請を確認待ちに残す。重複解消手順はN39の回答待ち。[移行・照合・復元仕様](20261203_JAF番号とクラブ内部IDの分離.md)を参照する。
 
 ## 5. 申請・個人会員・所属・番号
 

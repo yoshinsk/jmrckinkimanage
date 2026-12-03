@@ -20,6 +20,12 @@ class Safety(unittest.TestCase):
    out=Path(p)/'existing';out.mkdir();(out/'note').write_text('keep')
    with self.assertRaises(ValueError):build.build(out)
    self.assertEqual((out/'note').read_text(),'keep')
+ def test_new_bundle_includes_club_identity_migration(self):
+  with tempfile.TemporaryDirectory() as p:
+   out=Path(p)/'bundle';manifest=build.build(out)
+   self.assertFalse(manifest['production_data'])
+   self.assertTrue((out/'schema/021_club_identity.sql').is_file())
+   self.assertFalse((out/'auth.config.php').exists())
  def test_reset_requires_exact_marker(self):
   reset.validate({'kind':'jmrc-operator-lab','domain':reset.DOMAIN,'database':reset.DB},reset.DOMAIN)
  def test_reset_rejects_production_db(self):

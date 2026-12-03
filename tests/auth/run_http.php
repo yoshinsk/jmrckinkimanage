@@ -234,6 +234,7 @@ try {
     require '/srv/tests/editor_http.php';
     require '/srv/tests/materials_http.php';
     require '/srv/tests/club_intake_http.php';
+    require '/srv/tests/club_identity_http.php';
     require '/srv/tests/club_operations_http.php';
     require '/srv/tests/club_joining_http.php';
     require '/srv/tests/club_boundary_policy.php';

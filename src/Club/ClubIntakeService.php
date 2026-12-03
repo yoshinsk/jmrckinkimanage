@@ -60,7 +60,7 @@ final class ClubIntakeService
     {
         $this->actor($actor);$query=mb_strtolower(trim(\Jmrc\Input\TextInput::normalize($query)),'UTF-8');
         if(mb_strlen($query)>128){throw new HttpFailure(422,'クラブの検索文字は128文字以内です');}
-        $rows=$this->run("SELECT CONCAT('portal:',p.id) AS ref,p.name_full AS name,p.name_short AS short_name,p.fixed_code AS code,COALESCE(l.club_code,'') AS reference_code,COALESCE(l.is_kinki_member,0) AS is_kinki_member FROM portal_clubs p LEFT JOIN jmrc_affiliated_clubs l ON l.id=p.legacy_affiliated_id ORDER BY p.fixed_code LIMIT 2000",[])->fetchAll(PDO::FETCH_ASSOC);
+        $rows=$this->run("SELECT CONCAT('portal:',p.id) AS ref,p.name_full AS name,p.name_short AS short_name,p.fixed_code AS code,COALESCE(l.club_code,p.roster2026_code,'') AS reference_code,COALESCE(l.is_kinki_member,0) AS is_kinki_member FROM portal_clubs p LEFT JOIN jmrc_affiliated_clubs l ON l.id=p.legacy_affiliated_id ORDER BY p.fixed_code,p.id LIMIT 2000",[])->fetchAll(PDO::FETCH_ASSOC);
         $legacy=$this->run("SELECT CONCAT('legacy:',l.id) AS ref,l.name,l.short_name,l.club_code AS code,l.is_kinki_member FROM jmrc_affiliated_clubs l LEFT JOIN portal_clubs p ON p.legacy_affiliated_id=l.id WHERE l.is_deleted=0 AND p.id IS NULL ORDER BY l.club_code LIMIT 2000",[])->fetchAll(PDO::FETCH_ASSOC);
         $found=[];foreach(ClubRoster::candidates([...$rows,...$legacy]) as $r){
             $text=mb_strtolower(\Jmrc\Input\TextInput::normalize($r['name'].' '.$r['short_name'].' '.$r['code']),'UTF-8');
@@ -118,19 +118,14 @@ final class ClubIntakeService
             $data=$this->read($actor,$id)['data'];$q=ClubRegistrationData::quote($this->db,(int)$r['year'],$r['jaf_kind'],$r['membership_kind'],$r['registration_kind']);
             if($fixedCode===''){$fixedCode=$data['jaf_number'];}
             if($fixedCode!==$data['jaf_number']){throw new HttpFailure(409,'JAF登録番号が申請と異なります。差し戻して再申請を依頼してください');}
-            if($rosterCode!==''){
-                if($clubId!==0||$legacyId!==0||!ClubRoster::find($rosterCode)||substr($rosterCode,1)!==$fixedCode||$r['registration_kind']==='new'){throw new HttpFailure(422,'名簿の更新候補と申請番号を照合してください');}
-                $matches=$this->run('SELECT id,is_deleted FROM jmrc_affiliated_clubs WHERE club_code=? FOR UPDATE',[$rosterCode])->fetchAll(PDO::FETCH_ASSOC);
-                if(count($matches)>1||(count($matches)===1&&(int)$matches[0]['is_deleted']!==0)){throw new HttpFailure(409,'旧台帳の重複・削除履歴を事務局で確認してください');}
-                if($matches){$legacyId=(int)$matches[0]['id'];}
-                else{
-                    $club=$this->one('SELECT id,fixed_code,status FROM portal_clubs WHERE fixed_code=? FOR UPDATE',[$fixedCode]);
-                    if($club){throw new HttpFailure(409,'同じ固定5桁の台帳があります。既存クラブを選び直して事務局で照合してください');}
-                    if(!$club){$this->run("INSERT INTO portal_clubs(fixed_code,name_full,name_short,status) VALUES(?,?,?,'active')",[$fixedCode,$data['club_name'],$data['club_short']]);$club=['id'=>(int)$this->db->lastInsertId()];}
-                    $clubId=(int)$club['id'];
-                }
-            }
             if($q['annual_yen']!==(int)$r['annual_yen']||$q['joining_yen']!==(int)$r['joining_yen']){throw new HttpFailure(409,'申請後の料金変更を確認してください');}
+            // N39待ち: 5桁の共有は許すが、同年度の6桁重複を解決するための統合・採番変更は行わない。
+            // 同時処理は年度ロックと既存のUNIQUE(year,display_code)で保護する。
+            if($this->one('SELECT id FROM portal_club_years WHERE year=? AND display_code=? FOR UPDATE',[$r['year'],$r['category_digit'].$fixedCode])){throw new HttpFailure(409,'この年度の6桁クラブコードは登録済みです。申請は確認待ちのまま残ります。事務局で別クラブか確認してください。番号の変更・統合は行いません');}
+            if($rosterCode!==''){
+                if($clubId!==0||$legacyId!==0){throw new HttpFailure(422,'名簿と既存台帳を同時に指定できません');}
+                [$clubId,$legacyId]=$this->rosterTarget($r,$data,$fixedCode,$rosterCode);
+            }
             if($r['registration_kind']==='new'){
                 if($clubId!==0||$legacyId!==0||!preg_match('/^[0-9]{5}$/D',$fixedCode)){throw new HttpFailure(422,'新規は既存クラブを選ばず、確認したJAF登録番号を指定してください');}
                 $this->run("INSERT INTO portal_clubs(fixed_code,name_full,name_short,status) VALUES(?,?,?,'active')",[$fixedCode,$data['club_name'],$data['club_short']]);$clubId=(int)$this->db->lastInsertId();
@@ -155,6 +150,22 @@ final class ClubIntakeService
             $this->run("UPDATE portal_club_intakes SET review_state='linked',club_year_id=?,matched_by=?,matched_at=UTC_TIMESTAMP(6),row_version=row_version+1 WHERE id=?",[$cy,$actor,$id]);
             $this->audit($actor,'CLUB_INTAKE_LINKED',$id);return $this->read($actor,$id);
         });
+    }
+    /** 名簿を事務局が明示照合した対応だけを再利用する。5桁・類似名称から既存IDを推定しない。 */
+    private function rosterTarget(array $intake,array $data,string $fixedCode,string $rosterCode):array
+    {
+        if(!ClubRoster::find($rosterCode)||substr($rosterCode,1)!==$fixedCode||$intake['registration_kind']==='new'){throw new HttpFailure(422,'名簿の更新候補と申請番号を照合してください');}
+        $matches=$this->run('SELECT id,is_deleted FROM jmrc_affiliated_clubs WHERE club_code=? FOR UPDATE',[$rosterCode])->fetchAll(PDO::FETCH_ASSOC);
+        if(count($matches)>1||(count($matches)===1&&(int)$matches[0]['is_deleted']!==0)){throw new HttpFailure(409,'旧台帳の重複・削除履歴を事務局で確認してください');}
+        $club=$this->one('SELECT id,fixed_code,legacy_affiliated_id FROM portal_clubs WHERE roster2026_code=? FOR UPDATE',[$rosterCode]);
+        if($club){
+            // 後から同コードの旧行が追加されても別の内部IDへ結び直さない。
+            if($club['fixed_code']!==$fixedCode||($matches&&(int)$club['legacy_affiliated_id']!==(int)$matches[0]['id'])){throw new HttpFailure(409,'名簿の対応先と旧台帳が異なります。既存の内部IDを保持して事務局で確認してください');}
+            return [(int)$club['id'],0];
+        }
+        if($matches){return [0,(int)$matches[0]['id']];}
+        $this->run("INSERT INTO portal_clubs(fixed_code,name_full,name_short,roster2026_code,status) VALUES(?,?,?,?,'active')",[$fixedCode,$data['club_name'],$data['club_short'],$rosterCode]);
+        return [(int)$this->db->lastInsertId(),0];
     }
     private function actor(int $actor):void
     {

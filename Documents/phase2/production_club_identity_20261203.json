@@ -1,0 +1,152 @@
+{
+  "status": "PASS",
+  "verified_at_utc": "2026-12-03T04:03:48.157831+00:00",
+  "scope": "同じ5桁のJAF番号の別クラブを内部IDで保持。6桁重複はN39回答待ちで停止。",
+  "portal_commit_before": "844043f46c8f880886955d270802f9ed95c843a3",
+  "entry_commit": "8262e3290dbf544b14561693f9cb0e5ecb2649ad",
+  "source_files": {
+    "src/Club/ClubIntakeService.php": {
+      "old_sha256": "f7f2713f7b1fdd4a98f8fcddf0d9d72548ad24f6bedbc6d3b2a1b279f10d8c24",
+      "new_sha256": "0446f935b214157416d6f184d823dd728318c7788b2992fa94500d95cb700272"
+    }
+  },
+  "database_migration": {
+    "path": "design/phase2/021_club_identity.sql",
+    "sha256": "07cb4cfbfedcfdacc0ad00db0c013e9807726dbf883ec23327987a432178a407",
+    "club_rows_before": 0,
+    "club_rows_after": 0,
+    "other_schemas_preserved": true,
+    "existing_rows_preserved": true,
+    "triggers_preserved": true,
+    "permissions_preserved": true,
+    "schema_sha256_before": "154ce5f0c1a4cc3352f1ca29a6aa90b935944563e6080270d4c6089caea15676",
+    "schema_sha256_after": "bbd7f05f308698063b46aa41d2b467d350856ee7f26d113acbf325d1a9638bbb"
+  },
+  "validation": {
+    "isolated_cases": 1870,
+    "php_lint_files": 172,
+    "identity_database_cases": 7,
+    "release_cases": 104,
+    "operator_lab_bundle_cases": 9,
+    "fixture_only": true,
+    "network_internal": true,
+    "published_ports": [],
+    "browser_groups": {
+      "club_intake_browser_validation": {
+        "status": "PASS"
+      },
+      "club_operations_browser_validation": {
+        "status": "PASS"
+      },
+      "mobile_browser_validation": {
+        "status": "PASS"
+      },
+      "club_operations_held_browser_validation": {
+        "status": "PASS"
+      },
+      "dashboard_browser_validation": {
+        "status": "PASS"
+      },
+      "member_browser_validation": {
+        "status": "PASS"
+      },
+      "office_browser_validation": {
+        "status": "PASS"
+      },
+      "review_browser_validation": {
+        "status": "PASS"
+      },
+      "information_browser_validation": {
+        "status": "PASS"
+      },
+      "preparation_browser_validation": {
+        "status": "PASS"
+      },
+      "editor_browser_validation": {
+        "status": "PASS"
+      },
+      "accounting_browser_validation": {
+        "status": "PASS"
+      }
+    }
+  },
+  "private_backups": {
+    "code": "/var/www/vhosts/gymkinki.com/private/jmrc-portal-backups/club-identity-20261203-20261203T040148Z",
+    "database": "/var/www/vhosts/gymkinki.com/private/jmrc-portal-backups/club_identity_db_20261203T040132Z",
+    "code_verified": true,
+    "database_verified": true,
+    "directory_mode": "0700",
+    "original_file_mode": "0600",
+    "rollback": "後続の重複番号・名簿対応・業務変更がない場合のみCLIで復元。行の削除・統合・再採番は禁止。"
+  },
+  "protected": {
+    "business_tables": 92,
+    "files": 703,
+    "counts": {
+      "users": 314,
+      "jmrc_entries": 1204,
+      "jmrc_entry_fees": 1511,
+      "portal_profiles": 290,
+      "portal_applications": 0,
+      "portal_memberships": 0,
+      "portal_invoices": 0,
+      "portal_payments": 0
+    },
+    "entry_and_dirt_and_practice_unchanged": true,
+    "reception_and_event_state_unchanged": true,
+    "year_source": "2027\tshadow",
+    "flags": {
+      "temporary_intake_enabled": false,
+      "profile_corrections_enabled": true,
+      "bank_master_enabled": true,
+      "license_self_service_enabled": false,
+      "insurance_intents_enabled": false,
+      "yucho_import_enabled": false,
+      "staff_role_requests_enabled": false,
+      "club_intake_enabled": false,
+      "license_export_enabled": false
+    },
+    "legacy_uncommitted_changes_preserved": true
+  },
+  "production_health": {
+    "status": "PASS",
+    "cases": [
+      {
+        "path": "/entry/login.php",
+        "status": 200
+      },
+      {
+        "path": "/manage/",
+        "status": 302
+      },
+      {
+        "path": "/manage/club-finance.php",
+        "status": 401
+      },
+      {
+        "path": "/manage/bank-settings.php",
+        "status": 401
+      },
+      {
+        "path": "/manage/accounting-review.php",
+        "status": 401
+      }
+    ],
+    "business_posts": 0,
+    "authentication_posts": 0
+  },
+  "holds": [
+    "N39の6桁重複解消手順",
+    "受付開始",
+    "実在アカウントへの権限付与",
+    "個人受付と年度資格正本の同時切替",
+    "一般公開",
+    "実メール送信",
+    "削除実行"
+  ],
+  "limits": [
+    "本番は読取とDDLのみ。架空の申請・請求・入金、認証POSTは実行していない。",
+    "本番で実在アカウントのログイン操作は行っていない。共通認証と会費判定は隔離環境で検証。",
+    "既存の共用操作練習サイトは今回上書きしていない。新規配布物のみ021を含める。"
+  ]
+}

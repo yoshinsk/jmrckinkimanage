@@ -24,7 +24,7 @@ def build(output:Path):
     (output/'site/entry/common/mailer.php').write_text('<?php\nfunction send_mail(...$args):bool{return false;}\n',encoding='utf8')
     copy(ROOT/'tests/phase2/legacy_schema.sql',output/'schema/legacy.sql')
     for p in sorted((ROOT/'design/phase2').glob('*.sql')):
-        if p.name[:3] in {f'{n:03}' for n in range(1,19)} and '.down.' not in p.name:copy(p,output/'schema'/p.name)
+        if p.name[:3] in ({f'{n:03}' for n in range(1,19)}|{'021'}) and '.down.' not in p.name:copy(p,output/'schema'/p.name)
     for name in ['billing_permissions.sql','club_permissions.sql','profile_permissions.sql']:copy(ROOT/'design/phase2'/name,output/'schema'/name)
     for name in ['seed.php','guard.php','finance_help.php','index.php','install.py','reset.py']:copy(ROOT/'scripts/operator_lab'/name,output/name)
     copy(ROOT/'scripts/operator_lab/lab.css',output/'site/lab.css')

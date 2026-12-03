@@ -81,6 +81,8 @@ def main():
     review_paths+=['design/phase2/017_regular_organization_fees_2027.sql','scripts/OrganizationFeesDatabase.php','scripts/SupportingFeesDatabase.php','design/phase2/018_supporting_organization_fees_2027.sql','src/Club/ClubService.php']
     review_paths+=['src/Club/ClubRenewalPayment.php','design/phase2/020_club_joining_charges.sql','tests/club/club_joining_http.php','scripts/ClubJoiningDatabase.php']
     review_paths+=['tests/club/concurrent_split.php']
+    review_paths+=['tests/club/concurrent_identity.php']
+    review_paths+=['design/phase2/021_club_identity.sql','scripts/ClubIdentityDatabase.php','scripts/club_identity_database.php','tests/club/identity_database.php','tests/club/club_identity_http.php']
     review_inputs={name:hashlib.sha256((ROOT/name).read_bytes()).hexdigest() for name in review_paths}
     context = ROOT/'tmp'/('auth_lab_'+str(time.time_ns()))
     context.mkdir(parents=True)
@@ -140,6 +142,9 @@ def main():
     shutil.copytree(ROOT/'templates',context/'templates')
     (context/'scripts').mkdir()
     shutil.copyfile(ROOT/'scripts/ClubJoiningDatabase.php',context/'tests/ClubJoiningDatabase.php')
+    for name in ['ClubIdentityDatabase.php','club_identity_database.php']:
+        shutil.copyfile(ROOT/'scripts'/name,context/'tests'/name)
+    shutil.copyfile(ROOT/'design/phase2/021_club_identity.sql',context/'tests/021_club_identity.sql')
     shutil.copyfile(ROOT/'design/phase2/020_club_joining_charges.sql',context/'tests/020_club_joining_charges.sql')
     shutil.copyfile(ROOT/'scripts/license_migrate.php',context/'scripts/license_migrate.php')
     shutil.copyfile(ROOT/'tests/auth/identity.php',context/'site/entry/identity.php')
@@ -246,6 +251,7 @@ def main():
         db_sql("CREATE DATABASE jmrckinki_editor_lab CHARACTER SET utf8mb4;CREATE TABLE jmrckinki_editor_lab.users(id BIGINT UNSIGNED PRIMARY KEY);CREATE USER 'editor_runtime'@'%' IDENTIFIED BY 'lab_editor_only';GRANT SELECT ON jmrckinki_editor_lab.* TO 'editor_runtime'@'%';")
         editor_release=json.loads(docker('exec',NAMES[1],'php','/srv/tests/editor_database.php').stdout)
         joining_release=json.loads(docker('exec',NAMES[1],'php','/srv/tests/joining_database.php').stdout)
+        identity_release=json.loads(docker('exec',NAMES[1],'php','/srv/tests/identity_database.php').stdout)
         if args.database_release_only:
             paths=['scripts/ConfirmedAnswersDatabase.php','scripts/confirmed_answers_database.php',
                    'design/phase2/011_license_declarations.sql','design/phase2/staff_permissions.sql',
@@ -278,6 +284,7 @@ def main():
         report=json.loads(result.stdout)
         report['editor_database_validation']=editor_release
         report['joining_database_validation']=joining_release
+        report['club_identity_database_validation']=identity_release
         # Pleskのclear_env相当で環境変数なしの既定パスも検証する。隔離コンテナ内だけのsymlink。
         fallback='/var/www/vhosts/gymkinki.com/private/jmrc-portal'
         docker('exec',NAMES[1],'mkdir','-p',fallback)
