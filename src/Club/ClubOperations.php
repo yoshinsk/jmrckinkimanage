@@ -44,8 +44,14 @@ final class ClubOperations
         $allocations=$invoice?$this->run('SELECT al.id,al.payment_id,al.amount_yen,al.reverses_id,al.reason,al.created_at,al.created_by FROM portal_allocations al WHERE al.invoice_line_id=? ORDER BY al.id',[$invoice['invoice_line_id']])->fetchAll(PDO::FETCH_ASSOC):[];
         $payments=$invoice?$this->run("SELECT DISTINCT p.id,p.amount_yen,p.received_at,p.confirmed_at,p.source_key,COALESCE((SELECT SUM(a.amount_yen) FROM portal_allocations a WHERE a.payment_id=p.id),0) AS allocated_yen FROM portal_payments p JOIN portal_allocations al ON al.payment_id=p.id WHERE al.invoice_line_id=? ORDER BY p.id",[$invoice['invoice_line_id']])->fetchAll(PDO::FETCH_ASSOC):[];
         foreach($payments as &$p){$p['unallocated_yen']=(int)$p['amount_yen']-(int)$p['allocated_yen'];}unset($p);
+        $splitPayments=[];
+        if($caps['correct']&&count($invoices)===2&&(int)$invoices['annual']['account_id']===(int)$invoices['joining']['account_id']){
+            $lines=[(int)$invoices['annual']['invoice_line_id'],(int)$invoices['joining']['invoice_line_id']];
+            $splitPayments=$this->run("SELECT DISTINCT p.id,p.source_key,p.amount_yen-COALESCE((SELECT SUM(a.amount_yen) FROM portal_allocations a WHERE a.payment_id=p.id),0) AS unallocated_yen FROM portal_payments p JOIN portal_allocations a ON a.payment_id=p.id WHERE a.invoice_line_id IN (?,?) AND a.amount_yen>0 AND p.status='confirmed' AND p.account_id=? AND NOT EXISTS(SELECT 1 FROM portal_allocations x WHERE x.payment_id=p.id AND x.invoice_line_id NOT IN (?,?))",[$lines[0],$lines[1],$invoices['annual']['account_id'],$lines[0],$lines[1]])->fetchAll(PDO::FETCH_ASSOC);
+            $splitPayments=array_values(array_filter($splitPayments,static fn($p)=>(int)$p['unallocated_yen']>0));
+        }
         $history=$this->run("SELECT action,actor_user_id,occurred_at FROM portal_audit_events WHERE entity_type='club_year' AND entity_id=? ORDER BY occurred_at DESC,id DESC LIMIT 30",[$r['club_year_id']])->fetchAll(PDO::FETCH_ASSOC);
-        return ['intake'=>$r,'invoice'=>$invoice,'invoices'=>$invoices,'charge'=>$charge,'guide'=>$guide,'eligibility'=>$state,'stage'=>$stage,'allocations'=>$allocations,'payments'=>$payments,'history'=>$history,'capabilities'=>$caps,'enabled'=>ClubIntakePolicy::enabled($this->config)];
+        return ['intake'=>$r,'invoice'=>$invoice,'invoices'=>$invoices,'charge'=>$charge,'guide'=>$guide,'eligibility'=>$state,'stage'=>$stage,'allocations'=>$allocations,'payments'=>$payments,'split_payments'=>$splitPayments,'history'=>$history,'capabilities'=>$caps,'enabled'=>ClubIntakePolicy::enabled($this->config)];
     }
     /** 対象請求は照合済み年度クラブから解決する。POSTのinvoice_id・任意の充当先は信用しない。 */
     public function execute(int $actor,int $intake,string $action,array $in):array
@@ -73,6 +79,10 @@ final class ClubOperations
         }elseif($action==='reallocate'){
             if(!$r['capabilities']['correct']){throw new HttpFailure(403,'入金訂正の権限が必要です');}
             $billing->reallocate($actor,(int)$invoice['id'],$this->number($in,'payment'),$this->number($in,'amount'),$this->text($in,'operation'));
+        }elseif($action==='split'){
+            if(!$r['capabilities']['correct']){throw new HttpFailure(403,'入金訂正の権限が必要です');}
+            if(($in['split_checked']??'')!=='1'){throw new HttpFailure(422,'同じクラブ・年度・口座の2請求であることを確認してください');}
+            $billing->splitClubPayment($actor,(int)$invoice['id'],$this->number($in,'payment'),$this->number($in,'amount'),$this->text($in,'operation'));
         }elseif($action==='approve'){
             if(!in_array($r['intake']['status'],['pending','approved'],true)){throw new HttpFailure(409,'差し戻し・不承認の年度登録は、この操作では変更しません');}
             if(($in['checked']??'')!=='1'){throw new HttpFailure(422,'申請内容と入金確認の確認欄にチェックしてください');}

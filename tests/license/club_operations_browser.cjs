@@ -27,6 +27,8 @@ async function run(engine,name,device){
    await p.locator(`a[href="${base}"]`).tap();await p.waitForURL(origin+base);
    check(prefix+' マイページからクラブ会計',await p.locator('h1').innerText()==='クラブ会費・承認');
    check(prefix+' 横にはみ出さない',await p.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1));
+   if(!live&&!hold&&a.role==='office'){const data=await(await c.request.get(origin+base+'?format=json')).json();const sample=data.registrations.find(x=>x.intake.name_short==='期限88866');check(prefix+' N38検証用の申請を特定',Boolean(sample));await p.goto(origin+base+'?intake='+sample.intake.id+'&charge=joining');check(prefix+' N38の手順と入力欄',await p.getByRole('heading',{name:'まとめ振込を2つの請求へ分ける'}).count()===1&&await p.getByLabel('表示中の請求へ充当する金額（円）').count()===1);check(prefix+' N38も横にはみ出さない',await p.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1));await p.goto(origin+base);}
+
    check(prefix+' 絞込みの全年度が利用可能',(await c.request.get(origin+base+'?year=&state=all&format=json')).status()===200);
    if(hold)check(prefix+' 受付停止',(await p.locator('main').innerText()).includes('受付と書込みは停止'));
    if(!hold&&a.role==='office'){

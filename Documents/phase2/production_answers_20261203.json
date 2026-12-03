@@ -1,0 +1,1347 @@
+{
+  "date_jst": "2026-12-03",
+  "status": "PASS",
+  "scope": "N37/N38のみ。クラブコード・仮番号の採番・受付・権限・正本は変更しない",
+  "deployment": {
+    "status": "PASS",
+    "backup": "/var/www/vhosts/gymkinki.com/private/jmrc-portal-backups/answers-20261203-20261203T002136Z",
+    "protected_state_unchanged": true,
+    "files": {
+      "src/Club/ClubRenewalPayment.php": {
+        "old_sha256": "9b4b9d2ce2a6730d1a19afc27817a24032db912b84bf9e33e62f0460abbe6e77",
+        "new_sha256": "9a3e7e5868a33ea16c9d3c01946629f3eb608923721e1a1c3fb82df9157d1434",
+        "metadata": [
+          416,
+          10003,
+          1004
+        ]
+      },
+      "src/Billing/BillingService.php": {
+        "old_sha256": "196ef373a19c928a98eb7c279f53f41c2d6886366cec6c8850da135777af1129",
+        "new_sha256": "442d0fa3d7cf2c1d5fa15ecb38ab0ea9b3534d492051996ed08c6a1bf4408f4b",
+        "metadata": [
+          416,
+          10003,
+          1004
+        ]
+      },
+      "src/Club/ClubOperations.php": {
+        "old_sha256": "4d17757bffec8ed7fb40e86da990bd309a0aa795ba637cb2b3e03d98943c2e3d",
+        "new_sha256": "ef8995793b19003bceb6bdd0d53e2bb16dbf7f738638f9055437dc4851663c69",
+        "metadata": [
+          416,
+          10003,
+          1004
+        ]
+      },
+      "public/manage/club-finance.php": {
+        "old_sha256": "51e312993169a2d65d198532b7b570ae5e3cd0a18b1fc0929681fd24b81b0a88",
+        "new_sha256": "6009bcc265eb93a4f165122d8854feb042fb5b1fe4cc460c02062777481bea55",
+        "metadata": [
+          420,
+          10003,
+          1004
+        ]
+      }
+    },
+    "script_sha256": "cd7a7262645110dada55fc47129d97a1c10105209c648d17acdce708e30b3232",
+    "stage": "/home/alma/jmrc_answers_20261203_20261203T002134Z"
+  },
+  "completion": {
+    "status": "PASS",
+    "backup_verified": true,
+    "protected_state_unchanged": true,
+    "entry_files_unchanged": true,
+    "business_tables": 92,
+    "protected_files": 700,
+    "counts": {
+      "users": 314,
+      "jmrc_entries": 1204,
+      "jmrc_entry_fees": 1511,
+      "portal_profiles": 290,
+      "portal_applications": 0,
+      "portal_memberships": 0,
+      "portal_invoices": 0,
+      "portal_payments": 0
+    },
+    "years": "2027\tshadow",
+    "flags": {
+      "temporary_intake_enabled": false,
+      "profile_corrections_enabled": true,
+      "bank_master_enabled": true,
+      "license_self_service_enabled": false,
+      "insurance_intents_enabled": false,
+      "yucho_import_enabled": false,
+      "staff_role_requests_enabled": false,
+      "club_intake_enabled": false,
+      "license_export_enabled": false
+    },
+    "stage_removed": true
+  },
+  "isolated": {
+    "status": "PASS",
+    "baseline_cases": 1831,
+    "cases": 1849,
+    "php_lint_files": 167,
+    "release_rollback_tests": 101,
+    "fixture_only": true,
+    "network_internal": true,
+    "published_ports": [],
+    "legacy_commit": "8262e3290dbf544b14561693f9cb0e5ecb2649ad",
+    "club_operations_browser": {
+      "status": "PASS",
+      "checked_at_utc": "2026-12-03T00:15:29.348Z",
+      "cases": [
+        {
+          "case": "chromium office 未認証拒否",
+          "result": "PASS"
+        },
+        {
+          "case": "chromium office マイページからクラブ会計",
+          "result": "PASS"
+        },
+        {
+          "case": "chromium office 横にはみ出さない",
+          "result": "PASS"
+        },
+        {
+          "case": "chromium office N38検証用の申請を特定",
+          "result": "PASS"
+        },
+        {
+          "case": "chromium office N38の手順と入力欄",
+          "result": "PASS"
+        },
+        {
+          "case": "chromium office N38も横にはみ出さない",
+          "result": "PASS"
+        },
+        {
+          "case": "chromium office 絞込みの全年度が利用可能",
+          "result": "PASS"
+        },
+        {
+          "case": "chromium office 請求時の振込先を表示",
+          "result": "PASS"
+        },
+        {
+          "case": "chromium office スマートフォン入力欄16px以上",
+          "result": "PASS"
+        },
+        {
+          "case": "chromium office 入金後も承認前は未完了",
+          "result": "PASS"
+        },
+        {
+          "case": "chromium office 年度開始前の登録済み表示",
+          "result": "PASS"
+        },
+        {
+          "case": "chromium office 訂正直後に登録条件を再判定",
+          "result": "PASS"
+        },
+        {
+          "case": "chromium office 再充当で先行登録済みを回復",
+          "result": "PASS"
+        },
+        {
+          "case": "chromium office 個人情報の再利用画面",
+          "result": "PASS"
+        },
+        {
+          "case": "chromium office 運転免許期限を発行日へ流用しない",
+          "result": "PASS"
+        },
+        {
+          "case": "chromium office 競技の指定9種を複数選択",
+          "result": "PASS"
+        },
+        {
+          "case": "chromium office JAF登録名は自動補完せず単独入力欄",
+          "result": "PASS"
+        },
+        {
+          "case": "chromium office JSなしで審判員の指定15種を表示",
+          "result": "PASS"
+        },
+        {
+          "case": "chromium office 発行日は必須で期限から補完しない",
+          "result": "PASS"
+        },
+        {
+          "case": "chromium office 照会用CSVの確認画面",
+          "result": "PASS"
+        },
+        {
+          "case": "chromium office 許可外POSTゼロ",
+          "result": "PASS"
+        },
+        {
+          "case": "chromium office 共通ログアウト",
+          "result": "PASS"
+        },
+        {
+          "case": "chromium club 未認証拒否",
+          "result": "PASS"
+        },
+        {
+          "case": "chromium club マイページからクラブ会計",
+          "result": "PASS"
+        },
+        {
+          "case": "chromium club 横にはみ出さない",
+          "result": "PASS"
+        },
+        {
+          "case": "chromium club 絞込みの全年度が利用可能",
+          "result": "PASS"
+        },
+        {
+          "case": "chromium club 既存クラブの入力再利用",
+          "result": "PASS"
+        },
+        {
+          "case": "chromium club 旧銀行情報も再利用候補",
+          "result": "PASS"
+        },
+        {
+          "case": "chromium club 個人情報の再利用画面",
+          "result": "PASS"
+        },
+        {
+          "case": "chromium club 運転免許期限を発行日へ流用しない",
+          "result": "PASS"
+        },
+        {
+          "case": "chromium club 競技の指定9種を複数選択",
+          "result": "PASS"
+        },
+        {
+          "case": "chromium club JAF登録名は自動補完せず単独入力欄",
+          "result": "PASS"
+        },
+        {
+          "case": "chromium club JSなしで審判員の指定15種を表示",
+          "result": "PASS"
+        },
+        {
+          "case": "chromium club 発行日は必須で期限から補完しない",
+          "result": "PASS"
+        },
+        {
+          "case": "chromium club 許可外POSTゼロ",
+          "result": "PASS"
+        },
+        {
+          "case": "chromium club 共通ログアウト",
+          "result": "PASS"
+        },
+        {
+          "case": "chromium entrant 未認証拒否",
+          "result": "PASS"
+        },
+        {
+          "case": "chromium entrant マイページからクラブ会計",
+          "result": "PASS"
+        },
+        {
+          "case": "chromium entrant 横にはみ出さない",
+          "result": "PASS"
+        },
+        {
+          "case": "chromium entrant 絞込みの全年度が利用可能",
+          "result": "PASS"
+        },
+        {
+          "case": "chromium entrant 個人情報の再利用画面",
+          "result": "PASS"
+        },
+        {
+          "case": "chromium entrant 訂正済み氏名を参照",
+          "result": "PASS"
+        },
+        {
+          "case": "chromium entrant 運転免許期限を発行日へ流用しない",
+          "result": "PASS"
+        },
+        {
+          "case": "chromium entrant 競技の指定9種を複数選択",
+          "result": "PASS"
+        },
+        {
+          "case": "chromium entrant JAF登録名は自動補完せず単独入力欄",
+          "result": "PASS"
+        },
+        {
+          "case": "chromium entrant JSなしで審判員の指定15種を表示",
+          "result": "PASS"
+        },
+        {
+          "case": "chromium entrant 発行日は必須で期限から補完しない",
+          "result": "PASS"
+        },
+        {
+          "case": "chromium entrant 本人に全体CSVの権限を与えない",
+          "result": "PASS"
+        },
+        {
+          "case": "chromium entrant 許可外POSTゼロ",
+          "result": "PASS"
+        },
+        {
+          "case": "chromium entrant 共通ログアウト",
+          "result": "PASS"
+        },
+        {
+          "case": "chromium finance 未認証拒否",
+          "result": "PASS"
+        },
+        {
+          "case": "chromium finance マイページからクラブ会計",
+          "result": "PASS"
+        },
+        {
+          "case": "chromium finance 横にはみ出さない",
+          "result": "PASS"
+        },
+        {
+          "case": "chromium finance 絞込みの全年度が利用可能",
+          "result": "PASS"
+        },
+        {
+          "case": "chromium finance 個人情報の再利用画面",
+          "result": "PASS"
+        },
+        {
+          "case": "chromium finance 運転免許期限を発行日へ流用しない",
+          "result": "PASS"
+        },
+        {
+          "case": "chromium finance 競技の指定9種を複数選択",
+          "result": "PASS"
+        },
+        {
+          "case": "chromium finance JAF登録名は自動補完せず単独入力欄",
+          "result": "PASS"
+        },
+        {
+          "case": "chromium finance JSなしで審判員の指定15種を表示",
+          "result": "PASS"
+        },
+        {
+          "case": "chromium finance 発行日は必須で期限から補完しない",
+          "result": "PASS"
+        },
+        {
+          "case": "chromium finance 許可外POSTゼロ",
+          "result": "PASS"
+        },
+        {
+          "case": "chromium finance 共通ログアウト",
+          "result": "PASS"
+        },
+        {
+          "case": "webkit office 未認証拒否",
+          "result": "PASS"
+        },
+        {
+          "case": "webkit office マイページからクラブ会計",
+          "result": "PASS"
+        },
+        {
+          "case": "webkit office 横にはみ出さない",
+          "result": "PASS"
+        },
+        {
+          "case": "webkit office N38検証用の申請を特定",
+          "result": "PASS"
+        },
+        {
+          "case": "webkit office N38の手順と入力欄",
+          "result": "PASS"
+        },
+        {
+          "case": "webkit office N38も横にはみ出さない",
+          "result": "PASS"
+        },
+        {
+          "case": "webkit office 絞込みの全年度が利用可能",
+          "result": "PASS"
+        },
+        {
+          "case": "webkit office 請求時の振込先を表示",
+          "result": "PASS"
+        },
+        {
+          "case": "webkit office スマートフォン入力欄16px以上",
+          "result": "PASS"
+        },
+        {
+          "case": "webkit office 入金後も承認前は未完了",
+          "result": "PASS"
+        },
+        {
+          "case": "webkit office 年度開始前の登録済み表示",
+          "result": "PASS"
+        },
+        {
+          "case": "webkit office 訂正直後に登録条件を再判定",
+          "result": "PASS"
+        },
+        {
+          "case": "webkit office 再充当で先行登録済みを回復",
+          "result": "PASS"
+        },
+        {
+          "case": "webkit office 個人情報の再利用画面",
+          "result": "PASS"
+        },
+        {
+          "case": "webkit office 運転免許期限を発行日へ流用しない",
+          "result": "PASS"
+        },
+        {
+          "case": "webkit office 競技の指定9種を複数選択",
+          "result": "PASS"
+        },
+        {
+          "case": "webkit office JAF登録名は自動補完せず単独入力欄",
+          "result": "PASS"
+        },
+        {
+          "case": "webkit office JSなしで審判員の指定15種を表示",
+          "result": "PASS"
+        },
+        {
+          "case": "webkit office 発行日は必須で期限から補完しない",
+          "result": "PASS"
+        },
+        {
+          "case": "webkit office 照会用CSVの確認画面",
+          "result": "PASS"
+        },
+        {
+          "case": "webkit office 許可外POSTゼロ",
+          "result": "PASS"
+        },
+        {
+          "case": "webkit office 共通ログアウト",
+          "result": "PASS"
+        },
+        {
+          "case": "webkit club 未認証拒否",
+          "result": "PASS"
+        },
+        {
+          "case": "webkit club マイページからクラブ会計",
+          "result": "PASS"
+        },
+        {
+          "case": "webkit club 横にはみ出さない",
+          "result": "PASS"
+        },
+        {
+          "case": "webkit club 絞込みの全年度が利用可能",
+          "result": "PASS"
+        },
+        {
+          "case": "webkit club 既存クラブの入力再利用",
+          "result": "PASS"
+        },
+        {
+          "case": "webkit club 旧銀行情報も再利用候補",
+          "result": "PASS"
+        },
+        {
+          "case": "webkit club 個人情報の再利用画面",
+          "result": "PASS"
+        },
+        {
+          "case": "webkit club 運転免許期限を発行日へ流用しない",
+          "result": "PASS"
+        },
+        {
+          "case": "webkit club 競技の指定9種を複数選択",
+          "result": "PASS"
+        },
+        {
+          "case": "webkit club JAF登録名は自動補完せず単独入力欄",
+          "result": "PASS"
+        },
+        {
+          "case": "webkit club JSなしで審判員の指定15種を表示",
+          "result": "PASS"
+        },
+        {
+          "case": "webkit club 発行日は必須で期限から補完しない",
+          "result": "PASS"
+        },
+        {
+          "case": "webkit club 許可外POSTゼロ",
+          "result": "PASS"
+        },
+        {
+          "case": "webkit club 共通ログアウト",
+          "result": "PASS"
+        },
+        {
+          "case": "webkit entrant 未認証拒否",
+          "result": "PASS"
+        },
+        {
+          "case": "webkit entrant マイページからクラブ会計",
+          "result": "PASS"
+        },
+        {
+          "case": "webkit entrant 横にはみ出さない",
+          "result": "PASS"
+        },
+        {
+          "case": "webkit entrant 絞込みの全年度が利用可能",
+          "result": "PASS"
+        },
+        {
+          "case": "webkit entrant 個人情報の再利用画面",
+          "result": "PASS"
+        },
+        {
+          "case": "webkit entrant 訂正済み氏名を参照",
+          "result": "PASS"
+        },
+        {
+          "case": "webkit entrant 運転免許期限を発行日へ流用しない",
+          "result": "PASS"
+        },
+        {
+          "case": "webkit entrant 競技の指定9種を複数選択",
+          "result": "PASS"
+        },
+        {
+          "case": "webkit entrant JAF登録名は自動補完せず単独入力欄",
+          "result": "PASS"
+        },
+        {
+          "case": "webkit entrant JSなしで審判員の指定15種を表示",
+          "result": "PASS"
+        },
+        {
+          "case": "webkit entrant 発行日は必須で期限から補完しない",
+          "result": "PASS"
+        },
+        {
+          "case": "webkit entrant 本人に全体CSVの権限を与えない",
+          "result": "PASS"
+        },
+        {
+          "case": "webkit entrant 許可外POSTゼロ",
+          "result": "PASS"
+        },
+        {
+          "case": "webkit entrant 共通ログアウト",
+          "result": "PASS"
+        },
+        {
+          "case": "webkit finance 未認証拒否",
+          "result": "PASS"
+        },
+        {
+          "case": "webkit finance マイページからクラブ会計",
+          "result": "PASS"
+        },
+        {
+          "case": "webkit finance 横にはみ出さない",
+          "result": "PASS"
+        },
+        {
+          "case": "webkit finance 絞込みの全年度が利用可能",
+          "result": "PASS"
+        },
+        {
+          "case": "webkit finance 個人情報の再利用画面",
+          "result": "PASS"
+        },
+        {
+          "case": "webkit finance 運転免許期限を発行日へ流用しない",
+          "result": "PASS"
+        },
+        {
+          "case": "webkit finance 競技の指定9種を複数選択",
+          "result": "PASS"
+        },
+        {
+          "case": "webkit finance JAF登録名は自動補完せず単独入力欄",
+          "result": "PASS"
+        },
+        {
+          "case": "webkit finance JSなしで審判員の指定15種を表示",
+          "result": "PASS"
+        },
+        {
+          "case": "webkit finance 発行日は必須で期限から補完しない",
+          "result": "PASS"
+        },
+        {
+          "case": "webkit finance 許可外POSTゼロ",
+          "result": "PASS"
+        },
+        {
+          "case": "webkit finance 共通ログアウト",
+          "result": "PASS"
+        }
+      ],
+      "browsers": [
+        {
+          "engine": "chromium",
+          "version": "156.0.8078.4",
+          "device": "Pixel 7"
+        },
+        {
+          "engine": "webkit",
+          "version": "27.2",
+          "device": "iPhone 13"
+        }
+      ],
+      "live": false,
+      "business_posts": 8
+    },
+    "held_browser": {
+      "status": "PASS",
+      "checked_at_utc": "2026-12-03T00:17:28.238Z",
+      "cases": [
+        {
+          "case": "chromium office 未認証拒否",
+          "result": "PASS"
+        },
+        {
+          "case": "chromium office マイページからクラブ会計",
+          "result": "PASS"
+        },
+        {
+          "case": "chromium office 横にはみ出さない",
+          "result": "PASS"
+        },
+        {
+          "case": "chromium office 絞込みの全年度が利用可能",
+          "result": "PASS"
+        },
+        {
+          "case": "chromium office 受付停止",
+          "result": "PASS"
+        },
+        {
+          "case": "chromium office 個人情報の再利用画面",
+          "result": "PASS"
+        },
+        {
+          "case": "chromium office 運転免許期限を発行日へ流用しない",
+          "result": "PASS"
+        },
+        {
+          "case": "chromium office 競技の指定9種を複数選択",
+          "result": "PASS"
+        },
+        {
+          "case": "chromium office JAF登録名は自動補完せず単独入力欄",
+          "result": "PASS"
+        },
+        {
+          "case": "chromium office JSなしで審判員の指定15種を表示",
+          "result": "PASS"
+        },
+        {
+          "case": "chromium office 発行日は必須で期限から補完しない",
+          "result": "PASS"
+        },
+        {
+          "case": "chromium office 照会用CSVの確認画面",
+          "result": "PASS"
+        },
+        {
+          "case": "chromium office 照会CSVも保留",
+          "result": "PASS"
+        },
+        {
+          "case": "chromium office 許可外POSTゼロ",
+          "result": "PASS"
+        },
+        {
+          "case": "chromium office 共通ログアウト",
+          "result": "PASS"
+        },
+        {
+          "case": "chromium club 未認証拒否",
+          "result": "PASS"
+        },
+        {
+          "case": "chromium club マイページからクラブ会計",
+          "result": "PASS"
+        },
+        {
+          "case": "chromium club 横にはみ出さない",
+          "result": "PASS"
+        },
+        {
+          "case": "chromium club 絞込みの全年度が利用可能",
+          "result": "PASS"
+        },
+        {
+          "case": "chromium club 受付停止",
+          "result": "PASS"
+        },
+        {
+          "case": "chromium club 既存クラブの入力再利用",
+          "result": "PASS"
+        },
+        {
+          "case": "chromium club 旧銀行情報も再利用候補",
+          "result": "PASS"
+        },
+        {
+          "case": "chromium club 個人情報の再利用画面",
+          "result": "PASS"
+        },
+        {
+          "case": "chromium club 運転免許期限を発行日へ流用しない",
+          "result": "PASS"
+        },
+        {
+          "case": "chromium club 競技の指定9種を複数選択",
+          "result": "PASS"
+        },
+        {
+          "case": "chromium club JAF登録名は自動補完せず単独入力欄",
+          "result": "PASS"
+        },
+        {
+          "case": "chromium club JSなしで審判員の指定15種を表示",
+          "result": "PASS"
+        },
+        {
+          "case": "chromium club 発行日は必須で期限から補完しない",
+          "result": "PASS"
+        },
+        {
+          "case": "chromium club 許可外POSTゼロ",
+          "result": "PASS"
+        },
+        {
+          "case": "chromium club 共通ログアウト",
+          "result": "PASS"
+        },
+        {
+          "case": "chromium entrant 未認証拒否",
+          "result": "PASS"
+        },
+        {
+          "case": "chromium entrant マイページからクラブ会計",
+          "result": "PASS"
+        },
+        {
+          "case": "chromium entrant 横にはみ出さない",
+          "result": "PASS"
+        },
+        {
+          "case": "chromium entrant 絞込みの全年度が利用可能",
+          "result": "PASS"
+        },
+        {
+          "case": "chromium entrant 受付停止",
+          "result": "PASS"
+        },
+        {
+          "case": "chromium entrant 個人情報の再利用画面",
+          "result": "PASS"
+        },
+        {
+          "case": "chromium entrant 訂正済み氏名を参照",
+          "result": "PASS"
+        },
+        {
+          "case": "chromium entrant 運転免許期限を発行日へ流用しない",
+          "result": "PASS"
+        },
+        {
+          "case": "chromium entrant 競技の指定9種を複数選択",
+          "result": "PASS"
+        },
+        {
+          "case": "chromium entrant JAF登録名は自動補完せず単独入力欄",
+          "result": "PASS"
+        },
+        {
+          "case": "chromium entrant JSなしで審判員の指定15種を表示",
+          "result": "PASS"
+        },
+        {
+          "case": "chromium entrant 発行日は必須で期限から補完しない",
+          "result": "PASS"
+        },
+        {
+          "case": "chromium entrant 本人に全体CSVの権限を与えない",
+          "result": "PASS"
+        },
+        {
+          "case": "chromium entrant 許可外POSTゼロ",
+          "result": "PASS"
+        },
+        {
+          "case": "chromium entrant 共通ログアウト",
+          "result": "PASS"
+        },
+        {
+          "case": "chromium finance 未認証拒否",
+          "result": "PASS"
+        },
+        {
+          "case": "chromium finance マイページからクラブ会計",
+          "result": "PASS"
+        },
+        {
+          "case": "chromium finance 横にはみ出さない",
+          "result": "PASS"
+        },
+        {
+          "case": "chromium finance 絞込みの全年度が利用可能",
+          "result": "PASS"
+        },
+        {
+          "case": "chromium finance 受付停止",
+          "result": "PASS"
+        },
+        {
+          "case": "chromium finance 個人情報の再利用画面",
+          "result": "PASS"
+        },
+        {
+          "case": "chromium finance 運転免許期限を発行日へ流用しない",
+          "result": "PASS"
+        },
+        {
+          "case": "chromium finance 競技の指定9種を複数選択",
+          "result": "PASS"
+        },
+        {
+          "case": "chromium finance JAF登録名は自動補完せず単独入力欄",
+          "result": "PASS"
+        },
+        {
+          "case": "chromium finance JSなしで審判員の指定15種を表示",
+          "result": "PASS"
+        },
+        {
+          "case": "chromium finance 発行日は必須で期限から補完しない",
+          "result": "PASS"
+        },
+        {
+          "case": "chromium finance 許可外POSTゼロ",
+          "result": "PASS"
+        },
+        {
+          "case": "chromium finance 共通ログアウト",
+          "result": "PASS"
+        },
+        {
+          "case": "webkit office 未認証拒否",
+          "result": "PASS"
+        },
+        {
+          "case": "webkit office マイページからクラブ会計",
+          "result": "PASS"
+        },
+        {
+          "case": "webkit office 横にはみ出さない",
+          "result": "PASS"
+        },
+        {
+          "case": "webkit office 絞込みの全年度が利用可能",
+          "result": "PASS"
+        },
+        {
+          "case": "webkit office 受付停止",
+          "result": "PASS"
+        },
+        {
+          "case": "webkit office 個人情報の再利用画面",
+          "result": "PASS"
+        },
+        {
+          "case": "webkit office 運転免許期限を発行日へ流用しない",
+          "result": "PASS"
+        },
+        {
+          "case": "webkit office 競技の指定9種を複数選択",
+          "result": "PASS"
+        },
+        {
+          "case": "webkit office JAF登録名は自動補完せず単独入力欄",
+          "result": "PASS"
+        },
+        {
+          "case": "webkit office JSなしで審判員の指定15種を表示",
+          "result": "PASS"
+        },
+        {
+          "case": "webkit office 発行日は必須で期限から補完しない",
+          "result": "PASS"
+        },
+        {
+          "case": "webkit office 照会用CSVの確認画面",
+          "result": "PASS"
+        },
+        {
+          "case": "webkit office 照会CSVも保留",
+          "result": "PASS"
+        },
+        {
+          "case": "webkit office 許可外POSTゼロ",
+          "result": "PASS"
+        },
+        {
+          "case": "webkit office 共通ログアウト",
+          "result": "PASS"
+        },
+        {
+          "case": "webkit club 未認証拒否",
+          "result": "PASS"
+        },
+        {
+          "case": "webkit club マイページからクラブ会計",
+          "result": "PASS"
+        },
+        {
+          "case": "webkit club 横にはみ出さない",
+          "result": "PASS"
+        },
+        {
+          "case": "webkit club 絞込みの全年度が利用可能",
+          "result": "PASS"
+        },
+        {
+          "case": "webkit club 受付停止",
+          "result": "PASS"
+        },
+        {
+          "case": "webkit club 既存クラブの入力再利用",
+          "result": "PASS"
+        },
+        {
+          "case": "webkit club 旧銀行情報も再利用候補",
+          "result": "PASS"
+        },
+        {
+          "case": "webkit club 個人情報の再利用画面",
+          "result": "PASS"
+        },
+        {
+          "case": "webkit club 運転免許期限を発行日へ流用しない",
+          "result": "PASS"
+        },
+        {
+          "case": "webkit club 競技の指定9種を複数選択",
+          "result": "PASS"
+        },
+        {
+          "case": "webkit club JAF登録名は自動補完せず単独入力欄",
+          "result": "PASS"
+        },
+        {
+          "case": "webkit club JSなしで審判員の指定15種を表示",
+          "result": "PASS"
+        },
+        {
+          "case": "webkit club 発行日は必須で期限から補完しない",
+          "result": "PASS"
+        },
+        {
+          "case": "webkit club 許可外POSTゼロ",
+          "result": "PASS"
+        },
+        {
+          "case": "webkit club 共通ログアウト",
+          "result": "PASS"
+        },
+        {
+          "case": "webkit entrant 未認証拒否",
+          "result": "PASS"
+        },
+        {
+          "case": "webkit entrant マイページからクラブ会計",
+          "result": "PASS"
+        },
+        {
+          "case": "webkit entrant 横にはみ出さない",
+          "result": "PASS"
+        },
+        {
+          "case": "webkit entrant 絞込みの全年度が利用可能",
+          "result": "PASS"
+        },
+        {
+          "case": "webkit entrant 受付停止",
+          "result": "PASS"
+        },
+        {
+          "case": "webkit entrant 個人情報の再利用画面",
+          "result": "PASS"
+        },
+        {
+          "case": "webkit entrant 訂正済み氏名を参照",
+          "result": "PASS"
+        },
+        {
+          "case": "webkit entrant 運転免許期限を発行日へ流用しない",
+          "result": "PASS"
+        },
+        {
+          "case": "webkit entrant 競技の指定9種を複数選択",
+          "result": "PASS"
+        },
+        {
+          "case": "webkit entrant JAF登録名は自動補完せず単独入力欄",
+          "result": "PASS"
+        },
+        {
+          "case": "webkit entrant JSなしで審判員の指定15種を表示",
+          "result": "PASS"
+        },
+        {
+          "case": "webkit entrant 発行日は必須で期限から補完しない",
+          "result": "PASS"
+        },
+        {
+          "case": "webkit entrant 本人に全体CSVの権限を与えない",
+          "result": "PASS"
+        },
+        {
+          "case": "webkit entrant 許可外POSTゼロ",
+          "result": "PASS"
+        },
+        {
+          "case": "webkit entrant 共通ログアウト",
+          "result": "PASS"
+        },
+        {
+          "case": "webkit finance 未認証拒否",
+          "result": "PASS"
+        },
+        {
+          "case": "webkit finance マイページからクラブ会計",
+          "result": "PASS"
+        },
+        {
+          "case": "webkit finance 横にはみ出さない",
+          "result": "PASS"
+        },
+        {
+          "case": "webkit finance 絞込みの全年度が利用可能",
+          "result": "PASS"
+        },
+        {
+          "case": "webkit finance 受付停止",
+          "result": "PASS"
+        },
+        {
+          "case": "webkit finance 個人情報の再利用画面",
+          "result": "PASS"
+        },
+        {
+          "case": "webkit finance 運転免許期限を発行日へ流用しない",
+          "result": "PASS"
+        },
+        {
+          "case": "webkit finance 競技の指定9種を複数選択",
+          "result": "PASS"
+        },
+        {
+          "case": "webkit finance JAF登録名は自動補完せず単独入力欄",
+          "result": "PASS"
+        },
+        {
+          "case": "webkit finance JSなしで審判員の指定15種を表示",
+          "result": "PASS"
+        },
+        {
+          "case": "webkit finance 発行日は必須で期限から補完しない",
+          "result": "PASS"
+        },
+        {
+          "case": "webkit finance 許可外POSTゼロ",
+          "result": "PASS"
+        },
+        {
+          "case": "webkit finance 共通ログアウト",
+          "result": "PASS"
+        }
+      ],
+      "browsers": [
+        {
+          "engine": "chromium",
+          "version": "156.0.8078.4",
+          "device": "Pixel 7"
+        },
+        {
+          "engine": "webkit",
+          "version": "27.2",
+          "device": "iPhone 13"
+        }
+      ],
+      "live": false,
+      "business_posts": 0
+    }
+  },
+  "integration": {
+    "schema_count": 96,
+    "schema_sha256": "154ce5f0c1a4cc3352f1ca29a6aa90b935944563e6080270d4c6089caea15676",
+    "event_state_sha256": "22baf58a51b2d5b206e76195a3fa8aad76ba1421736bf629fb9649e0508be5c3",
+    "billing_guard_triggers": "4",
+    "practice_business_checksums": "jmrckinki.practice_events\t2865975605\njmrckinki.practice_entries\t2043383739\njmrckinki.practice_mail_log\t565616087",
+    "practice_sources": {
+      "/var/www/vhosts/gymkinki.com/httpdocs/practice/complete.php": "996a9d87f3350569421d2cc8f073de2c1bc182039f30d972a51efa2c3136e5df",
+      "/var/www/vhosts/gymkinki.com/httpdocs/practice/entry.php": "c360c985e73e48a03453b1213fe848214d889694729a68e5115e37d76a956949",
+      "/var/www/vhosts/gymkinki.com/httpdocs/practice/index.php": "31a4afb0118cca7b3e531f502cbd9ea78540cf007683a0b0a3a1af1a42ceeafd",
+      "/var/www/vhosts/gymkinki.com/httpdocs/practice/cancel.php": "73aaa2aad2dda7d7a1e2d0fca5fdc0432b8fab11c64c055b6b076e1d60b26bec",
+      "/var/www/vhosts/gymkinki.com/httpdocs/practice/submit.php": "58b186857ec1fdcf7655b7fc4d4e27c27b14dbe8541646ca7356dde82a2b9d03",
+      "/var/www/vhosts/gymkinki.com/httpdocs/practice/detail.php": "204bc8227c3be6615180cad2cd8f56b9cbee3156cafdeff28982ff3b5c2bb01e",
+      "/var/www/vhosts/gymkinki.com/httpdocs/practice/mypage.php": "85eaef952b478763114b99ae02b3f5f065e307c9814270b8557aba7f3c0b74f2",
+      "/var/www/vhosts/gymkinki.com/httpdocs/practice/confirm.php": "0dd41d9e7225aa8d2b8327d28a253d5a6c3036c7f5ec9dea5f1b84dd5cbebd21",
+      "/var/www/vhosts/gymkinki.com/httpdocs/practice/assets/js/main.js": "62f2b7b9530633030133db356133cc1c0a25c3c5cf43771055b7c5b623b6cf12",
+      "/var/www/vhosts/gymkinki.com/httpdocs/practice/assets/css/style.css": "54ce66f24480070fca256e5f83600abf103e01ce425f4caf437daa8cf4d760e3",
+      "/var/www/vhosts/gymkinki.com/httpdocs/practice/sql/practice_tables.sql": "e5b3eb08bd5cce5a70387f64f680cd4c31ceed893a2c93f3ea60aa71640636f1",
+      "/var/www/vhosts/gymkinki.com/httpdocs/practice/sql/practice_migrate_v2.sql": "1bf1dbbdcf0549ec8d494eb6ddf8accedbca0bb638099d74b72d12d4b7c79117",
+      "/var/www/vhosts/gymkinki.com/httpdocs/practice/inc/auth.php": "ad2c7120eb1bd8bbf6b7f8d88a4f5c01a4430c4822b45e8dd6a4d2c76364f3bf",
+      "/var/www/vhosts/gymkinki.com/httpdocs/practice/inc/config.php": "a81d09ed659644502715a160044495635a01ed800d330c4d4da2de95e8d9c72e",
+      "/var/www/vhosts/gymkinki.com/httpdocs/practice/inc/header.php": "6685dce099805a346549002cb2042d2469ee0b1fdf629082d90ea2f590a963cd",
+      "/var/www/vhosts/gymkinki.com/httpdocs/practice/inc/venue.php": "6654aa1f6edd51be44257f2c891ec94f583ef5cb46a6897389a713224778db0e",
+      "/var/www/vhosts/gymkinki.com/httpdocs/practice/inc/db.php": "d97de2fc93f5d6b377507feec1a7bd49aae39506b7f5c249560bac5cccd8d59a",
+      "/var/www/vhosts/gymkinki.com/httpdocs/practice/inc/mail.php": "a35c46d5d1393bdfc87a0f65c28bc8d0c57666be3ffff5900b10f68d57892af1",
+      "/var/www/vhosts/gymkinki.com/httpdocs/practice/inc/footer.php": "ba297753c3744607af47faf804e4cd682bbdd328dc2391c38eecdf5e2245fa8b",
+      "/var/www/vhosts/gymkinki.com/httpdocs/practice/inc/functions.php": "3f6a42f6f44b9708f99907111212f9ee70c5a452f24739dba60ac1ae41e14aca",
+      "/var/www/vhosts/gymkinki.com/httpdocs/practice/admin/_debug.php": "1722e612929da511f9a0191015c1500e00b6012b7689cbe23a449b3e0819fd33",
+      "/var/www/vhosts/gymkinki.com/httpdocs/practice/admin/index.php": "9d8e68dca52f03e17a0fb7fcbe96db578a96ca379147495adac2b4b899611c8e",
+      "/var/www/vhosts/gymkinki.com/httpdocs/practice/admin/event_edit.php": "177c9acc0c511fd28649fa0de6664758a60159c5885c77238b304af5e2624270",
+      "/var/www/vhosts/gymkinki.com/httpdocs/practice/admin/entry_csv.php": "953536e5b05d67cfd04ec89119c7d2cb330aaa9a0db3af60e661f42030dbc226",
+      "/var/www/vhosts/gymkinki.com/httpdocs/practice/admin/entry_list.php": "c67723adf221aebf8193b484561fbb6bcc74286e257dad03c03d345635591a4c",
+      "/var/www/vhosts/gymkinki.com/httpdocs/practice/admin/event_delete.php": "591dfe7d762ef3b87a3ae4fc4430f8d88183cbc66b5ae49591a1394bab930b5d",
+      "/var/www/vhosts/gymkinki.com/httpdocs/practice/admin/event_list.php": "c34e6aca4407de656edbb621823be85b9c48abf0cae6e8253b770b9a2e74e1e7"
+    },
+    "event_type_counts": "ジムカーナ\t11\t8\t0\nダートラ\t6\t6\t0",
+    "source_matches": {
+      "common/auth.php": true,
+      "common/portal_billing.php": true,
+      "common/dirt_trial_fees.php": true,
+      "common/entry_readiness.php": true,
+      "entrant/entries.php": true,
+      "login.php": true,
+      "logout.php": true
+    }
+  },
+  "business_counts": {
+    "users": 314,
+    "jmrc_entries": 1204,
+    "jmrc_entry_fees": 1511,
+    "portal_profiles": 290,
+    "portal_applications": 0,
+    "portal_memberships": 0,
+    "portal_invoices": 0,
+    "portal_payments": 0
+  },
+  "held_flags": {
+    "temporary_intake_enabled": false,
+    "profile_corrections_enabled": true,
+    "bank_master_enabled": true,
+    "license_self_service_enabled": false,
+    "insurance_intents_enabled": false,
+    "yucho_import_enabled": false,
+    "staff_role_requests_enabled": false,
+    "club_intake_enabled": false,
+    "license_export_enabled": false
+  },
+  "year_source": "2027\tshadow",
+  "schema_changed": false,
+  "human_roles_changed": false,
+  "entry_changed": false,
+  "practice_changed_by_this_work": false,
+  "business_posts_in_production": 0,
+  "production_health": {
+    "status": "PASS",
+    "cases": [
+      {
+        "path": "/entry/login.php",
+        "status": 200
+      },
+      {
+        "path": "/manage/",
+        "status": 302
+      },
+      {
+        "path": "/manage/club-finance.php",
+        "status": 401
+      },
+      {
+        "path": "/manage/bank-settings.php",
+        "status": 401
+      },
+      {
+        "path": "/manage/accounting-review.php",
+        "status": 401
+      }
+    ],
+    "business_posts": 0,
+    "authentication_posts": 0
+  },
+  "concurrent_update": {
+    "changed_tables": [
+      "jmrckinki.practice_events"
+    ],
+    "code_schema_event_settings_unchanged": true,
+    "action": "練習会の通常更新を保持して基準を更新。配置対象はポータル4ファイルのみ。練習会の保存・集計は今回の処理と独立し、接続コード・定義に変更がないため、既に合格した隔離検証を維持。",
+    "practice_public_get": 200,
+    "original_rollback_or_business_data_overwrite": false
+  },
+  "spreadsheet_verification": {
+    "all_13_tabs_values_match_plan": true,
+    "cell_count": 3272,
+    "previous_answers_preserved": true,
+    "new_questions_answers_and_rules": [
+      {
+        "row": 57,
+        "blank": true,
+        "yellow": {
+          "red": 1,
+          "green": 0.9764706,
+          "blue": 0.81960785
+        }
+      },
+      {
+        "row": 58,
+        "blank": true,
+        "yellow": {
+          "red": 1,
+          "green": 0.9764706,
+          "blue": 0.81960785
+        }
+      },
+      {
+        "row": 59,
+        "blank": true,
+        "yellow": {
+          "red": 1,
+          "green": 0.9764706,
+          "blue": 0.81960785
+        }
+      },
+      {
+        "row": 156,
+        "status": {
+          "stringValue": "運営回答待ち"
+        },
+        "rule": {
+          "condition": {
+            "type": "ONE_OF_LIST",
+            "values": [
+              {
+                "userEnteredValue": "運営回答待ち"
+              },
+              {
+                "userEnteredValue": "資料待ち"
+              },
+              {
+                "userEnteredValue": "回答済み"
+              },
+              {
+                "userEnteredValue": "整理済み"
+              }
+            ]
+          },
+          "strict": true,
+          "showCustomUi": true
+        }
+      },
+      {
+        "row": 156,
+        "col": 9,
+        "hyperlink": "#gid=202611261&range=F57"
+      },
+      {
+        "row": 157,
+        "status": {
+          "stringValue": "運営回答待ち"
+        },
+        "rule": {
+          "condition": {
+            "type": "ONE_OF_LIST",
+            "values": [
+              {
+                "userEnteredValue": "運営回答待ち"
+              },
+              {
+                "userEnteredValue": "資料待ち"
+              },
+              {
+                "userEnteredValue": "回答済み"
+              },
+              {
+                "userEnteredValue": "整理済み"
+              }
+            ]
+          },
+          "strict": true,
+          "showCustomUi": true
+        }
+      },
+      {
+        "row": 157,
+        "col": 9,
+        "hyperlink": "#gid=202611261&range=F58"
+      },
+      {
+        "row": 158,
+        "status": {
+          "stringValue": "運営回答待ち"
+        },
+        "rule": {
+          "condition": {
+            "type": "ONE_OF_LIST",
+            "values": [
+              {
+                "userEnteredValue": "運営回答待ち"
+              },
+              {
+                "userEnteredValue": "資料待ち"
+              },
+              {
+                "userEnteredValue": "回答済み"
+              },
+              {
+                "userEnteredValue": "整理済み"
+              }
+            ]
+          },
+          "strict": true,
+          "showCustomUi": true
+        }
+      },
+      {
+        "row": 158,
+        "col": 9,
+        "hyperlink": "#gid=202611261&range=F59"
+      }
+    ],
+    "grid_tail_181_to_1001_empty": true,
+    "google_ui_visual_verified": true
+  },
+  "rollback_command": "sudo -n python3 /var/www/vhosts/gymkinki.com/private/jmrc-portal-backups/answers-20261203-20261203T002136Z/deploy_information_preview.py --profile answers-20261203 --rollback /var/www/vhosts/gymkinki.com/private/jmrc-portal-backups/answers-20261203-20261203T002136Z",
+  "rollback_limits": "元ファイルのハッシュと保護状態を照合してコードだけを戻す。DB・業務データ・受付状態は過去へ戻さない。",
+  "not_completed": [
+    "N33 正式会計連携",
+    "N34 担当分担と運営者の共用練習サイト改訂",
+    "N35/N36 大会申込との接続",
+    "5桁JAF番号重複のDB・照合改修",
+    "N39/N40/N41 回答待ち"
+  ],
+  "limitations": [
+    "本番で認証済みサインインや業務POSTは行わず、匿名GETと配置ハッシュ・隔離認証で確認",
+    "Windowsで配置復元試験を実行するとLinux専用の/usr/bin/trueがなく失敗。Ubuntuで同じ101試験を実行して合格",
+    "本番の練習会の通常更新を検出して配置前に停止し、最新状態へ取り込み後に配置。コード・定義・競技会受付は不変で隔離検証の対象への影響なし"
+  ]
+}

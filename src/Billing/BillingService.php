@@ -214,12 +214,31 @@ final class BillingService
     /** 訂正後の未充当残を、同じ入金者の同一請求へ再充当する。別人・別口座へは移さない。 */
     public function reallocate(int $actor,int $invoice,int $payment,int $amount,string $operation): array
     {
-        return $this->tx(function () use ($actor,$invoice,$payment,$amount,$operation): array {
+        return $this->allocateRemainder($actor,$invoice,$payment,$amount,$operation,false);
+    }
+
+    /** N38: 同一年度クラブ・同一口座の元年会費と追加入会金に限り、確認済み入金の残額を手動充当する。 */
+    public function splitClubPayment(int $actor,int $invoice,int $payment,int $amount,string $operation):array
+    {
+        return $this->allocateRemainder($actor,$invoice,$payment,$amount,$operation,true);
+    }
+
+    /** 既存の再充当と分割で、ロック順・残額検証・監査を共有する。入金自体は増やさない。 */
+    private function allocateRemainder(int $actor,int $invoice,int $payment,int $amount,string $operation,bool $split):array
+    {
+        return $this->tx(function () use ($actor,$invoice,$payment,$amount,$operation,$split): array {
             $ch=$this->lockInvoice($invoice);$this->actor($actor);$this->permission($actor,'billing.correct');$this->key($operation);
             $p=$this->one("SELECT * FROM portal_payments WHERE id=? AND status='confirmed' FOR UPDATE",[$payment]);
             $i=$this->invoice($invoice);
-            // 元の充当先に限り再充当を許す。過入金の別請求への振替ルールは未確定。
-            if (!$p || (int)$p['account_id']!==(int)$i['account_id'] || !$this->one('SELECT id FROM portal_allocations WHERE payment_id=? AND invoice_line_id=? AND amount_yen>0',[$payment,$ch['invoice_line_id']])) { throw new HttpFailure(409,'元の請求への再充当のみ可能です'); }
+            if($split){
+                if(!\Jmrc\Club\ClubIntakePolicy::enabled()){throw new HttpFailure(503,'クラブ会費の受付は準備中です');}
+                $pair=$ch['club_year_id']===null?[]:$this->all('SELECT ch.invoice_id,ch.invoice_line_id,i.account_id FROM portal_invoice_charge_targets ch JOIN portal_invoices i ON i.id=ch.invoice_id WHERE ch.club_year_id=? AND (EXISTS(SELECT 1 FROM portal_club_charges c WHERE c.club_year_id=ch.club_year_id AND c.invoice_id=ch.invoice_id) OR EXISTS(SELECT 1 FROM portal_club_joining_charges c WHERE c.club_year_id=ch.club_year_id AND c.invoice_id=ch.invoice_id))',[$ch['club_year_id']]);
+                $lines=array_column($pair,'invoice_line_id');
+                $samePair=count($pair)===2&&count(array_unique(array_column($pair,'account_id')))===1;
+                $linked=$samePair&&$this->one('SELECT id FROM portal_allocations WHERE payment_id=? AND invoice_line_id IN (?,?) AND amount_yen>0',[$payment,...$lines]);
+                $outside=$samePair&&$this->one('SELECT id FROM portal_allocations WHERE payment_id=? AND invoice_line_id NOT IN (?,?)',[$payment,...$lines]);
+                if(!$p||(int)$p['account_id']!==(int)$i['account_id']||!$linked||$outside){throw new HttpFailure(409,'同じクラブ・年度・口座の年会費と追加入会金の2請求だけに分けられます');}
+            }elseif(!$p || (int)$p['account_id']!==(int)$i['account_id'] || !$this->one('SELECT id FROM portal_allocations WHERE payment_id=? AND invoice_line_id=? AND amount_yen>0',[$payment,$ch['invoice_line_id']])) { throw new HttpFailure(409,'元の請求への再充当のみ可能です'); }
             $old=$this->one('SELECT * FROM portal_allocations WHERE operation_key=?',[$operation]);
             if ($old) {
                 if ((int)$old['payment_id']!==$payment || (int)$old['invoice_line_id']!==(int)$ch['invoice_line_id'] || (int)$old['amount_yen']!==$amount) { throw new HttpFailure(409,'処理キーが使用済みです'); }
@@ -228,7 +247,7 @@ final class BillingService
             $used=$this->one('SELECT COALESCE(SUM(amount_yen),0) AS amount FROM portal_allocations WHERE payment_id=?',[$payment]);
             if ($amount<=0 || $amount>(int)$p['amount_yen']-(int)$used['amount'] || $amount>$i['balance_yen'] || !in_array($i['status'],['issued','finalized'],true)) { throw new HttpFailure(422,'未充当残と請求残額の範囲で指定してください'); }
             $this->run('INSERT INTO portal_allocations(payment_id,invoice_line_id,amount_yen,operation_key,created_by) VALUES (?,?,?,?,?)',[$payment,$ch['invoice_line_id'],$amount,$operation,$actor]);
-            $this->synchronize($ch['membership_id']===null?null:(int)$ch['membership_id'],$invoice);$this->record($actor,'PAYMENT_REALLOCATED',$ch,$operation);
+            $this->synchronize($ch['membership_id']===null?null:(int)$ch['membership_id'],$invoice);$this->record($actor,$split?'PAYMENT_SPLIT':'PAYMENT_REALLOCATED',$ch,$operation);
             return $this->invoice($invoice);
         });
     }

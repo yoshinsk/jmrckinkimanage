@@ -80,6 +80,7 @@ def main():
     review_paths+=['design/phase2/016_license_registered_name.sql','scripts/LicenseNamesDatabase.php']
     review_paths+=['design/phase2/017_regular_organization_fees_2027.sql','scripts/OrganizationFeesDatabase.php','scripts/SupportingFeesDatabase.php','design/phase2/018_supporting_organization_fees_2027.sql','src/Club/ClubService.php']
     review_paths+=['src/Club/ClubRenewalPayment.php','design/phase2/020_club_joining_charges.sql','tests/club/club_joining_http.php','scripts/ClubJoiningDatabase.php']
+    review_paths+=['tests/club/concurrent_split.php']
     review_inputs={name:hashlib.sha256((ROOT/name).read_bytes()).hexdigest() for name in review_paths}
     context = ROOT/'tmp'/('auth_lab_'+str(time.time_ns()))
     context.mkdir(parents=True)

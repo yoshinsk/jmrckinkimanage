@@ -27,10 +27,8 @@ final class ClubRenewalPayment
             $stamp=$cutoff->setTimezone(new DateTimeZone('UTC'))->format('Y-m-d H:i:s.u');
             $s=$this->db->prepare("SELECT COALESCE(SUM(a.amount_yen),0) FROM portal_allocations a JOIN portal_payments p ON p.id=a.payment_id WHERE a.invoice_line_id=? AND a.created_at<? AND p.confirmed_at<? AND p.status='confirmed'");$s->execute([$r['invoice_line_id'],$stamp,$stamp]);
             $timely=$r['amount_yen']!==null&&(int)$s->fetchColumn()>=(int)$r['amount_yen'];
-            if($timely&&($at??new DateTimeImmutable('now',new DateTimeZone('UTC'))) >= $cutoff){
-                // N37回答待ち: 期限内の満額確認後に取消がある場合、免除の維持・取消を推測しない。
-                $s=$this->db->prepare('SELECT COUNT(*) FROM portal_allocations WHERE invoice_line_id=? AND amount_yen<0 AND created_at>=?');$s->execute([$r['invoice_line_id'],$stamp]);$review=(int)$s->fetchColumn()>0;
-            }
+            // N37: 期限内に満額確認していれば、期限後の訂正でも免除を維持する。
+            // 現在の年会費不足はClubEligibilityが判定し、追加の入会金に置き換えない。
             if(($at??new DateTimeImmutable('now',new DateTimeZone('UTC'))) >= $cutoff&&!$timely){
                 if($r['normal_joining']===null){throw new HttpFailure(503,'更新期限後の入会金マスターを確認してください');}
                 $due=(int)$r['normal_joining'];
