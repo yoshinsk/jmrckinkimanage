@@ -1,14 +1,26 @@
 {
   "status": "PASS",
-  "verified_at_utc": "2026-12-03T04:03:48.157831+00:00",
+  "verified_at_utc": "2026-12-03T04:14:38.511510+00:00",
   "scope": "同じ5桁のJAF番号の別クラブを内部IDで保持。6桁重複はN39回答待ちで停止。",
-  "portal_commit_before": "844043f46c8f880886955d270802f9ed95c843a3",
+  "portal_commit_before": "ed3f28307c08392814435c04dd1b365402dce8c2",
   "entry_commit": "8262e3290dbf544b14561693f9cb0e5ecb2649ad",
   "source_files": {
+    "src/Club/ClubIntakeService.php": {
+      "old_sha256": "0446f935b214157416d6f184d823dd728318c7788b2992fa94500d95cb700272",
+      "new_sha256": "b3f7a645069ffa9237d146196169e8b9c8d69b86ff44f7bb26756320253bf72e"
+    }
+  },
+  "initial_source_change": {
     "src/Club/ClubIntakeService.php": {
       "old_sha256": "f7f2713f7b1fdd4a98f8fcddf0d9d72548ad24f6bedbc6d3b2a1b279f10d8c24",
       "new_sha256": "0446f935b214157416d6f184d823dd728318c7788b2992fa94500d95cb700272"
     }
+  },
+  "line_endings": {
+    "only_change": "CRLF to LF",
+    "tested_before_sha256": "0446f935b214157416d6f184d823dd728318c7788b2992fa94500d95cb700272",
+    "canonical_sha256": "b3f7a645069ffa9237d146196169e8b9c8d69b86ff44f7bb26756320253bf72e",
+    "logic_unchanged": true
   },
   "database_migration": {
     "path": "design/phase2/021_club_identity.sql",
@@ -71,7 +83,8 @@
     }
   },
   "private_backups": {
-    "code": "/var/www/vhosts/gymkinki.com/private/jmrc-portal-backups/club-identity-20261203-20261203T040148Z",
+    "code_original": "/var/www/vhosts/gymkinki.com/private/jmrc-portal-backups/club-identity-20261203-20261203T040148Z",
+    "code_normalization": "/var/www/vhosts/gymkinki.com/private/jmrc-portal-backups/club-identity-20261203-20261203T041413Z",
     "database": "/var/www/vhosts/gymkinki.com/private/jmrc-portal-backups/club_identity_db_20261203T040132Z",
     "code_verified": true,
     "database_verified": true,

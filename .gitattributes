@@ -2,3 +2,8 @@
 * text=auto
 # 配布元の固定ハッシュを維持するため、第三者のQR生成ライブラリは改行変換しない。
 public/manage/assets/qrcodegen.js -text whitespace=-blank-at-eol
+# 本番配置・移行原本とGitの固定ハッシュを一致させる対象はLFで保持する。
+src/Club/ClubIntakeService.php text eol=lf
+scripts/ClubIdentityDatabase.php text eol=lf
+scripts/club_identity_database.php text eol=lf
+design/phase2/021_club_identity.sql text eol=lf
