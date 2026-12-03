@@ -33,9 +33,9 @@ $financeStatus = $db->query('SELECT status FROM portal_user_role_grants WHERE us
 try {
     // 先行する会計試験で取り消したfixture権限を、この独立権限の確認中だけ有効にする。
     $db->exec("UPDATE portal_user_role_grants SET status='active' WHERE user_id=7 AND role_id=3");
-    $db->exec("UPDATE portal_user_role_grants SET revoked_at=UTC_TIMESTAMP() WHERE user_id=7 AND role_id=1");
+    $db->exec("UPDATE portal_user_role_grants SET revoked_at=UTC_TIMESTAMP() WHERE user_id=7 AND role_id IN (1,4)");
     $html = $dOffice->request('/manage/')['body'];
-    check('マイページに事務局権限取消を即反映', !dashboardLink($html,'bank-settings.php') && !dashboardLink($html,'profile-correct.php') && !dashboardLink($html,'clubs.php'));
+    check('マイページに事務局・兼任承認者の権限取消を即反映', !dashboardLink($html,'bank-settings.php') && !dashboardLink($html,'profile-correct.php') && !dashboardLink($html,'clubs.php'));
     check('事務局取消後も独立した財務権限を保持', dashboardLink($html,'bank.php'));
     $db->exec("UPDATE portal_user_role_grants SET revoked_at=UTC_TIMESTAMP() WHERE user_id=2 AND role_id=2");
     $html = $dClub->request('/manage/')['body'];
@@ -49,7 +49,7 @@ try {
     check('アカウント表示をHTMLとして実行させない', !str_contains($html,$untrusted) && str_contains($html,htmlspecialchars($untrusted,ENT_QUOTES,'UTF-8')));
     check('マイページ閲覧で申請・請求・入金を作らない', $counts()===$beforeDashboard);
 } finally {
-    $db->exec('UPDATE portal_user_role_grants SET revoked_at=NULL WHERE (user_id=7 AND role_id=1) OR (user_id=2 AND role_id=2)');
+    $db->exec('UPDATE portal_user_role_grants SET revoked_at=NULL WHERE (user_id=7 AND role_id IN (1,4)) OR (user_id=2 AND role_id=2)');
     $db->prepare('UPDATE portal_user_role_grants SET status=? WHERE user_id=7 AND role_id=3')->execute([$financeStatus]);
     $restoreYear=$db->prepare('UPDATE portal_years SET source_mode=? WHERE year=?');
     foreach ($years as $year) { $restoreYear->execute([$year['source_mode'],$year['year']]); }

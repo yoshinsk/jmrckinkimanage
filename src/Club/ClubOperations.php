@@ -11,14 +11,13 @@ final class ClubOperations
 {
     public const FILTERS=['all'=>'すべて','uninvoiced'=>'請求前','unpaid'=>'入金待ち・不足','approval'=>'年度承認待ち','ready'=>'年度登録済み','inactive'=>'差し戻し・不承認'];
     public function __construct(private readonly PDO $db,private readonly array $config){}
-    /** 現在の承認済み・期限内の職務権限を使用し、財務をクラブ承認者へ昇格させない。 */
+    /** 担当分担を更新入口と共用する。旧FINANCEは運営委員として記録できるが、年度承認者には昇格しない。 */
     public function capabilities(int $actor):array
     {
-        $this->actor($actor);$out=[];
-        foreach(['confirm'=>'billing.confirm','correct'=>'billing.correct','approve'=>'club.registration.approve','accounts'=>'billing.accounts.manage'] as $key=>$permission){
-            $out[$key]=(bool)$this->one("SELECT g.id FROM portal_user_role_grants g JOIN portal_roles r ON r.id=g.role_id JOIN portal_role_permissions p ON p.role_id=r.id WHERE g.user_id=? AND p.permission_code=? AND g.scope_type='global' AND r.code IN ('OFFICE','FINANCE','COMMITTEE','APPROVER') AND g.status='active' AND (g.approved_by IS NOT NULL OR g.bootstrap_approval_ref IS NOT NULL) AND g.revoked_at IS NULL AND g.valid_from<=UTC_TIMESTAMP(6) AND (g.valid_until IS NULL OR UTC_TIMESTAMP(6)<g.valid_until) LIMIT 1",[$actor,$permission]);
-        }
-        $out['staff']=$out['confirm']||$out['correct']||$out['approve'];return $out;
+        $this->actor($actor);$duties=new ClubDuties($this->db);
+        $record=$duties->allowed($actor,'record');
+        $accounts=(bool)$this->one("SELECT g.id FROM portal_user_role_grants g JOIN portal_roles r ON r.id=g.role_id JOIN portal_role_permissions p ON p.role_id=g.role_id WHERE r.code IN ('OFFICE','FINANCE','COMMITTEE','APPROVER') AND g.user_id=? AND p.permission_code='billing.accounts.manage' AND g.scope_type='global' AND g.status='active' AND (g.approved_by IS NOT NULL OR g.bootstrap_approval_ref IS NOT NULL) AND g.revoked_at IS NULL AND g.valid_from<=UTC_TIMESTAMP(6) AND (g.valid_until IS NULL OR UTC_TIMESTAMP(6)<g.valid_until) LIMIT 1",[$actor]);
+        return ['issue'=>$record,'confirm'=>$record,'correct'=>$duties->allowed($actor,'record','billing.correct'),'approve'=>$duties->allowed($actor,'approve'),'review'=>$duties->allowed($actor,'review'),'staff'=>$duties->allowed($actor,'read'),'accounts'=>$accounts];
     }
     /** 一覧は照合済みの申請だけ。通常利用者は本人分、事務局・財務は担当権限で全体を確認する。 */
     public function listing(int $actor,int $year=0,string $filter='all'):array
@@ -60,6 +59,9 @@ final class ClubOperations
         $r=$this->read($actor,$intake,$charge);$cy=(int)$r['intake']['club_year_id'];
         if(!ClubIntakePolicy::enabled($this->config)){throw new HttpFailure(503,'クラブ会費・承認の操作は準備中です');}
         if(!in_array($r['intake']['source_mode'],['shadow','portal'],true)){throw new HttpFailure(409,'この年度はポータルのクラブ処理対象ではありません');}
+        // 入力や口座設定の検査より先に担当を確認する。直接POSTでも別職務の操作へ進ませない。
+        $duty=match($action){'issue','issue_joining','confirm'=>'confirm','reverse','reallocate','split'=>'correct','approve'=>'approve',default=>null};
+        if($duty!==null&&!$r['capabilities'][$duty]){throw new HttpFailure(403,$duty==='approve'?'クラブの年度承認には承認者の権限が必要です':'クラブの請求・入金記録には事務局または運営委員の権限が必要です');}
         $billing=new BillingService($this->db);
         if($action==='issue_joining'){$billing->issueClubJoining($actor,$cy);return $this->read($actor,$intake,'joining');}
         if($action==='issue'){

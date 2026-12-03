@@ -1,0 +1,402 @@
+{
+  "status": "PASS",
+  "date_jst": "2026-12-03",
+  "scope": "クラブ受付の記録担当と年度承認担当の分離。受付開始・権限付与は保留。",
+  "spreadsheet": {
+    "url": "https://docs.google.com/spreadsheets/d/1z0WuTupTRBSXgzMNBRjosTNgOi13HyVPYtn1knIsato/edit",
+    "tabs_checked": 13,
+    "new_operator_answers": [],
+    "N39": "未回答",
+    "N40": "未回答",
+    "N41": "未回答",
+    "P18_P19": "変更なし",
+    "previous_snapshot_changes": "検証サイトの手順を技術担当が追記した33セルのみ",
+    "changed_cells": 32,
+    "readback_verified": true,
+    "questions_answers_preserved": true,
+    "google_rendered_visual_verified": true
+  },
+  "implemented": {
+    "source": "テスト実施結果、連絡!C11:D11、20261201_追加回答と次の実装.md",
+    "recorders": [
+      "OFFICE",
+      "COMMITTEE",
+      "FINANCE（旧コード）"
+    ],
+    "annual_approvers": [
+      "APPROVER"
+    ],
+    "inherited_permission_alone_not_sufficient": true,
+    "self_approval_rejected": true,
+    "individual_billing_unchanged": true,
+    "existing_approvals_not_reclassified": true,
+    "no_human_role_grants": true
+  },
+  "validation": {
+    "baseline_cases": 1870,
+    "baseline_php_lint": 172,
+    "final_cases": 1895,
+    "php_lint_files": 174,
+    "role_boundary_examples": [
+      {
+        "case": "本人による入金自己承認を拒否",
+        "result": "PASS"
+      },
+      {
+        "case": "確認画面でも運営委員の自己承認不可",
+        "result": "PASS"
+      },
+      {
+        "case": "確認画面でも承認者の自己承認不可",
+        "result": "PASS"
+      },
+      {
+        "case": "兼任でも自己承認しない",
+        "result": "PASS"
+      },
+      {
+        "case": "実grantに承認者があっても自己承認不可",
+        "result": "PASS"
+      },
+      {
+        "case": "役職HTTPは申請者による自己承認を拒否",
+        "result": "PASS"
+      },
+      {
+        "case": "N34 事務局・運営委員は記録でき、年度承認はできない",
+        "result": "PASS"
+      },
+      {
+        "case": "N34 承認者は確認・年度承認でき、記録担当にはならない",
+        "result": "PASS"
+      },
+      {
+        "case": "未発行の申請には事務局の発行待ちを案内",
+        "result": "PASS"
+      },
+      {
+        "case": "発行済み請求に発行待ちを誤表示しない",
+        "result": "PASS"
+      },
+      {
+        "case": "未入金は承認者でも年度承認できない",
+        "result": "PASS"
+      },
+      {
+        "case": "継承した会計権限があっても承認者単独の入金を拒否",
+        "result": "PASS"
+      },
+      {
+        "case": "拒否した入金で記録を増やさない",
+        "result": "PASS"
+      },
+      {
+        "case": "満額入金後も事務局単独・運営委員は年度承認できない",
+        "result": "PASS"
+      },
+      {
+        "case": "承認者単独の入金訂正をサービスで拒否",
+        "result": "PASS"
+      },
+      {
+        "case": "承認者単独の再充当をサービスで拒否",
+        "result": "PASS"
+      },
+      {
+        "case": "承認者単独の追加入会金請求を拒否",
+        "result": "PASS"
+      },
+      {
+        "case": "期限切れの承認者は年度承認できない",
+        "result": "PASS"
+      },
+      {
+        "case": "承認者本人が申請したクラブは自己承認できない",
+        "result": "PASS"
+      },
+      {
+        "case": "自己承認拒否後も未承認のまま保持",
+        "result": "PASS"
+      }
+    ],
+    "limited_release_tests": 107,
+    "fixture_only": true,
+    "published_ports": [],
+    "internal_network": true,
+    "legacy_commit": "8262e3290dbf544b14561693f9cb0e5ecb2649ad",
+    "refactoring_items": [
+      "002 同じ職務判定を共用",
+      "009 変更理由をClubDutiesへ集約",
+      "051 更新前に職務のガード節を適用"
+    ],
+    "review_source_sha256": {
+      "public/manage/index.php": "23c5aa261aa6f02bb6019d4c6010d78652c0f9652f5289870ba3a6c28027d709",
+      "public/manage/review.php": "dfa8450b0a348a188fc24946ab9cd77c79265e83e9b4b6016dd77009e6b936f1",
+      "public/manage/_review-catalog.php": "ef12c9b6c70e8c24f125d977141bedf4adc17ad90679d827dcda5723d9a2cc8b",
+      "public/manage/_review-workspace.php": "ce9a5aa7cef5d44299a2908a0e7ab30404c4f8a3445d72f743ba58129fb9b690",
+      "public/manage/assets/review.css": "8a6086d2b59dcc1ba4a2d86d6a9fa5e8bea95adb139bb374604cd41fb23f8440",
+      "tests/auth/review_http.php": "a6c46c78c529abb81ab8117cca492cd338bb41b9b317e43e05da8f5ad2ebc3f5",
+      "tests/license/review_browser.cjs": "17988b90a9be1b4224b4e8124a63a050cd2dcb9b85eee0ace5f77c620bfe5c61",
+      "public/manage/information-preview.php": "e0e81814881bde5d58ef0104dfd159b5fc9b62203c82f0bca100773460e2012b",
+      "public/manage/assets/information.css": "006bc3f161cf465a2033074109d7e77fa99606ea34d376bec558528590dc0511",
+      "src/Content/InformationPreview.php": "5c10219cb3194a495ad205ecb0758452d5e23ee831af01a2cd70e1e3f71e229b",
+      "src/Content/information-catalog.php": "5dcf0c9fed68c8a2255f63e2d4310a63d5b7fe41820488f4af2aa179e2ec61ea",
+      "src/Content/information-template.php": "99501c701c6a412527232ebf6b31bb49e30e22bde8284645cedde37e693a2d60",
+      "tests/auth/information_http.php": "eee5aa38d1b80087355f2dc9514133b634c6f5319644d140e1bece43fbc21b40",
+      "tests/license/information_browser.cjs": "e9d50de83248c40a4b0b7b5b2614bdf9323d3bddce4cf30397df5eea413cee48",
+      "src/Operations/PreparationService.php": "5fede5d7679ef75725bb78a4b98959aee09f4bb19d5312eb161842f97f3fdeb4",
+      "src/Auth/StaffRoleService.php": "208a3ac133d66ebd75a2e3af3ead6aef97a2e9b4517fb96efa184689c6260108",
+      "public/manage/preparation.php": "972e00a6314d421d0ee416811eaa6c1853939b4b2c2620a2aaf1d21807a4a42d",
+      "public/manage/staff-roles.php": "2980b6110c0b996a7ec614f05ab93b75d8f0c1e14d24b39d857d5130c17ec1ac",
+      "tests/auth/preparation_http.php": "6ddaa30a3d44dcc4b3dafc51ff8a5114988b70386ea7b88415b4ad9d652295cb",
+      "tests/license/preparation_browser.cjs": "bcc49e419837a988d8952c8bba097ae384990a7d11d9a5ecfc44be537294d75e",
+      "src/Bank/StrictCsv.php": "79d07b928cb19c913b9d7f2058642021fdd552390514a640744f3fa0a3c4f090",
+      "src/Bank/YuchoCsv.php": "eb0e27599474560ebab58b5dbd0c04974e4da8d049767526d84397050dd971c3",
+      "src/Bank/PaymentCoreCsv.php": "fb5072a6574054da26ef1d21c9438289e31de3f5c660e76943035f7d262b177a",
+      "src/Operations/AccountingReview.php": "f0dc84388275220ba3cd35750b0e43bd33503a3a8d0cee17e9e979d53c703765",
+      "src/Operations/MaterialsReview.php": "6a38c345500604757c4ed6aaff4de955535f3a6568eaac7826c48deffec006e7",
+      "public/manage/accounting-review.php": "93e0db5f4d3c4d690286d62f7ac9f4976697fe0cab3659d96b18f4ac561be24a",
+      "public/manage/assets/accounting-review.css": "4a1a3bf1c117f668e9a847d68081a0694e827dd95b7c975b919f142b3ab61868",
+      "tests/auth/materials_http.php": "9173589cc742cfbb0d82e9598dc93c0e5bf04b350061a174b00b40511ea4887c",
+      "tests/license/accounting_browser.cjs": "493629c608d626128d52c19a290c747b325982254114af772e90d1b72615a4b0",
+      "src/Club/ClubContact.php": "de3f08e21b7d0531fa2dbb04ea8401862800c85125f3d5057bd355e023060575",
+      "src/Operations/AccountingPolicy.php": "862724b68f811454d24a1a87d2120dd8b05d06dabd5a96fc7acb41b665e69c61",
+      "src/Operations/AccountingWorkbook.php": "089024be1276b1da68b0e4e379f6f2e0469e87a44bb9a31890e2c54050cc987f",
+      "src/Bank/BankMasterService.php": "2a043cb7e16c0d282176feb4d89a242ce5a39effe3e5a0425f93b1c6ace22a71",
+      "src/Billing/BillingService.php": "266e97dd04d02e008f7c2953c028c8df4327fc92062c695c4054b02127344fa5",
+      "src/bootstrap.php": "b57e94cbf751813e531391215aa68a8e6213c694103b11e15f0bf477d9f51c27",
+      "public/manage/bank-settings.php": "10fdc73e7f04b48903728a6ce53a1f08e82baa3f1f17cb1240720df4574ebcc2",
+      "public/manage/clubs.php": "9ea86d56226205a19b3d77dd7ab39a5a727f1c91870570348ce2174043d32a92",
+      "src/Operations/AccountingWorkflow.php": "651091fbe8c85355f24bd9c4acdc32e929048a438f60db70650a16e6374738d8",
+      "public/manage/_accounting-workflow.php": "a4dcc5a7c3dbe7c7993143a0f5cd347897324816abb63efcc3d63278c19f4611",
+      "public/manage/bank.php": "8b3b550fb58a0a2963943ca07ee821e36c44aaa1edd8098bab2e572f316be513",
+      "public/manage/card-check.php": "e962ce11bcd6e37c04b65f8897d7884cdcd6801ed0445391317b66e638628257",
+      "public/manage/card.php": "4f988e67891753cd25c727e366d541e88b4d7deb4f2b7b15fe85c78b667e93c8",
+      "public/manage/insurance.php": "1ff04f847ac609c8978620053cabe50e24666589395bfcd9f6d1c7b78fe0a4cb",
+      "public/manage/licenses.php": "b43828772e6b10fcb9d5513b6bdc4a48099ac7658a70d87620cebcc25b5fce5f",
+      "public/manage/temporary-approve.php": "64e121c88d38bd6f19542fbbf68249d5c7d9519fc1ea34222ea158367d1cd965",
+      "public/manage/_office-layout.php": "6e083a5f29b803c8a907a5a170dcf7f5fc0d454b25861df296fb55b878f14725",
+      "src/Input/TextInput.php": "d4b350668c4ba4bf2f280cdad411278174b053c90c42965a2053f05463cfcafe",
+      "src/Club/ClubIntakePolicy.php": "5e7caa838964c580b16fe38e90d8e799d89be77ccf28e199bd6f702a6e04f781",
+      "src/Club/ClubRegistrationData.php": "a4fc42a0245ac11d94d75f3a8df4317ed906bdef590078c7d3a574a4e428bfa3",
+      "src/Club/ClubIntakeService.php": "67056c88b355cb3679d371b873a82638ccf5ec43f33d2d49014c1330edb97eb9",
+      "public/manage/club-register.php": "a4c382a63d4c443646561700bce07a6ccb3c4197dddf0b9e9ced276fd9bafbc4",
+      "public/manage/assets/input-normalization.js": "3f7a2dfa94cc4f51c63349831fea20d3a7c3d4bce113aef55b6289d82a0ef190",
+      "public/manage/assets/club-intake.js": "294b7657063f1d3af4cb974249d64fbebf74dfa693b421079018f564430022bb",
+      "design/phase2/013_club_intake.sql": "40b94e3afc9be3fc1fe79f89866db6bc30be6a9031027ebf9ff7f2324e975354",
+      "design/phase2/013_club_fee_profiles_2027.sql": "065eb58bb3d08496cf99e6c5da2a7f1cb183bc8ab2492284a04f24d9ecddab7c",
+      "public/manage/_bootstrap.php": "a28f895ae10860b6b5a029ee44c42666b126a0ac3a71a228f7d843c34646920f",
+      "src/Profile/EntryProfile.php": "5c71da34f09cafaea3b0be25caa0c4be42bddc571c72a5768a9616c290718a3f",
+      "src/Club/ClubOperations.php": "0f5f1357fb4e6e6e30d89bdc6d4395281ef0ffbe2f03a05f2feaf2b77b9d8bd2",
+      "public/manage/club-finance.php": "606c2e3442431f3209949299bbd0c4c2b0828ad59c692dc09ef44e9d5d2378fa",
+      "public/manage/memberships.php": "41db20879ed1d27ea06ddb416ac61e0759f69781850816c80a2b5da1a6f082c0",
+      "public/manage/billing.php": "b913666c6897625323d16ff22f6fadedacc69e68291148ada43ad1db33986b78",
+      "tests/club/club_operations_http.php": "b299c317d15aa7fb7c77cee3eef6f8fa727339954d54c895273b2ede6c594c34",
+      "tests/license/club_operations_browser.cjs": "3b6eb74076159bfcd8d876077c469096b7950c6cdc3bff9925378fbe6982a769",
+      "tests/club/club_boundary_policy.php": "3ce140304818c3a620f5ccde8555f671bc2f3790f93b6a36c070881a2b8a08b8",
+      "tests/club/club_boundary_http.php": "2c8e679969d816a436936e157817cc2e2afb5a07242640b4aaa7c243ba67ba24",
+      "src/Billing/Eligibility.php": "e2bbc9bae944e60fbc4cf5d4f59ce7308708681d262600a4b526b1e7884ceda9",
+      "tests/membership/membership_http.php": "79e1f95447186f427792826c4a65dff459567864741ab46962e749dca0ae0786",
+      "tests/membership/concurrent_submit.php": "38d45d4e092e32deade612253ca7fc9281b4d257eec151de2d6491733e99f5f7",
+      "tests/billing/billing_http.php": "4a494377f40b9a4292aef04316cfa5514724889c9ae193616afc587affb89365",
+      "tests/card/card_http.php": "3dcf6b954cf29abefe579389bda073b2083ccf42e0c6f2327569f50d918d6dd8",
+      "tests/license/license_http.php": "be765a7bcaa55016fc5b548052c94539f7fb90e97913768abb48ffed0d6195d7",
+      "tests/license/mobile_browser.cjs": "4aa56e9d10fd303e54de1dbc547aab9a0029df18db9e4dd8f5ff965566e0eeaf",
+      "tests/auth/auth.config.php": "1a999b9bf541840db82b927608dab376b930198a401ccff8b7ecf0e20fc0a71f",
+      "config/auth.example.php": "6ab83052b48a7f9aa278c10972c7250d34cf42f1592166a98e3ca775be75daa9",
+      "tests/license/member_browser.cjs": "4cad216346381d86249f0212cb33c1b1262b9979af23aad33ed689785ff16756",
+      "tests/auth/dirt_integration.php": "8a4a0aa8c751a5ebabae04367631e9e62985ac62a8b2fd04e6ff1a77050afdfa",
+      "src/Club/ClubFeePolicy.php": "c3ed53004c732378213136ea8d5db3fdd5cff720ec5745c5545ea50c3869aa32",
+      "src/Club/ClubReviewClosure.php": "2c6975bc218fa981b5abb190d5d9608a642502a038957c4e6c54bbffaea35507",
+      "tests/club/club_closure_http.php": "d3e5a6bb49224e2ea67befec129d895a45ecf23bad5b9f6baba5b1f461901c1c",
+      "tests/license/club_intake_browser.cjs": "2436be98ee27d766506ccf7fbaeccff878ba6e6167c3a829beba31308528728b",
+      "design/phase2/014_club_review_closure.sql": "5e41d914ff39314ed8f0f9ca579fc25a263dbf6ac1f5a26ca378e61c982835bf",
+      "src/Club/ClubRoster.php": "b970dc29dec4a949a0dae4297367235b6b1ef1bab40c2292704585df1be10de2",
+      "src/Club/roster2026.php": "603a208f3a977ff123b1a40021b967380407076e3329e83b22616c208f6d381a",
+      "design/phase2/019_club_review_events.sql": "0516d7f34f3197522e3fb7673cd68826891e6715077a13da09ccda4fda64e0fa",
+      "tests/club/concurrent_closure.php": "e257fad5d86d715e764e4d7f978bb8837efd55cf24b29eb9b62e1f744bde0745",
+      "src/License/LicenseTypes.php": "0e40836d387baf74039fef135e82875b45c2ebc5c257c60d84aee021dbc06bfd",
+      "src/License/LicenseService.php": "efeade7760f65c134d4b949a801817be593012a31b803fe8c288635f506aab12",
+      "src/License/LicenseMigration.php": "4279020811ceac69e076dd7bcac6579fa4a0167493f82788ab468e3bdd09c22f",
+      "src/License/LicenseExport.php": "85419de601a70764954d1a38b530c910f915e105ac78ff5a329cc863586267e7",
+      "src/Card/CardService.php": "e40705eba3a404de5c8b1fb5353b6f7afed9f6f0b6c16f8f0df059dd8c3ddcb4",
+      "public/manage/license-export.php": "9bd7dbc428cfa50a37eac5a523b2e6d6c23a37a85876c01a1dd1b7938dd2e2c3",
+      "public/manage/assets/licenses.css": "ec11b1f51096099e314350d2eb8c3a00aeb6453d0517f1fb615d758db117b7ff",
+      "design/phase2/015_license_details.sql": "ef4f429d5ff8b6ad91373edd6f1efc8e10c21a948b41e7fb5a5c04df9646c6b9",
+      "tests/license/m2_http.php": "eca40f09e0c8f5aa01972db4be5204b0d8956492ed1e8b56bf8958f0050681e4",
+      "design/phase2/016_license_registered_name.sql": "e3dbd2acd0fae04089b80bf58fbd2f1f0cb6a16cccbc72b9a3182ea56e38ad74",
+      "scripts/LicenseNamesDatabase.php": "e5eded12711ad28dd094917715a7914080191e4bd855fc94d00a6bf60d216984",
+      "design/phase2/017_regular_organization_fees_2027.sql": "0cbad5659373cd70ba8e92527ae9b676ab7e8f21073df23a4c0e051bfcafb1fb",
+      "scripts/OrganizationFeesDatabase.php": "47950ff8a238d4b0da63192a1164f8536448cee68ffc044e5f66e3df904cbe64",
+      "scripts/SupportingFeesDatabase.php": "cbaec46575ea56cb40867c96c647076b86b470c7f6ecf7cadaf6e057d1b543e2",
+      "design/phase2/018_supporting_organization_fees_2027.sql": "f643919352d73263346858027469044840d91af1162684bb8935b424daedead1",
+      "src/Club/ClubService.php": "735caa0bfefd9e2c489fb0eb1f706350a08325480f123a2731a8e2fb224740d6",
+      "src/Club/ClubRenewalPayment.php": "9a3e7e5868a33ea16c9d3c01946629f3eb608923721e1a1c3fb82df9157d1434",
+      "design/phase2/020_club_joining_charges.sql": "891c252c7d8227f24be89e83b4df54ed52e070be472645eb505ad34cc6d61a5b",
+      "tests/club/club_joining_http.php": "693bc62beee5c95e40e27c56ca72f75dd5b24d5f1ead889cedb970ceaa15f9fb",
+      "scripts/ClubJoiningDatabase.php": "850c5e56758a2e0c70a75a6c849c65fe1733b3864146c2a87e2b98e6b129849a",
+      "tests/club/concurrent_split.php": "6eb0932bbfa56d96b71715931fcd23fcfce6d295308aa5733a0925d719072958",
+      "tests/club/concurrent_identity.php": "9538900eff69db74a76d3ffc5bfc10adeb867437875ca01c494d3ef9528b8e3b",
+      "src/Club/ClubDuties.php": "553b6cf385e533034730830def95798ed04fde92b4b74428805f19c28d4d928f",
+      "tests/club/club_duties_http.php": "0cd9f74839bb13549c0cbca09e613ede0b97bf242d7186090c215e73b2e44ba0",
+      "tests/auth/seed.php": "3bdc5d0c0868e6354ae0ba02b9a8184fd52cad12b916601ca470cb2ad6b801e5",
+      "tests/auth/run_http.php": "6253e8e53427d8052d6d99804ef95bd5614d25432eecaa72d77d0cfc5a724e67",
+      "design/phase2/021_club_identity.sql": "07cb4cfbfedcfdacc0ad00db0c013e9807726dbf883ec23327987a432178a407",
+      "scripts/ClubIdentityDatabase.php": "24e8c9739583af728bf86806abf5f317bd37e33a39350d5a509d8ec4890f3114",
+      "scripts/club_identity_database.php": "2e6fdda21e812c8f503ea79bebcec2215d289eb997b2123cc2b8bbbf5912dbac",
+      "tests/club/identity_database.php": "917ac69f0d7f1b8f024541c8b4fda680ac23b9cbfe789e6700a9508c14b18475",
+      "tests/club/club_identity_http.php": "6176145ebd1b70696a488a43d503fd5770d220d14fe05306c4c6421ca4c2fe4e"
+    }
+  },
+  "deployment": {
+    "profile": "club-duties-20261203",
+    "files": {
+      "src/Club/ClubDuties.php": {
+        "old_sha256": null,
+        "new_sha256": "553b6cf385e533034730830def95798ed04fde92b4b74428805f19c28d4d928f"
+      },
+      "src/Billing/BillingService.php": {
+        "old_sha256": "442d0fa3d7cf2c1d5fa15ecb38ab0ea9b3534d492051996ed08c6a1bf4408f4b",
+        "new_sha256": "266e97dd04d02e008f7c2953c028c8df4327fc92062c695c4054b02127344fa5"
+      },
+      "src/Club/ClubService.php": {
+        "old_sha256": "f8d3b44c20fbdf229714ece93c2633b71decbbcf333146cf5fe29c4296fcc297",
+        "new_sha256": "735caa0bfefd9e2c489fb0eb1f706350a08325480f123a2731a8e2fb224740d6"
+      },
+      "src/Club/ClubIntakeService.php": {
+        "old_sha256": "b3f7a645069ffa9237d146196169e8b9c8d69b86ff44f7bb26756320253bf72e",
+        "new_sha256": "67056c88b355cb3679d371b873a82638ccf5ec43f33d2d49014c1330edb97eb9"
+      },
+      "src/Club/ClubReviewClosure.php": {
+        "old_sha256": "f84afdaff616fda6a377d2a1eb128ea15de9e332e2e7cda25a5f1bd4f0154c2b",
+        "new_sha256": "2c6975bc218fa981b5abb190d5d9608a642502a038957c4e6c54bbffaea35507"
+      },
+      "src/Club/ClubOperations.php": {
+        "old_sha256": "ef8995793b19003bceb6bdd0d53e2bb16dbf7f738638f9055437dc4851663c69",
+        "new_sha256": "0f5f1357fb4e6e6e30d89bdc6d4395281ef0ffbe2f03a05f2feaf2b77b9d8bd2"
+      },
+      "public/manage/clubs.php": {
+        "old_sha256": "be98a741bc191807f0ddd95ea06ba59b73a53a272fec7f2006fa602febb75684",
+        "new_sha256": "9ea86d56226205a19b3d77dd7ab39a5a727f1c91870570348ce2174043d32a92"
+      },
+      "public/manage/club-register.php": {
+        "old_sha256": "8e462885cebc0197e9551d7fdfb46586b3a6747da175e0bcdd31bca2228eaf49",
+        "new_sha256": "a4c382a63d4c443646561700bce07a6ccb3c4197dddf0b9e9ced276fd9bafbc4"
+      },
+      "public/manage/club-finance.php": {
+        "old_sha256": "6009bcc265eb93a4f165122d8854feb042fb5b1fe4cc460c02062777481bea55",
+        "new_sha256": "606c2e3442431f3209949299bbd0c4c2b0828ad59c692dc09ef44e9d5d2378fa"
+      }
+    },
+    "backup": "/var/www/vhosts/gymkinki.com/private/jmrc-portal-backups/club-duties-20261203-20261203T063044Z",
+    "backup_directory_mode": "0700",
+    "original_files_mode": "0600",
+    "backup_verified": true,
+    "script_sha256": "b61eec42acb1016b453ec26ad37af4c63ff20c35162815b7b016aadbc1b95fa4",
+    "ddl_applied": false,
+    "application_business_writes": 0,
+    "health": {
+      "status": "PASS",
+      "cases": [
+        {
+          "path": "/entry/login.php",
+          "status": 200
+        },
+        {
+          "path": "/manage/",
+          "status": 302
+        },
+        {
+          "path": "/manage/club-finance.php",
+          "status": 401
+        },
+        {
+          "path": "/manage/bank-settings.php",
+          "status": 401
+        },
+        {
+          "path": "/manage/accounting-review.php",
+          "status": 401
+        }
+      ],
+      "business_posts": 0,
+      "authentication_posts": 0
+    }
+  },
+  "protected": {
+    "business_tables": 92,
+    "files": 696,
+    "counts": {
+      "users": 314,
+      "jmrc_entries": 1204,
+      "jmrc_entry_fees": 1511,
+      "portal_profiles": 290,
+      "portal_applications": 0,
+      "portal_memberships": 0,
+      "portal_invoices": 0,
+      "portal_payments": 0
+    },
+    "schema": "bbd7f05f308698063b46aa41d2b467d350856ee7f26d113acbf325d1a9638bbb",
+    "schema_objects": 96,
+    "event_state": "22baf58a51b2d5b206e76195a3fa8aad76ba1421736bf629fb9649e0508be5c3",
+    "trigger_count": "4",
+    "flags": {
+      "temporary_intake_enabled": false,
+      "profile_corrections_enabled": true,
+      "bank_master_enabled": true,
+      "license_self_service_enabled": false,
+      "insurance_intents_enabled": false,
+      "yucho_import_enabled": false,
+      "staff_role_requests_enabled": false,
+      "club_intake_enabled": false,
+      "license_export_enabled": false
+    },
+    "year_source": "2027\tshadow",
+    "entry_local_changes_preserved": true,
+    "entry_production_sources_match": {
+      "common/auth.php": true,
+      "common/portal_billing.php": true,
+      "common/dirt_trial_fees.php": true,
+      "common/entry_readiness.php": true,
+      "entrant/entries.php": true,
+      "login.php": true,
+      "logout.php": true
+    },
+    "practice_business_and_code_unchanged": true
+  },
+  "operator_site": {
+    "changed_in_this_work": false,
+    "reason": "運営者が確認中の練習履歴・認証・役割を保持。新しい担当分担の練習サイトへの反映は残作業として共有表へ記載。",
+    "new_duties_operator_acceptance": "未了"
+  },
+  "remaining": [
+    "共用検証サイトの新しい担当分担と手順の更新",
+    "運営者の受入結果",
+    "指定担当者のアカウント確認と、明示した権限付与の指示",
+    "N39の6桁重複時の確定手順",
+    "開始直前の最新状態・口座・復元確認",
+    "D07の正式な開始日時と開始判断",
+    "正式会計の連携",
+    "1月の個人受付・正本同時切替の準備"
+  ],
+  "held": [
+    "本番受付開始",
+    "実在アカウントへの権限付与",
+    "年度資格の正本切替",
+    "一般公開",
+    "実メール送信",
+    "削除実行",
+    "N39・N40・N41の未確定部分"
+  ],
+  "source_sha256": {
+    "src/Club/ClubDuties.php": "553b6cf385e533034730830def95798ed04fde92b4b74428805f19c28d4d928f",
+    "src/Billing/BillingService.php": "266e97dd04d02e008f7c2953c028c8df4327fc92062c695c4054b02127344fa5",
+    "src/Club/ClubService.php": "735caa0bfefd9e2c489fb0eb1f706350a08325480f123a2731a8e2fb224740d6",
+    "src/Club/ClubIntakeService.php": "67056c88b355cb3679d371b873a82638ccf5ec43f33d2d49014c1330edb97eb9",
+    "src/Club/ClubReviewClosure.php": "2c6975bc218fa981b5abb190d5d9608a642502a038957c4e6c54bbffaea35507",
+    "src/Club/ClubOperations.php": "0f5f1357fb4e6e6e30d89bdc6d4395281ef0ffbe2f03a05f2feaf2b77b9d8bd2",
+    "public/manage/clubs.php": "9ea86d56226205a19b3d77dd7ab39a5a727f1c91870570348ce2174043d32a92",
+    "public/manage/club-register.php": "a4c382a63d4c443646561700bce07a6ccb3c4197dddf0b9e9ced276fd9bafbc4",
+    "public/manage/club-finance.php": "606c2e3442431f3209949299bbd0c4c2b0828ad59c692dc09ef44e9d5d2378fa"
+  }
+}

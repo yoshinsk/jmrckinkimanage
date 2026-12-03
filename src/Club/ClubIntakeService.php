@@ -34,14 +34,14 @@ final class ClubIntakeService
     public function read(int $actor,int $id):array
     {
         $this->actor($actor);$r=$this->one('SELECT * FROM portal_club_intakes WHERE id=?',[$id])?:throw new HttpFailure(404,'クラブ申請がありません');
-        if((int)$r['applicant_user_id']!==$actor){$this->office($actor);}
+        if((int)$r['applicant_user_id']!==$actor){(new ClubDuties($this->db))->requireDuty($actor,'read');}
         $data=json_decode($this->box()->open($r['payload_cipher'],'jmrc:club-intake:v1:'.$id),true,512,JSON_THROW_ON_ERROR);
         unset($r['payload_cipher'],$r['payload_hmac']);$r['data']=$data;$r['total_yen']=(int)$r['annual_yen']+(int)$r['joining_yen'];return $r;
     }
     /** 年度・状況を先に絞り、ID境界で古い申請も取得する。閲覧だけで照合・権限・請求を変更しない。 */
     public function listing(int $actor,bool $office=false,int $year=0,string $state='all',int $before=0):array
     {
-        $this->actor($actor);if($office){$this->office($actor);}
+        $this->actor($actor);if($office){(new ClubDuties($this->db))->requireDuty($actor,'read');}
         if($year<0||$year>9999||$before<0||!isset(self::LIST_STATES[$state])){throw new HttpFailure(422,'一覧の年度・確認状況を選び直してください');}
         $where=[];$args=[];
         if(!$office){$where[]='applicant_user_id=?';$args[]=$actor;}
@@ -187,10 +187,10 @@ final class ClubIntakeService
         if($source==='legacy' && $candidate){$legacy=$this->one('SELECT club_code,is_kinki_member FROM jmrc_affiliated_clubs WHERE id=?',[$id]);if($legacy['is_kinki_member'] && !ClubRoster::find($legacy['club_code'])){throw new HttpFailure(422,'2026年度名簿にないクラブは候補を選ばず申請し、事務局の個別確認を受けてください');}}
         if(!$candidate){throw new HttpFailure(422,'更新候補を選び直してください。未選択でも名称を入力して申請できます');}
     }
-    /** 既存の年度登録承認権限を使用する。一般会員・財務単独・クラブ代表は他人の更新照合を行えない。 */
+    /** 照合・差し戻しは事務局または運営委員。年度承認とは別の職務として検査する。 */
     private function office(int $actor):void
     {
-        $this->actor($actor);(new ClubService($this->db))->requireAccess($actor,0,true);
+        $this->actor($actor);(new ClubDuties($this->db))->requireDuty($actor,'review');
     }
     private function revision(array $r,int $actor):void
     {

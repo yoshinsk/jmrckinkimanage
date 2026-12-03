@@ -59,24 +59,24 @@ check('年度内二重登録拒否',clubPost($rep,'submit',array_replace($data,[
 check('財務単独はクラブ年度承認不可',clubPost($finance,'approve',['id'=>$cyId])['status']===403);
 check('代表は自己クラブ年度承認不可',clubPost($rep,'approve',['id'=>$cyId])['status']===403);
 check('未入金の事務局承認を拒否',clubPost($office,'approve',['id'=>$cyId])['status']===409);
-check('年会費マスター未設定で請求停止',clubPost($rep,'issue',['id'=>$cyId])['status']===422);
+check('年会費マスター未設定で請求停止',clubPost($office,'issue',['id'=>$cyId])['status']===422);
 // 12,000/8,000円は検証専用の架空料金で、運営決定金額ではない。
 $db->exec("INSERT INTO portal_fee_rules(year,purpose_code,member_type,amount_yen,charge_unit,valid_from,valid_until,enabled)
     VALUES($nowYear,'club_fee','club_1',12000,'year',UTC_TIMESTAMP()-INTERVAL 1 DAY,UTC_TIMESTAMP()+INTERVAL 30 DAY,1),
     ($next,'club_fee','club_2',8000,'year',UTC_TIMESTAMP()-INTERVAL 1 DAY,UTC_TIMESTAMP()+INTERVAL 900 DAY,1);
     UPDATE portal_bank_accounts SET enabled=0 WHERE purpose_code='club_fee'");
-check('年会費口座未設定で請求停止',clubPost($rep,'issue',['id'=>$cyId])['status']===422);
+check('年会費口座未設定で請求停止',clubPost($office,'issue',['id'=>$cyId])['status']===422);
 $db->exec("INSERT INTO portal_bank_accounts(purpose_code,display_name,details_cipher,payment_url,enabled,updated_by)
     VALUES('club_fee','架空クラブ入金口座','club-invoice-fixture','https://example.invalid/club-pay',1,1)");
-$r=clubPost($rep,'issue',['id'=>$cyId]);$i=json_decode($r['body'],true,512,JSON_THROW_ON_ERROR);$invoice=(int)$i['id'];
+$r=clubPost($office,'issue',['id'=>$cyId]);$i=json_decode($r['body'],true,512,JSON_THROW_ON_ERROR);$invoice=(int)$i['id'];
 check('年度区分マスターからクラブ年会費を発行',$r['status']===200 && (int)$i['amount_yen']===12000 && (int)$i['payer_club_year_id']===$cyId);
 check('N32 クラブ請求へ設定済み決済URLを保存',$i['payment_url_snapshot']==='https://example.invalid/club-pay'&&$db->query('SELECT payment_url_snapshot FROM portal_invoices WHERE id='.$invoice)->fetchColumn()==='https://example.invalid/club-pay');
 $db->exec("UPDATE portal_invoices SET payment_url_snapshot='https://example.invalid/legacy-club-pay' WHERE id=$invoice");
-check('N32 読取・再送は現在の口座でなく発行時URLを保持',billState($rep,$invoice)['payment_url_snapshot']==='https://example.invalid/legacy-club-pay'&&json_decode(clubPost($rep,'issue',['id'=>$cyId])['body'],true)['payment_url_snapshot']==='https://example.invalid/legacy-club-pay'&&$db->query('SELECT payment_url_snapshot FROM portal_invoices WHERE id='.$invoice)->fetchColumn()==='https://example.invalid/legacy-club-pay');
+check('N32 読取・再送は現在の口座でなく発行時URLを保持',billState($rep,$invoice)['payment_url_snapshot']==='https://example.invalid/legacy-club-pay'&&json_decode(clubPost($office,'issue',['id'=>$cyId])['body'],true)['payment_url_snapshot']==='https://example.invalid/legacy-club-pay'&&$db->query('SELECT payment_url_snapshot FROM portal_invoices WHERE id='.$invoice)->fetchColumn()==='https://example.invalid/legacy-club-pay');
 $db->exec("UPDATE portal_invoices SET payment_url_snapshot='javascript:alert(1)' WHERE id=$invoice");
 check('不正な既存URLは原本を残し決済導線へ出さない',billState($rep,$invoice)['payment_url_snapshot']===null&&$db->query('SELECT payment_url_snapshot FROM portal_invoices WHERE id='.$invoice)->fetchColumn()==='javascript:alert(1)');
 $db->exec("UPDATE portal_invoices SET payment_url_snapshot='https://example.invalid/legacy-club-pay' WHERE id=$invoice");
-check('クラブ請求再送は同じ一件',(int)json_decode(clubPost($rep,'issue',['id'=>$cyId])['body'],true)['id']===$invoice);
+check('クラブ請求再送は同じ一件',(int)json_decode(clubPost($office,'issue',['id'=>$cyId])['body'],true)['id']===$invoice);
 $db->exec("UPDATE portal_fee_rules SET amount_yen=13000 WHERE purpose_code='club_fee' AND year=$nowYear");
 check('発行後の年会費変更は既存請求に影響しない',(int)billState($rep,$invoice)['amount_yen']===12000);
 check('個人会費の支払でクラブを有効扱いしない',!clubRead($rep,$cyId)['eligibility']['paid']);
@@ -113,7 +113,7 @@ $renew=$fields+['club_id'=>3,'year'=>$next,'category_digit'=>'2','request_key'=>
 $r=clubPost($rep,'submit',$renew);$new=json_decode($r['body'],true);$newId=(int)$new['id'];
 check('次年度のみ区分を変更して登録',$r['status']===201 && $new['display_code']==='200003');
 check('継続口座を暗号文のまま保持',$db->query("SELECT bank_details_cipher FROM portal_club_years WHERE id=$newId")->fetchColumn()===$cipher);
-$ni=json_decode(clubPost($rep,'issue',['id'=>$newId])['body'],true);$nextInvoice=(int)$ni['id'];
+$ni=json_decode(clubPost($office,'issue',['id'=>$newId])['body'],true);$nextInvoice=(int)$ni['id'];
 check('年度・区分ごとの料金を採用',(int)$ni['amount_yen']===8000);
 check('次年度年会費を入金確認',billPost($office,'confirm',$nextInvoice,['amount'=>8000,'reference'=>'CLUB-NEXT'])['status']===200);
 check('次年度年度登録を先行承認',clubPost($office,'approve',['id'=>$newId])['status']===200);
@@ -164,7 +164,7 @@ check('同時登録の敗者に孤児申請なし',(int)$db->query("SELECT COUNT
 $raceApp=(int)$db->query("SELECT application_id FROM portal_club_years WHERE id=$raceId")->fetchColumn();
 $db->exec("UPDATE portal_club_years SET status='approved' WHERE id=$raceId; UPDATE portal_applications SET status='approved' WHERE id=$raceApp");
 check('入金証跡のない旧承認だけでは有効化しない',!clubRead($rep,$raceId)['eligibility']['active']);
-check('証跡のない既存年度登録へ自動再請求しない',clubPost($rep,'issue',['id'=>$raceId])['status']===409);
+check('証跡のない既存年度登録へ自動再請求しない',clubPost($office,'issue',['id'=>$raceId])['status']===409);
 $db->exec("UPDATE portal_club_years SET status='pending' WHERE id=$raceId; UPDATE portal_applications SET status='submitted' WHERE id=$raceApp");
 $race=clubRace([['issue',$raceId],['issue',$raceId]]);
 check('クラブ年会費の同時発行は同じ請求',$race[0]['status']===200 && $race[1]['status']===200 && $race[0]['id']===$race[1]['id']);$raceInvoice=(int)$race[0]['id'];

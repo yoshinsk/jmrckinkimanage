@@ -6,6 +6,7 @@ namespace Jmrc\Club;
 use PDO;
 use PDOException;
 use Jmrc\Auth\HttpFailure;
+require_once __DIR__.'/ClubDuties.php';
 final class ClubService
 {
     private const FIELDS=['name_full'=>255,'name_short'=>128,'rep_name'=>128,'contact_name'=>128,'postcode'=>16,'address'=>255,'phone'=>32,'email'=>190];
@@ -14,7 +15,8 @@ final class ClubService
     /** クラブは既存マスターと明示grantから解決。名称や旧アカウントroleだけで別クラブを作らない。 */
     public function requireAccess(int $actor,int $club,bool $approve=false): void
     {
-        $permission=$approve?'club.registration.approve':'club.registration.write';
+        if($approve){(new ClubDuties($this->db))->requireDuty($actor,'approve');return;}
+        $permission='club.registration.write';
         $s=$this->db->prepare("SELECT g.id FROM users u JOIN portal_account_controls c ON c.user_id=u.id
             JOIN portal_user_role_grants g ON g.user_id=u.id JOIN portal_roles r ON r.id=g.role_id
             JOIN portal_role_permissions p ON p.role_id=g.role_id AND p.permission_code=?
@@ -81,18 +83,19 @@ final class ClubService
         });
     }
 
-    /** 確定要件「申請・入金後に事務局承認」。財務単独や代表の自己承認は許さない。 */
+    /** 確定した担当分担に従い、承認者が満額入金を確認して年度登録を承認する。兼任でも申請者本人の自己承認は認めない。 */
     public function approve(int $actor,int $id): array
     {
         return $this->tx(function () use ($actor,$id): array {
             $r=$this->one('SELECT * FROM portal_club_years WHERE id=? FOR UPDATE',[$id])?:throw new HttpFailure(404,'年度登録がありません');
             $this->requireAccess($actor,(int)$r['club_id'],true);
-            $a=$this->one('SELECT status FROM portal_applications WHERE id=? FOR UPDATE',[$r['application_id']]);
+            $a=$this->one('SELECT status,applicant_user_id FROM portal_applications WHERE id=? FOR UPDATE',[$r['application_id']]);
             // 既存の承認済み履歴は再分類しない。新たな承認だけは入金の有無より先に加盟対象を確認する。
             if($a['status']!=='approved'){try{ClubFeePolicy::requireRegistrationCategory((int)$r['year'],$r['category_digit']);}catch(\DomainException $e){throw new HttpFailure(409,$e->getMessage());}}
             $state=(new ClubEligibility($this->db))->evaluate($id);
             if (!$state['paid']) { throw new HttpFailure(409,'クラブ年会費の満額入金確認が必要です'); }
             if ($a['status']==='approved') { return $this->read($actor,$id); }
+            if((int)$a['applicant_user_id']===$actor){throw new HttpFailure(403,'申請者本人は自分のクラブ年度登録を承認できません');}
             if ($a['status']!=='submitted' || $r['status']!=='pending') { throw new HttpFailure(409,'現在の状態では承認できません'); }
             if (!$this->one('SELECT category_digit FROM portal_club_categories WHERE category_digit=? AND enabled=1',[$r['category_digit']])) { throw new HttpFailure(409,'クラブ区分を確認してください'); }
             $this->run("UPDATE portal_applications SET status='approved',decided_by=?,decided_at=UTC_TIMESTAMP(6),row_version=row_version+1 WHERE id=?",[$actor,$r['application_id']]);

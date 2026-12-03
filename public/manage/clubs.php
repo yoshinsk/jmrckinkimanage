@@ -39,7 +39,7 @@ $labels=['name_full'=>'クラブ・団体名称','name_short'=>'正式略称','r
 header('Content-Type: text/html; charset=utf-8');
 ?>
 <!doctype html><html lang="ja"><meta charset="utf-8"><title>正会員クラブの年度登録</title><script src="/manage/assets/input-normalization.js" defer></script><h1>正会員クラブの年度登録</h1>
-<p>年会費の満額入金確認後に事務局が承認します。年度開始前の登録は先行登録として扱います。</p>
+<p>年会費の満額入金確認後に承認者が承認します。年度開始前の登録は先行登録として扱います。</p>
 <form method="get"><label>クラブ<select name="club_id"><?php foreach($clubs as $c): ?><option value="<?=$e($c['id'])?>" <?=($club===(int)$c['id'])?'selected':''?>><?=$e($c['name_full'])?></option><?php endforeach; ?></select></label><label>登録年度<input type="number" name="year" value="<?=$e($year)?>" required></label><button>年度情報を開く</button></form>
 <?php if($result && isset($result['invoice_no'])): ?><p>年会費請求を発行しました。<a href="/manage/billing.php?invoice=<?=$e($result['id'])?>"><?=$e($result['invoice_no'])?></a></p><?php elseif($result): ?><p role="status">年度 <?=$e($result['year'])?> ／ コード <?=$e($result['display_code'])?> ／ 入金 <?=$result['eligibility']['paid']?'確認済み':'未完了'?> ／ 承認 <?=$result['eligibility']['approved']?'承認済み':'未完了'?> ／ 現在 <?=$result['eligibility']['active']?'有効':'無効'?></p><?php endif; ?>
 <?php if($club!==null || $editing): ?><h2><?=$editing?'登録情報の訂正':'年度登録'?></h2><?php if($previous && !$editing): ?><p>前年度以前の直近情報を入力欄へ引き継いでいます。内容を確認して登録してください。</p><?php endif; ?>
@@ -49,5 +49,5 @@ header('Content-Type: text/html; charset=utf-8');
 <p><label>クラブの振込先口座（変更時のみ入力。既存の値は表示しません）<textarea name="bank_details"></textarea></label></p>
 <?php if(!$editing && !empty($previous['has_bank_details'])): ?><label><input type="checkbox" name="carry_bank" value="1" checked>直近の年度登録の口座情報を継続する</label><?php endif; ?><button>登録情報を保存</button></form><?php endif; ?>
 <h2>年度登録一覧</h2><?php foreach($rows as $r): ?><p><a href="?id=<?=$e($r['id'])?>"><?=$e($r['year'].' '.$r['display_code'])?></a></p><?php endforeach; ?>
-<?php if($result && isset($result['club_id'])): ?><form method="post"><input type="hidden" name="_csrf" value="<?=$csrf?>"><input type="hidden" name="id" value="<?=$e($result['id'])?>"><button name="action" value="issue">年会費請求を表示・発行</button><?php if(jmrc_auth()->can('club.registration.approve')): ?><button name="action" value="approve">入金確認済みの年度登録を承認</button><?php endif; ?></form><?php endif; ?>
+<?php if($result && isset($result['club_id'])): ?><form method="post"><input type="hidden" name="_csrf" value="<?=$csrf?>"><input type="hidden" name="id" value="<?=$e($result['id'])?>"><?php if((new \Jmrc\Club\ClubDuties($db))->allowed($user['id'],'record')): ?><button name="action" value="issue">年会費請求を表示・発行</button><?php endif; ?><?php if((new \Jmrc\Club\ClubDuties($db))->allowed($user['id'],'approve')): ?><button name="action" value="approve">入金確認済みの年度登録を承認</button><?php endif; ?></form><?php endif; ?>
 <p><a href="/manage/billing.php">請求・入金確認へ</a> ／ <a href="/manage/">マイページへ</a></p></html>

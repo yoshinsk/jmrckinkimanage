@@ -35,16 +35,16 @@ declare(strict_types=1);
     check('本人・事務局・財務が照合後のクラブを参照',$get($clubUser,$id)['status']===200&&$get($office,$id)['status']===200&&$get($finance,$id)['status']===200);
     check('クラブ会計のCSRF拒否',$clubUser->request($path,['intake'=>$id,'action'=>'issue'])['status']===400);
     $banks=$db->query("SELECT id,enabled FROM portal_bank_accounts WHERE purpose_code='club_fee'")->fetchAll(PDO::FETCH_ASSOC);$db->exec("UPDATE portal_bank_accounts SET enabled=0 WHERE purpose_code='club_fee'");
-    $count=(int)$db->query('SELECT COUNT(*) FROM portal_invoices')->fetchColumn();check('未確定の振込先では請求を発行しない',$post($clubUser,$id,'issue')['status']===409&&(int)$db->query('SELECT COUNT(*) FROM portal_invoices')->fetchColumn()===$count);
+    $count=(int)$db->query('SELECT COUNT(*) FROM portal_invoices')->fetchColumn();check('未確定の振込先では請求を発行しない',$post($office,$id,'issue')['status']===409&&(int)$db->query('SELECT COUNT(*) FROM portal_invoices')->fetchColumn()===$count);
     $bm=new \Jmrc\Bank\BankMasterService($db,$cfg);$bank=$bm->saveAccount(7,['purpose_code'=>'club_fee','year'=>'2027','display_name'=>'架空C5専用口座','details'=>"架空ゆうちょ銀行\n架空店 普通 0000000\n架空口座名義 <script>対象外</script>",'enabled'=>'1','reason'=>'架空の一連確認']);
     $bank=$bm->saveAccount(7,['id'=>$bank['id'],'row_version'=>$bank['row_version'],'purpose_code'=>'club_fee','year'=>'2027','display_name'=>'架空C5専用口座','payment_url'=>'https://example.invalid/club-pay','enabled'=>'1','reason'=>'N32 架空クラブ決済URL']);
-    $res=$post($clubUser,$id,'issue');$r=json_decode($res['body'],true);$invoice=(int)$r['invoice']['id'];
+    $res=$post($office,$id,'issue');$r=json_decode($res['body'],true);$invoice=(int)$r['invoice']['id'];
     check('shadowでも請求から振込先とクラブ決済URLへ接続',$res['status']===200&&$r['guide']['ready']&&$r['stage']==='unpaid'&&(int)$r['invoice']['amount_yen']===30000&&$r['invoice']['payment_url_snapshot']==='https://example.invalid/club-pay');
     $bm->saveAccount(7,['id'=>$bank['id'],'row_version'=>$bank['row_version'],'purpose_code'=>'club_fee','year'=>'2027','display_name'=>'架空C5専用口座','payment_url'=>'https://example.invalid/club-new','enabled'=>'1','reason'=>'発行済み請求の保護確認']);
     $readback=json_decode($get($clubUser,$id)['body'],true)['record'];
     check('口座URL変更後も発行時のURLと未入金を保持',$readback['invoice']['payment_url_snapshot']==='https://example.invalid/club-pay'&&!$readback['eligibility']['paid']);
     check('口座暗号文をJSONへ返さない',!str_contains($res['body'],'gcm1:')&&!str_contains($res['body'],'account_snapshot_cipher'));
-    check('再発行で請求を二重作成しない',(int)json_decode($post($clubUser,$id,'issue')['body'],true)['invoice']['id']===$invoice);
+    check('再発行で請求を二重作成しない',(int)json_decode($post($office,$id,'issue')['body'],true)['invoice']['id']===$invoice);
     $html=$clubUser->request($path.'?intake='.$id);check('案内はHTMLエスケープして表示',str_contains($html['body'],'&lt;script&gt;対象外&lt;/script&gt;')&&!str_contains($html['body'],'<script>対象外'));
     try{(new \Jmrc\Club\ClubOperations($db,array_replace($cfg,['club_intake_enabled'=>false])))->execute(7,$id,'confirm',[]);check('保留中は新会計処理も拒否',false);}catch(\Jmrc\Auth\HttpFailure $ex){check('保留中は新会計処理も拒否',$ex->status===503);}
     $day=(new DateTimeImmutable('today',new DateTimeZone('Asia/Tokyo')))->modify('-1 day')->format('Y-m-d');$key=bin2hex(random_bytes(24));$data=['amount'=>'5000','reference'=>'C5-FIRST','operation'=>$key,'received_on'=>$day];
@@ -67,7 +67,7 @@ declare(strict_types=1);
     check('差し戻し状態を入金待ちと区別し承認で変更しない',$ops->read(2,$id)['stage']==='inactive'&&$post($office,$id,'approve',['checked'=>'1'])['status']===409);
     $db->exec("UPDATE portal_club_years SET status='approved' WHERE id=".(int)$a['club_year_id']);
     check('状況別一覧は本人・クラブで絞り込む',count($ops->listing(2,2027,'ready'))>=1&&count(array_filter($ops->listing(8,2027),static fn($x)=>(int)$x['intake']['id']===$id))===0);
-    foreach(['chromium'=>'99973','webkit'=>'99974'] as $engine=>$code){$mobile=$make($code,'架空C5Mobile-'.$engine);$ops->execute(2,(int)$mobile['id'],'issue',[]);}
+    foreach(['chromium'=>'99973','webkit'=>'99974'] as $engine=>$code){$mobile=$make($code,'架空C5Mobile-'.$engine);$ops->execute(7,(int)$mobile['id'],'issue',[]);}
     // 他の実ブラウザー試験へ架空の口座の有効設定を持ち越さない。発行済みの振込案内は固定記録から読む。
     $db->exec('UPDATE portal_bank_accounts SET enabled=0 WHERE id='.(int)$bank['id']);foreach($banks as $b){$s=$db->prepare('UPDATE portal_bank_accounts SET enabled=? WHERE id=?');$s->execute([$b['enabled'],$b['id']]);}
     check('口座設定変更後も発行時の振込先を保持',$ops->read(2,$id)['guide']['ready']);

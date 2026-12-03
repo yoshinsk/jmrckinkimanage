@@ -9,10 +9,10 @@ use Jmrc\Club\ClubIntakePolicy;
 use Jmrc\Club\ClubRegistrationData;
 use Jmrc\Club\ClubFeePolicy;
 $auth=jmrc_auth();$user=$auth->requireIdentity();$db=jmrc_db();$config=jmrc_auth_config();$service=new ClubIntakeService($db,$config);
-$office=$service->isOffice($user['id']);$json=($_GET['format']??'')==='json';$quote=null;$record=null;$values=[];$reuse=null;
+$office=$service->isOffice($user['id']);$staff=(new \Jmrc\Club\ClubDuties($db))->allowed($user['id'],'read');$json=($_GET['format']??'')==='json';$quote=null;$record=null;$values=[];$reuse=null;
 $closure=new \Jmrc\Club\ClubReviewClosure($db,$config);
 if($_SERVER['REQUEST_METHOD']==='GET'&&!isset($_GET['id'])&&($_GET['reuse']??'')==='entry'){$reuse=(new \Jmrc\Profile\EntryProfile($db))->club($user['id']);if($reuse){$values=$reuse['values'];}}
-if(($_GET['all']??'')==='1'&&!$office){throw new HttpFailure(403,'事務局の一覧権限が必要です');}
+if(($_GET['all']??'')==='1'&&!$staff){throw new HttpFailure(403,'事務局の一覧権限が必要です');}
 $number=static function(array $in,string $key,bool $zero=false):int{$n=filter_var($in[$key]??null,FILTER_VALIDATE_INT,['options'=>['min_range'=>$zero?0:1]]);if($n===false){throw new HttpFailure(422,'対象・年度を確認してください');}return $n;};
 $text=static function(array $in,string $key,string $default=''):string{$v=$in[$key]??$default;if(!is_string($v)){throw new HttpFailure(422,'入力形式を確認してください');}return $v;};
 if($_SERVER['REQUEST_METHOD']==='POST'){
@@ -48,7 +48,7 @@ if(!$json&&$record&&isset($_SESSION['club_intake_notice'])&&(int)$_SESSION['club
 $years=$db->query('SELECT * FROM portal_years ORDER BY year DESC')->fetchAll();$year=(int)($values['year']??($years[0]['year']??2027));$selected=null;foreach($years as $y){if((int)$y['year']===$year){$selected=$y;}}
 $open=$selected&&ClubIntakePolicy::open($selected,new DateTimeImmutable('now',new DateTimeZone('UTC')),$config);
 $reviewOpen=$selected&&$closure->canEdit($selected);$reviewState=$selected?$closure->state($year):['closed'=>false,'closed_at'=>null,'pending_count'=>0];
-$listOffice=$office&&($_GET['all']??'')==='1';
+$listOffice=$staff&&($_GET['all']??'')==='1';
 $listYear=isset($_GET['list_year'])?$number($_GET,'list_year',true):0;
 $listState=$text($_GET,'list_state','all');$listBefore=isset($_GET['before'])?$number($_GET,'before',true):0;
 $listing=$service->listing($user['id'],$listOffice,$listYear,$listState,$listBefore);
@@ -64,7 +64,7 @@ header('Content-Type: text/html; charset=utf-8');
 <main id="main" class="portal-container" tabindex="-1"><h1>クラブ登録の申請</h1>
 <?php if($notice):?><section class="office-panel" role="status" aria-labelledby="submitted-title"><h2 id="submitted-title"><?=$notice['action']==='submit'?'申請を提出しました。事務局の確認待ちです。':'訂正した申請を保存しました。事務局の確認待ちです。'?></h2><p>申請番号 <strong><?=$e($record['id'])?></strong> をメモしてください。次は事務局が内容を確認します。同じ申請を新しく作り直す必要はありません。請求・入金確認・年度承認はまだ完了していません。</p></section><?php endif;?>
 <p>事前の事務局確認や代表者権限がなくても申請する方式です。「更新」を選ぶと、提出後に事務局が既存クラブと照合します。候補を選ぶだけではクラブの操作権限は付きません。</p>
-<p class="portal-notice">2027年度は公認団体・加盟団体・準加盟団体の正会員年会費が20,000円です。新規入会の入会金は10,000円、前年度登録のある更新は0円です。関連団体・企業の入会金免除は維持します。期限を過ぎた更新の料金と判定日は追加回答を確認中です。特別団体（区分7）は加盟対象外、賛助登録団体の年会費は20,000円です。受付開始は引き続き保留しています。</p>
+<p class="portal-notice">2027年度は公認団体・加盟団体・準加盟団体の正会員年会費が20,000円です。新規入会の入会金は10,000円、前年度登録のある更新は0円です。関連団体・企業の入会金免除は維持します。更新は3月31日までに年会費の満額入金確認が必要です。入会金免除の関連団体・企業を除き、期限を過ぎた未完了の更新には4月1日から入会金10,000円を追加します。期限内に満額確認した更新の入会金免除は、後日の入金訂正があっても維持します。特別団体（区分7）は加盟対象外、賛助登録団体の年会費は20,000円です。受付開始は引き続き保留しています。</p>
 <p class="portal-notice" role="status"><?=$open?'クラブ登録の受付中です。':'クラブ登録は受付開始前・準備中です。まだ申請を提出できません。料金と入力項目は確認できます。'?></p>
 <p>クラブ受付は12月1日、個人会員受付と正本切替は1月1日に同時実施する方針です。ここで個人会員受付や正本の設定は変更しません。</p>
 <p class="portal-notice">提出済み申請の訂正再申請：<?=$reviewState['closed']?'この年度は終了しました。再開方法は運営確認中です。':($reviewOpen?'事務局が年度全体を終了するまで可能です。新規提出の締切後も、差し戻された申請を訂正できます。':'準備中です。')?></p>
@@ -73,7 +73,7 @@ header('Content-Type: text/html; charset=utf-8');
 <?php if($quote):?><section class="office-panel"><h2>選択した区分の会費</h2><p>年会費 <?=number_format($quote['annual_yen'])?>円 ＋ 入会金 <?=number_format($quote['joining_yen'])?>円 ＝ 合計 <?=number_format($quote['total_yen'])?>円</p><p>料金確認だけでは申請・請求・入金記録は作成されません。</p></section><?php endif;?>
 <?php if($record):?><section class="office-panel"><h2>申請状況</h2><p>申請番号 <?=$e($record['id'])?> ／ <?=$e(['submitted'=>'提出済み','renewal_review'=>'更新：事務局の照合待ち','returned'=>'差し戻し：訂正して再申請してください','linked'=>'年度登録へ接続済み'][$record['review_state']])?></p><p>年会費 <?=number_format((int)$record['annual_yen'])?>円・入会金 <?=number_format((int)$record['joining_yen'])?>円・合計 <?=number_format($record['total_yen'])?>円</p>
 <?php if($record['review_state']==='returned'):?><p class="portal-notice">訂正のお願い：<?=$e($record['data']['return_reason']??'')?></p><?php endif;?>
-<?php if($record['club_year_id']):?><p>入金確認・事務局承認がそろうまで年度資格は有効になりません。</p><a class="office-button" href="/manage/club-finance.php?intake=<?=$e($record['id'])?>">振込先・入金・承認状況を確認する</a><?php endif;?></section><?php endif;?>
+<?php if($record['club_year_id']):?><p>入金記録・承認者の年度承認がそろうまで年度資格は有効になりません。</p><a class="office-button" href="/manage/club-finance.php?intake=<?=$e($record['id'])?>">振込先・入金・承認状況を確認する</a><?php endif;?></section><?php endif;?>
 <section class="office-panel"><h2>既存クラブの更新候補</h2><form method="get" class="office-form"><?php if($record):?><input type="hidden" name="id" value="<?=$e($record['id'])?>"><?php endif;?><div class="office-field"><label for="candidate-query">クラブ名・正式略称・コード</label><input id="candidate-query" name="q" value="<?=$e($query)?>" maxlength="128"></div><div class="office-submit"><button class="office-button secondary">更新候補を探す</button></div></form><p>2026年度名簿90件を更新確認の資料として使用します。候補は最大50件です。見つからない場合は名称・略称・6桁コードで検索してください。旧オンラインエントリーの近畿クラブ名・略称は検索に流用しません。名簿外は事務局が個別確認します。候補未選択でも名称を入力して申請でき、提出後に事務局が照合します。名簿への掲載だけでは2027年度の資格は有効になりません。</p></section>
 <section class="office-panel"><h2><?=$record?'提出した登録内容':'登録内容を入力する'?></h2>
 <form method="post" class="office-form" id="club-intake-form"><?php echo '<input type="hidden" name="_csrf" value="'.$csrf.'">';?>
@@ -98,7 +98,7 @@ foreach($groups as $group=>$labels):?><fieldset><legend><?=$e($group)?></legend>
 <?php if($office&&$record&&in_array($record['review_state'],['submitted','renewal_review'],true)):?><section class="office-panel"><h2>申請の差し戻し</h2><p>番号や区分が誤っている場合は、理由を記載して差し戻します。申請者が訂正して再申請するまで、年度登録へ接続できません。</p><form method="post" class="office-form" aria-label="申請の差し戻し"><?php $hidden('return');?><div class="office-field office-wide"><label for="return-reason">訂正してほしい項目と理由</label><textarea id="return-reason" name="reason" required maxlength="2000"></textarea></div><div class="office-submit"><button class="office-button secondary" <?=$reviewOpen?'':'disabled'?>>理由を添えて差し戻す</button></div></form></section><?php endif;?>
 <?php if($office&&$record&&$record['review_state']!=='linked'):?><section class="office-panel"><h2>提出後の事務局照合</h2><p>更新・再加入は旧台帳または2026年度名簿の候補を選択します。名簿にだけあるクラブは、事務局が番号・申請者を照合した後にポータルへ接続します。旧台帳は変更しません。新規の5桁コードは採番方法を自動推測せず、事務局で確定した値を指定します。これは入金後の年度承認とは別の、登録情報の接続です。</p>
 <form method="post" class="office-form"><?php $hidden('link');?><div class="office-field office-wide"><label for="target-ref">照合した既存クラブ（新規は未選択）</label><select id="target-ref" name="target_ref"><option value="">新規クラブ</option><?php foreach($candidates as $c):?><option value="<?=$e($c['ref'])?>" <?=($record['data']['candidate_ref']??'')===$c['ref']?'selected':''?>><?=$e($c['name'].' ／ '.$c['short_name'].' ／ '.$c['code'])?></option><?php endforeach;?></select></div><div class="office-field"><label for="fixed-code">確定した固定5桁コード（新規・旧台帳から初回接続の場合）</label><input id="fixed-code" name="fixed_code" inputmode="numeric" maxlength="5"></div><div class="office-field office-wide"><label><input type="checkbox" name="checked" value="1" required>申請者・クラブ・区分・登録履歴・コードを照合しました</label></div><div class="office-submit"><button class="office-button" <?=$reviewOpen?'':'disabled'?>>照合結果を年度登録へ接続する</button></div></form></section><?php endif;?>
-<section class="office-panel"><h2 id="club-list-title"><?=$listOffice?'事務局の申請一覧':'自分の申請一覧'?></h2><?php if($office):?><p><a href="?all=1#club-list-title">事務局：提出済み申請を確認する</a></p><?php endif;?>
+<section class="office-panel"><h2 id="club-list-title"><?=$listOffice?'事務局の申請一覧':'自分の申請一覧'?></h2><?php if($staff):?><p><a href="?all=1#club-list-title">事務局：提出済み申請を確認する</a></p><?php endif;?>
 <search><form method="get" action="/manage/club-register.php#club-list-title" class="office-form" aria-labelledby="club-list-title">
 <?php if($listOffice):?><input type="hidden" name="all" value="1"><?php endif;?>
 <div class="office-field"><label for="list-year">一覧の年度</label><select id="list-year" name="list_year"><option value="0">すべての年度</option><?php foreach($years as $y):?><option value="<?=$e($y['year'])?>" <?=(int)$y['year']===$listYear?'selected':''?>><?=$e($y['year'])?>年度</option><?php endforeach;?></select></div>

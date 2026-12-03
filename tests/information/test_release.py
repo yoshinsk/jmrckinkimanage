@@ -848,5 +848,23 @@ class ReleaseTest(unittest.TestCase):
             state=copy.deepcopy(before);state['flags'][flag]=True;update.snapshot=lambda:copy.deepcopy(state)
             with self.assertRaises(RuntimeError):update.preflight()
 
+    def test_club_duties_scope_and_roundtrip(self):
+        update,payload=self.confirmed_stage('club-duties-20261203')
+        self.assertEqual(len(update.order),9)
+        self.assertEqual(update.order[0],'src/Club/ClubDuties.php')
+        with self.assertRaisesRegex(RuntimeError,'allowlist'):update.target('integration/jmrckinki/common/portal_billing.php')
+        before=update.preflight();backup=Path(update.apply(self.stage)['backup']);update.restore(backup,json.loads((backup/'manifest.json').read_text()));self.assertEqual(update.preflight(),before)
+
+    def test_club_duties_failure_restores(self):
+        update,payload=self.confirmed_stage('club-duties-20261203');before=update.preflight();update.fail_cache_once=True
+        with self.assertRaisesRegex(RuntimeError,'Synthetic cache failure'):update.apply(self.stage)
+        self.assertEqual(update.preflight(),before)
+
+    def test_club_duties_holds(self):
+        update,_=self.confirmed_stage('club-duties-20261203');before=update.snapshot()
+        for flag in ['club_intake_enabled','staff_role_requests_enabled','license_export_enabled']:
+            state=copy.deepcopy(before);state['flags'][flag]=True;update.snapshot=lambda:copy.deepcopy(state)
+            with self.assertRaises(RuntimeError):update.preflight()
+
 if __name__ == '__main__':
     unittest.main()

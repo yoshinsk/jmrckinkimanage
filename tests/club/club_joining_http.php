@@ -14,7 +14,7 @@ declare(strict_types=1);
         $r=$service->submit(2,2027,$in,bin2hex(random_bytes(24)));$r=$service->link(7,(int)$r['id'],1,0,$code,true);
         // fixture管理接続だけで更新の金額状態を用意する。本番への移行・利用者入力の受入れは行わない。
         $db->exec("UPDATE portal_club_intakes SET registration_kind='renewal',joining_yen=0 WHERE id=".(int)$r['id']);
-        $r['invoice']=$billing->issueClub(2,(int)$r['club_year_id']);return $r;
+        $r['invoice']=$billing->issueClub(7,(int)$r['club_year_id']);return $r;
     };
     $at=static fn(string $s)=>new DateTimeImmutable($s);
     $before=$at('2027-03-31T23:59:59.999999+09:00');$after=$at('2027-04-01T00:00:00+09:00');

@@ -53,7 +53,7 @@ final class ClubReviewClosure
         if($this->db->inTransaction()){throw new \LogicException('Independent club review transaction required');}
         $this->db->exec('SET TRANSACTION ISOLATION LEVEL READ COMMITTED');$this->db->beginTransaction();
         try{
-            (new ClubService($this->db))->requireAccess($actor,0,true);$this->requireYear($year);
+            (new ClubDuties($this->db))->requireDuty($actor,'review');$this->requireYear($year);
             if(!$this->state($year)['closed']){throw new HttpFailure(409,'訂正再申請が終了している年度を選択してください');}
             $this->event($actor,$year,'reopened',$this->reason($reason));$out=$this->state($year);$this->db->commit();return $out;
         }catch(\Throwable $e){if($this->db->inTransaction()){$this->db->rollBack();}throw $e;}
@@ -77,7 +77,7 @@ final class ClubReviewClosure
         $this->db->exec('SET TRANSACTION ISOLATION LEVEL READ COMMITTED');
         $this->db->beginTransaction();
         try{
-            (new ClubService($this->db))->requireAccess($actor,0,true);
+            (new ClubDuties($this->db))->requireDuty($actor,'review');
             $r=$this->requireMutable($year);
             if($this->now()<$r['club_close_at']){throw new HttpFailure(409,'新規提出の締切後に、すべての申請を確認してから終了してください');}
             $reason=$this->reason($reason);

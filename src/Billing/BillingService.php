@@ -6,6 +6,7 @@ namespace Jmrc\Billing;
 use PDO;
 use PDOException;
 use Jmrc\Auth\HttpFailure;
+require_once __DIR__.'/../Club/ClubDuties.php';
 
 final class BillingService
 {
@@ -16,7 +17,8 @@ final class BillingService
     {
         return $this->tx(function () use ($actor,$clubYear): array {
             $cy=$this->one('SELECT * FROM portal_club_years WHERE id=? FOR UPDATE',[$clubYear])?:throw new HttpFailure(404,'年度クラブがありません');
-            $this->clubAccess($actor,(int)$cy['club_id']);
+            $this->actor($actor);$this->permission($actor,'billing.confirm');
+            (new \Jmrc\Club\ClubDuties($this->db))->requireDuty($actor,'record');
             $old=$this->one('SELECT invoice_id FROM portal_club_charges WHERE club_year_id=?',[$clubYear]);
             if ($old) { return $this->invoice((int)$old['invoice_id']); }
             $a=$this->one('SELECT status FROM portal_applications WHERE id=? FOR UPDATE',[$cy['application_id']]);
@@ -60,6 +62,7 @@ final class BillingService
         return $this->tx(function()use($actor,$clubYear,$at):array{
             $cy=$this->one('SELECT * FROM portal_club_years WHERE id=? FOR UPDATE',[$clubYear])?:throw new HttpFailure(404,'年度クラブがありません');
             $this->actor($actor);$this->permission($actor,'billing.confirm');
+            (new \Jmrc\Club\ClubDuties($this->db))->requireDuty($actor,'record');
             if(!\Jmrc\Club\ClubIntakePolicy::enabled()){throw new HttpFailure(503,'クラブ会費の受付は準備中です');}
             $base=$this->one('SELECT invoice_id FROM portal_club_charges WHERE club_year_id=?',[$clubYear])?:throw new HttpFailure(409,'先に元の年会費請求を発行してください');
             $prior=$this->one('SELECT invoice_id FROM portal_club_joining_charges WHERE club_year_id=?',[$clubYear]);
@@ -136,7 +139,7 @@ final class BillingService
         // 旧呼出しの確認時刻記録を維持し、新画面の銀行入金日だけを日本時間0時として明示保存する。
         $receivedAt=$receivedOn===null?null:$this->receivedAt($receivedOn);
         return $this->tx(function () use ($actor,$invoice,$amount,$reference,$operation,$receivedAt): array {
-            $ch=$this->lockInvoice($invoice);$this->actor($actor);$this->permission($actor,'billing.confirm');
+            $ch=$this->lockInvoice($invoice);$this->actor($actor);$this->permission($actor,'billing.confirm');$this->clubRecorder($actor,$ch,'billing.confirm');
             if ($amount<=0 || $amount>1000000000 || !preg_match('/^[A-Za-z0-9_.:-]{1,100}$/D',$reference)) { throw new HttpFailure(422,'入金額と取引番号を確認してください'); }
             $this->key($operation);
             $prior=$this->one('SELECT * FROM portal_allocations WHERE operation_key=?',[$operation]);
@@ -164,7 +167,7 @@ final class BillingService
     public function confirmImported(int $actor,int $invoice,int $payment,string $operation): array
     {
         if(!$this->db->inTransaction() || !preg_match('/^yucho:[1-9][0-9]*$/D',$operation)){throw new \LogicException('Bank transaction required');}
-        $ch=$this->lockInvoice($invoice);$this->actor($actor);$this->permission($actor,'billing.confirm');
+        $ch=$this->lockInvoice($invoice);$this->actor($actor);$this->permission($actor,'billing.confirm');$this->clubRecorder($actor,$ch,'billing.confirm');
         $p=$this->one("SELECT * FROM portal_payments WHERE id=? AND source_type='bank_csv' AND status='pending' FOR UPDATE",[$payment]);$i=$this->invoice($invoice);
         if(!$p || (int)$p['account_id']!==(int)$i['account_id'] || (int)$p['amount_yen']<=0 || (int)$p['amount_yen']>1000000000
             || !in_array($i['status'],['issued','finalized'],true) || $i['balance_yen']<=0){throw new HttpFailure(409,'入金・請求の最新状態を確認してください');}
@@ -181,7 +184,7 @@ final class BillingService
         $original=$this->one('SELECT al.*,ch.invoice_id FROM portal_allocations al JOIN portal_invoice_charge_targets ch ON ch.invoice_line_id=al.invoice_line_id WHERE al.id=?',[$allocation]);
         if (!$original) { throw new HttpFailure(404,'対象入金がありません'); }
         return $this->tx(function () use ($actor,$allocation,$operation,$reason,$original): array {
-            $ch=$this->lockInvoice((int)$original['invoice_id']);$this->actor($actor);$this->permission($actor,'billing.correct');$this->key($operation);
+            $ch=$this->lockInvoice((int)$original['invoice_id']);$this->actor($actor);$this->permission($actor,'billing.correct');$this->clubRecorder($actor,$ch,'billing.correct');$this->key($operation);
             if (trim($reason)==='' || strlen($reason)>1500) { throw new HttpFailure(422,'修正理由を入力してください'); }
             $row=$this->one('SELECT * FROM portal_allocations WHERE id=? FOR UPDATE',[$allocation]);
             $this->one('SELECT id FROM portal_payments WHERE id=? FOR UPDATE',[$row['payment_id']]);
@@ -227,7 +230,7 @@ final class BillingService
     private function allocateRemainder(int $actor,int $invoice,int $payment,int $amount,string $operation,bool $split):array
     {
         return $this->tx(function () use ($actor,$invoice,$payment,$amount,$operation,$split): array {
-            $ch=$this->lockInvoice($invoice);$this->actor($actor);$this->permission($actor,'billing.correct');$this->key($operation);
+            $ch=$this->lockInvoice($invoice);$this->actor($actor);$this->permission($actor,'billing.correct');$this->clubRecorder($actor,$ch,'billing.correct');$this->key($operation);
             $p=$this->one("SELECT * FROM portal_payments WHERE id=? AND status='confirmed' FOR UPDATE",[$payment]);
             $i=$this->invoice($invoice);
             if($split){
@@ -295,7 +298,12 @@ final class BillingService
         $this->run("INSERT INTO portal_audit_events(actor_user_id,action,entity_type,entity_id,request_id,changes_redacted,occurred_at) VALUES (?,?,'club_year',?,?,'{}',UTC_TIMESTAMP(6))",[$actor,$action,$id,bin2hex(random_bytes(16))]);
         $this->run("INSERT INTO portal_outbox(event_key,event_type,entity_id,payload_minimal) VALUES (?,?,?,'{}')",[$action.':'.$key,$action,$id]);
     }
-    /** 代表は自クラブ、事務局/財務は会計grantで請求を参照・発行できる。 */
+    /** クラブ請求だけに新しい担当分担を適用し、個人会費の既存権限と二重請求防止は維持する。 */
+    private function clubRecorder(int $actor,array $charge,string $permission):void
+    {
+        if($charge['club_year_id']!==null){(new \Jmrc\Club\ClubDuties($this->db))->requireDuty($actor,'record',$permission);}
+    }
+    /** 本人は自クラブの請求を参照し、事務局・承認者は既存の業務権限で確認する。 */
     private function clubAccess(int $actor,int $club): void
     {
         $this->actor($actor);
