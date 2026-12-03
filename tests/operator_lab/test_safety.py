@@ -6,7 +6,7 @@ ROOT=Path(__file__).resolve().parents[2]
 if sys.platform=='win32':sys.modules.setdefault('pwd',types.SimpleNamespace())
 def module(name):
  spec=importlib.util.spec_from_file_location(name,ROOT/'scripts/operator_lab'/f'{name}.py');m=importlib.util.module_from_spec(spec);spec.loader.exec_module(m);return m
-install=module('install');build=module('build');reset=module('reset')
+install=module('install');build=module('build');reset=module('reset');identity=module('update_identity')
 class Safety(unittest.TestCase):
  def test_only_dedicated_target(self):install.validate_root()
  def test_production_host_rejected(self):
@@ -25,7 +25,13 @@ class Safety(unittest.TestCase):
    out=Path(p)/'bundle';manifest=build.build(out)
    self.assertFalse(manifest['production_data'])
    self.assertTrue((out/'schema/021_club_identity.sql').is_file())
+   self.assertTrue((out/'schema/020_club_joining_charges.sql').is_file())
+   self.assertTrue((out/'site/identity-practice.php').is_file())
    self.assertFalse((out/'auth.config.php').exists())
+ def test_identity_update_rejects_production_host(self):
+  with self.assertRaises(RuntimeError):identity.validate_target(Path('/var/www/vhosts/gymkinki.com'))
+ def test_identity_update_rejects_production_database(self):
+  with self.assertRaises(RuntimeError):identity.validate_target(database='jmrckinki')
  def test_reset_requires_exact_marker(self):
   reset.validate({'kind':'jmrc-operator-lab','domain':reset.DOMAIN,'database':reset.DB},reset.DOMAIN)
  def test_reset_rejects_production_db(self):

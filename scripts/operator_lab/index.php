@@ -8,7 +8,7 @@ header('Content-Type: text/html; charset=utf-8');
 ?><!doctype html><html lang="ja"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>クラブ登録の操作練習</title><link rel="stylesheet" href="/lab.css"></head><body class="operator-guide"><main>
 <h1>クラブ登録の操作練習</h1>
 <p>このサイトは練習専用です。間違えても本番の申請・請求・入金は変わりません。架空の名前・住所だけを使い、銀行への振込はしないでください。</p>
-<nav aria-label="練習の入口"><a href="/manage/">サインイン画面を開く</a> ／ <a href="#steps">操作の順番を見る</a> ／ <a href="#help">困ったとき</a></nav>
+<nav aria-label="練習の入口"><a href="/manage/">サインイン画面を開く</a> ／ <a href="#steps">操作の順番を見る</a> ／ <a href="/identity-practice.php">追加：同じJAF番号の登録を試す</a> ／ <a href="#help">困ったとき</a></nav>
 <section><h2>最初に使うアカウント</h2><p>最初に出る入口認証のID・パスワードと、下のサインイン用アカウントは別です。下のアカウントはこの練習サイトでしか使えません。本番のパスワードは入力しないでください。</p>
 <?php foreach(['club'=>'クラブ役：申請と訂正をする','office'=>'事務局役：差し戻し・照合・承認をする','finance'=>'財務役：入金確認を試す'] as $key=>$label):?><h3><?=$e($label)?></h3><dl><dt>メールアドレス</dt><dd><code><?=$e($data[$key]['email'])?></code></dd><dt>練習用パスワード</dt><dd><code><?=$e($data[$key]['password'])?></code></dd></dl><?php endforeach;?>
 <p>役を変えるときは、画面上の「サインアウト」を押してから、次のアカウントで入ります。何枚もタブを開くと同じサインイン状態になるため、最初は1枚のタブで順番に試してください。</p></section>

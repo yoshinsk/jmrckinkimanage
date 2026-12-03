@@ -10,3 +10,4 @@
 .operator-lab-next{border:3px solid #18598a;background:#f1f8ff;overflow-wrap:anywhere}
 .operator-lab-next code{font-size:1.15rem;font-weight:700;white-space:normal}
 .operator-lab-next .office-button{min-block-size:3rem;white-space:normal}
+.operator-guide form label{display:block;font-weight:700}.operator-guide form input[type=text],.operator-guide form button{font:inherit;min-block-size:3rem;padding:.5rem;max-inline-size:100%;box-sizing:border-box}.operator-guide form button{display:block;margin-block-start:.6rem;white-space:normal}.operator-guide :focus-visible{outline:3px solid #004d91;outline-offset:3px}

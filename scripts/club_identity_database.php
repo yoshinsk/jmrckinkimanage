@@ -7,8 +7,9 @@ ini_set('zend.exception_ignore_args','1');
 if(PHP_SAPI!=='cli'){http_response_code(404);exit;}
 try{
     $action=$argv[1]??'';$database=getenv('JMRC_RELEASE_DATABASE');$user=getenv('JMRC_RELEASE_DB_USER');$password=getenv('MYSQL_PWD');
-    if(!in_array($action,['snapshot','apply','rollback'],true)||!in_array($database,['jmrckinki','jmrckinki_auth_lab'],true)||!$user||!$password){throw new RuntimeException('Explicit CLI action and deployment credentials required');}
-    $db=new PDO('mysql:host='.($database==='jmrckinki'?'localhost':'db').';dbname='.$database.';charset=utf8mb4',$user,$password,[PDO::ATTR_ERRMODE=>PDO::ERRMODE_EXCEPTION]);
+    if(!in_array($action,['snapshot','apply','rollback'],true)||!in_array($database,['jmrckinki','jmrckinki_auth_lab','jmrc_portal_operator_lab'],true)||!$user||!$password){throw new RuntimeException('Explicit CLI action and deployment credentials required');}
+    $host=match($database){'jmrckinki_auth_lab'=>'db','jmrc_portal_operator_lab'=>'127.0.0.1',default=>'localhost'};
+    $db=new PDO('mysql:host='.$host.';dbname='.$database.';charset=utf8mb4',$user,$password,[PDO::ATTR_ERRMODE=>PDO::ERRMODE_EXCEPTION]);
     $db->exec("SET time_zone='+00:00'");$service=new \Jmrc\Deployment\ClubIdentityDatabase($db,$database);
     if($action==='snapshot'){$result=$service->snapshot();}
     else{

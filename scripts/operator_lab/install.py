@@ -57,7 +57,7 @@ def install(bundle:Path):
     for host in ['localhost','127.0.0.1']:
         sql(f"GRANT SELECT ON `{DB}`.* TO '{USER}'@'{host}';")
         for table in tables:sql(f"GRANT INSERT,UPDATE ON `{DB}`.{table} TO '{USER}'@'{host}';")
-        for table in ['portal_clubs','portal_club_intake_revisions','portal_club_intake_closures','portal_audit_events','portal_outbox','audit_logs']:sql(f"GRANT INSERT ON `{DB}`.{table} TO '{USER}'@'{host}';")
+        for table in ['portal_clubs','portal_club_intake_revisions','portal_club_intake_closures','portal_club_review_events','portal_club_joining_charges','portal_audit_events','portal_outbox','audit_logs']:sql(f"GRANT INSERT ON `{DB}`.{table} TO '{USER}'@'{host}';")
     # 初期化だけの専用資格でseed。以後はSELECTと必要なDMLだけに戻す。
     sql(f"GRANT ALL ON `{DB}`.* TO '{USER}'@'127.0.0.1';GRANT ALL ON `{DB}`.* TO '{USER}'@'localhost';")
     run([PHP,str(private/'seed.php')])
@@ -66,7 +66,7 @@ def install(bundle:Path):
     for host in ['localhost','127.0.0.1']:
         sql(f"REVOKE ALL PRIVILEGES ON `{DB}`.* FROM '{USER}'@'{host}';GRANT SELECT ON `{DB}`.* TO '{USER}'@'{host}';")
         for table in tables:sql(f"GRANT INSERT,UPDATE ON `{DB}`.{table} TO '{USER}'@'{host}';")
-        for table in ['portal_clubs','portal_club_intake_revisions','portal_club_intake_closures','portal_audit_events','portal_outbox','audit_logs']:sql(f"GRANT INSERT ON `{DB}`.{table} TO '{USER}'@'{host}';")
+        for table in ['portal_clubs','portal_club_intake_revisions','portal_club_intake_closures','portal_club_review_events','portal_club_joining_charges','portal_audit_events','portal_outbox','audit_logs']:sql(f"GRANT INSERT ON `{DB}`.{table} TO '{USER}'@'{host}';")
     # OSレベルでも他サイトへ書き込めない。秘密・ソースは専用ユーザーが読むだけ、セッションだけ書込可。
     for p in private.rglob('*'):
         os.chown(p,0,gid);os.chmod(p,0o750 if p.is_dir() else 0o640)

@@ -10,7 +10,7 @@ function check(name,value){assert.ok(value,name);cases.push({case:name,result:'P
  let posts=0,blocked=0,productionAttempts=0;
  try{
   const authorization='Basic '+Buffer.from(input.gate_user+':'+input.gate_password).toString('base64');
-  const c=await b.newContext({...devices[name==='chromium'?'Pixel 7':'iPhone 13'],locale:'ja-JP',timezoneId:'Asia/Tokyo',httpCredentials:{username:input.gate_user,password:input.gate_password,origin},extraHTTPHeaders:{Authorization:authorization}});
+  const c=await b.newContext({...devices[name==='chromium'?'Pixel 7':'iPhone 13'],ignoreHTTPSErrors:process.env.LAB_ISOLATED==='1',locale:'ja-JP',timezoneId:'Asia/Tokyo',httpCredentials:{username:input.gate_user,password:input.gate_password,origin},extraHTTPHeaders:{Authorization:authorization}});
   await c.route('**/*',r=>{const q=r.request(),u=new URL(q.url());
    if(q.url()==='https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css')return r.fulfill({path:'/lab/bootstrap.css',contentType:'text/css'});
    if(u.origin!==origin){if(u.hostname==='gymkinki.com'&&q.method()==='POST')productionAttempts++;blocked++;return r.abort();}
@@ -31,6 +31,11 @@ function check(name,value){assert.ok(value,name);cases.push({case:name,result:'P
   await p.locator('#club-club_name').fill('練習更新クラブ');await p.locator('#club-club_short').fill('TEST-UPDATE');
   await p.locator('#club-company').fill('<body>架空会社</body>');
   await p.locator('#club-year').selectOption('2027');await p.locator('#club-registration_kind').selectOption('renewal');await p.locator('#club-region').selectOption('27');await p.locator('#club-jaf_kind').selectOption('official');await p.locator('#club-membership_kind').selectOption('regular');await p.locator('#club-same_contact').selectOption('1');
+  await p.locator('#club-rep_phone').fill('0000000000');
+  // 候補の反映や区分選択で必須欄が切り替わった後に、空欄を埋めて通常の入力手順を再現する。
+  for(const e of await p.locator('#club-intake-form input[required]').all()){
+   if(await e.inputValue())continue;const k=await e.getAttribute('name');await e.fill(k==='jaf_number'?'99981':k.endsWith('email')?input.accounts.club.email:k.includes('postcode')?'0000000':k.includes('phone')||k.includes('mobile')?'0000000000':'練習');}
+  check('提出前の必須欄が有効 '+JSON.stringify(await p.locator('#club-intake-form :invalid').evaluateAll(xs=>xs.map(x=>x.name))),await p.locator('#club-intake-form :invalid').count()===0);
   await click('申請を提出する');const id=Number(new URL(p.url()).searchParams.get('id'));check('更新申請を保存',id>0&&(await read(id)).review_state==='renewal_review');check('HTML風の入力でもJSON照会を変更しない',(await read(id)).data.company==='<body>架空会社</body>');await shot('submitted');
   await login('other');check('別クラブの申請を拒否',(await c.request.get(origin+'/manage/club-register.php?id='+id)).status()===403);
   await login('office');await p.goto(origin+'/manage/club-register.php?id='+id);await p.locator('#return-reason').fill('練習：クラブ名の末尾に確認済を付けてください');await click('理由を添えて差し戻す');check('差し戻し理由を保存',(await read(id)).review_state==='returned');await shot('returned');

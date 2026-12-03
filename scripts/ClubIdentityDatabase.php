@@ -9,7 +9,7 @@ final class ClubIdentityDatabase
 {
     public function __construct(private readonly PDO $db,private readonly string $database)
     {
-        $this->need(PHP_SAPI==='cli'&&in_array($database,['jmrckinki','jmrckinki_auth_lab'],true)&&$db->query('SELECT DATABASE()')->fetchColumn()===$database,'Unexpected CLI database');
+        $this->need(PHP_SAPI==='cli'&&in_array($database,['jmrckinki','jmrckinki_auth_lab','jmrc_portal_operator_lab'],true)&&$db->query('SELECT DATABASE()')->fetchColumn()===$database,'Unexpected CLI database');
         // 長時間のメタデータ待ちで既存受付を妨げない。全体サービスの停止や権限変更はしない。
         $db->exec('SET SESSION lock_wait_timeout=5');
     }

@@ -1,0 +1,196 @@
+{
+  "status": "PASS",
+  "verified_at_utc": "2026-12-03T05:37:59.285695+00:00",
+  "source_commit_before": "8a0880a80313a2948c563a0b5203622eacb99209",
+  "site": "https://portal-test.gymkinki.com/",
+  "guide": "https://portal-test.gymkinki.com/identity-practice.php?number=99963",
+  "changes": {
+    "runtime_sources_sha256": {
+      "src/Club/ClubIntakeService.php": "b3f7a645069ffa9237d146196169e8b9c8d69b86ff44f7bb26756320253bf72e",
+      "scripts/operator_lab/guard.php": "0cbaa1a245fc726e3c8899c60406074eb09bdea3c67b22d7ddbb8b8ec99d9e84",
+      "scripts/operator_lab/index.php": "b2c592d117c556e19518143714d2260db3df6fe5645a1669aa4a8b308e65790b",
+      "scripts/operator_lab/identity_practice.php": "7a858138e7f3f1c1c2db1c19c6075268fce0870bd56c2bb50588b8d1c46d4721",
+      "scripts/operator_lab/lab.css": "ba65ac01b429f9222cc6aa07d6a060e9e2c2f524e71a9d9bd6356991d840bd12"
+    },
+    "deployed_files": {
+      "private/operator-lab/src/Club/ClubIntakeService.php": {
+        "old": "ba221cf1021e318d254e7563f6a07ee994cacef1d09797e38b7f4a0c7257ca96",
+        "uid": 0,
+        "gid": 1004,
+        "mode": 416,
+        "new": "b3f7a645069ffa9237d146196169e8b9c8d69b86ff44f7bb26756320253bf72e"
+      },
+      "private/operator-lab/guard.php": {
+        "old": "3389c7bca2a421a381b48ae265c0a20b75099bd4e03ad38d0bfc4de06e6a551f",
+        "uid": 0,
+        "gid": 1004,
+        "mode": 416,
+        "new": "0cbaa1a245fc726e3c8899c60406074eb09bdea3c67b22d7ddbb8b8ec99d9e84"
+      },
+      "httpdocs/index.php": {
+        "old": "8a6afe8a24ddff5f3aa54ae34add7e7517ce7d67e883953417e22ae3882cd241",
+        "uid": 0,
+        "gid": 0,
+        "mode": 420,
+        "new": "b2c592d117c556e19518143714d2260db3df6fe5645a1669aa4a8b308e65790b"
+      },
+      "httpdocs/identity-practice.php": {
+        "old": null,
+        "uid": 0,
+        "gid": 1004,
+        "mode": 416,
+        "new": "7a858138e7f3f1c1c2db1c19c6075268fce0870bd56c2bb50588b8d1c46d4721"
+      },
+      "httpdocs/lab.css": {
+        "old": "ce37fd17c6e44e2e4b52d0674afbf0686b693acae268645db8c8858b61f11d4e",
+        "uid": 0,
+        "gid": 0,
+        "mode": 420,
+        "new": "ba65ac01b429f9222cc6aa07d6a060e9e2c2f524e71a9d9bd6356991d840bd12"
+      },
+      "private/operator-lab/baseline.sql": {
+        "old": "480b76415d435377ee4a2a8c8d5056307ae70ea71c5a40b3c9bc0a677db4ad6d",
+        "uid": 0,
+        "gid": 0,
+        "mode": 384,
+        "new": "8148d1fbb85790d419eb0f14312609d552f5987e2fe4732d52afac7d581624a6"
+      },
+      "private/operator-lab/operator-lab.json": {
+        "old": "616ae7c1363649563e43ad3b7eb5a5dcc1a05b7e56e3955869e5c4398ae2c379",
+        "uid": 0,
+        "gid": 1004,
+        "mode": 416,
+        "new": "6bc175fe444fa5f37115de967cc20cf1073227fd10cd44bf96d4298620e5ec86"
+      },
+      "private/operator-lab/manifest.json": {
+        "old": "1ea37627eaf20de16dc36fdacb2e79cd658d0b9e08c01dc68d5cb170c644d976",
+        "uid": 0,
+        "gid": 1004,
+        "mode": 416,
+        "new": "efcd9b921eceee051eb3b5af4e12809ebf0ee0e6b1cf8dd3e3f0593ff39634e3"
+      },
+      "private/operator-lab/schema/021_club_identity.sql": {
+        "old": null,
+        "uid": 0,
+        "gid": 1004,
+        "mode": 416,
+        "new": "07cb4cfbfedcfdacc0ad00db0c013e9807726dbf883ec23327987a432178a407"
+      }
+    },
+    "dedicated_database": "jmrc_portal_operator_lab",
+    "ddl": "design/phase2/021_club_identity.sql",
+    "shared_site_reset": false,
+    "credentials_changed": false,
+    "roles_granted": false,
+    "new_applications_on_open": false
+  },
+  "validation": {
+    "isolated_cases": 123,
+    "php_lint_files": 97,
+    "fixture_only": true,
+    "network_internal": true,
+    "published_ports": [],
+    "existing_club_rows_preserved": true,
+    "reset_schema_preserved": true,
+    "deployment_boundary_tests": 11,
+    "dedicated_site_cases": 62,
+    "engines": [
+      "chromium",
+      "webkit"
+    ],
+    "technical_numbers": [
+      "99962",
+      "99961"
+    ],
+    "technical_intakes": {
+      "chromium": {
+        "A": 2,
+        "B": 3,
+        "C": 4
+      },
+      "webkit": {
+        "A": 5,
+        "B": 6,
+        "C": 7
+      }
+    },
+    "existing_training_rows": {
+      "status": "PASS",
+      "tables": 12,
+      "records_preserved": true,
+      "operator_number": "99963",
+      "technical_numbers": [
+        "99962",
+        "99961"
+      ]
+    },
+    "production_posts": 0
+  },
+  "spreadsheet": {
+    "url": "https://docs.google.com/spreadsheets/d/1z0WuTupTRBSXgzMNBRjosTNgOi13HyVPYtn1knIsato/edit#gid=202611262",
+    "sheet": "クラブ操作確認_20261126",
+    "ranges": [
+      "A4",
+      "A26:H30"
+    ],
+    "new_steps": "9～12",
+    "answer_columns": "F～H",
+    "old_questions_answers_and_format_preserved": true,
+    "operator_results": "未確認",
+    "credentials_included": false,
+    "native_readback_verified": true,
+    "google_rendered_visual_verified": true
+  },
+  "backup": {
+    "path": "/var/www/vhosts/portal-test.gymkinki.com/private/operator-lab-backups/identity-20261203T052606Z",
+    "directory_mode": "0700",
+    "original_mode": "0600",
+    "verified": true,
+    "rollback_ready_before_training": {
+      "status": "PASS",
+      "rollback_ready": true,
+      "database_writes": 0,
+      "file_writes": 0
+    },
+    "rollback_refused_after_training": true,
+    "verified_restore_helper": "/var/www/vhosts/portal-test.gymkinki.com/private/operator-lab-backups/identity-20261203T052606Z/update_identity_verified.py",
+    "helper_sha256": "e6b20c9e5e16acb19c7d90b951e3d6b74a8c87c54303afc4586be27c237da292",
+    "cache_verified": true
+  },
+  "production": {
+    "unchanged": true,
+    "protected_business_tables": 92,
+    "protected_files": 703,
+    "flags": {
+      "temporary_intake_enabled": false,
+      "profile_corrections_enabled": true,
+      "bank_master_enabled": true,
+      "license_self_service_enabled": false,
+      "insurance_intents_enabled": false,
+      "yucho_import_enabled": false,
+      "staff_role_requests_enabled": false,
+      "club_intake_enabled": false,
+      "license_export_enabled": false
+    },
+    "year_source": "2027\tshadow",
+    "entry_commit": "8262e3290dbf544b14561693f9cb0e5ecb2649ad",
+    "entry_uncommitted_changes_preserved": true,
+    "dirt_and_practice_unchanged": true
+  },
+  "operator_preparation": {
+    "number": "99963",
+    "unused_at_verification": true,
+    "A_display": "199963",
+    "B_display": "299963",
+    "C_display": "199963",
+    "C_expected": "事務局の確認待ち・年度登録へ未接続"
+  },
+  "holds": [
+    "N39の6桁重複解消方法",
+    "本番受付開始",
+    "実在アカウントへの権限付与",
+    "個人受付・年度資格正本切替",
+    "実メール送信",
+    "削除実行"
+  ]
+}

@@ -31,7 +31,7 @@ if($name!==($marker['gate_user']??null)||!password_verify($pass,$marker['gate_ha
 }
 putenv('JMRC_AUTH_BOOTSTRAP='.__DIR__.'/src/bootstrap.php');putenv('JMRC_AUTH_CONFIG='.__DIR__.'/auth.config.php');
 $path=parse_url($_SERVER['REQUEST_URI']??'/',PHP_URL_PATH);
-$allowed=['/','/index.php','/manage/','/manage/index.php','/manage/login.php','/manage/club-register.php','/manage/club-finance.php','/manage/logout.php','/entry/login.php','/entry/logout.php'];
+$allowed=['/','/index.php','/identity-practice.php','/manage/','/manage/index.php','/manage/login.php','/manage/club-register.php','/manage/club-finance.php','/manage/logout.php','/entry/login.php','/entry/logout.php'];
 if(!in_array($path,$allowed,true)){http_response_code(404);exit('この検証環境ではクラブ登録と会計の画面だけを使用します。操作手順へ戻ってください。');}
 operator_lab_login_context($path,$_GET,$_POST);
 header('X-Robots-Tag: noindex, nofollow, noarchive');header('Cache-Control: no-store');header('X-JMRC-Environment: operator-lab');
