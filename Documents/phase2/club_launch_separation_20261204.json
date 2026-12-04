@@ -1,0 +1,63 @@
+{
+  "user_request": "PDF3・4ページの申込開始前日／開催前日の逆転だけを保留し、クラブ受付開始へ向けて準備する。受付開放の指示ではない。",
+  "pdf": {
+    "path": "Documents/20261209‗運営委員会での報告用.pdf",
+    "sha256": "d559a121604f8f7d3ed7f82c8ac2ca0292551cfb41eae8c8c1cc16c45d56b0a4",
+    "pages": [
+      3,
+      4
+    ]
+  },
+  "tests": {
+    "existing_boundary_cases": 37,
+    "separation_cases": 5,
+    "status": "PASS",
+    "network": "none",
+    "database_used": false
+  },
+  "production": {
+    "read_only": true,
+    "club_intake_enabled": false,
+    "source_2027": "shadow",
+    "writes": 0,
+    "deployed_files": 0
+  },
+  "pending": [
+    "N25 ポイント期限A/B",
+    "共用検証サイトの担当分担・受入",
+    "N23 実担当アカウント・権限準備",
+    "D06 開始直前確認",
+    "D07 開始日時と最終開放判断"
+  ],
+  "no_changes": [
+    "既存エントリー",
+    "ダート受付",
+    "本番DBと業務記録",
+    "実権限",
+    "個人受付と正本切替"
+  ],
+  "status": "PASS",
+  "date_jst": "2026-12-04",
+  "spreadsheet": {
+    "status": "PASS",
+    "changed_cells": 7,
+    "answer_cells_preserved": true,
+    "native_metadata_preserved": true,
+    "other_read_cells_preserved": true,
+    "visual_verified": true
+  },
+  "runtime_sha256": {
+    "src/Club/ClubIntakeService.php": {
+      "old_sha256": "068ff009217399ce0ca5281eb1515ddd518206a36f6ef41f4c76fb2c92b27001"
+    }
+  },
+  "validation_sources": {
+    "src/Club/ClubIntakePolicy.php": "5e7caa838964c580b16fe38e90d8e799d89be77ccf28e199bd6f702a6e04f781",
+    "src/Series/SeriesRules.php": "2638b3727dc031e6e3712c8d38a29135989362d2b19946498e985542041de32d",
+    "tests/club/club_boundary_policy.php": "3ce140304818c3a620f5ccde8555f671bc2f3790f93b6a36c070881a2b8a08b8"
+  },
+  "production_protected_unchanged": true,
+  "entry_checkout_preserved": true,
+  "production_schema_sha256": "bbd7f05f308698063b46aa41d2b467d350856ee7f26d113acbf325d1a9638bbb",
+  "event_state_sha256": "22baf58a51b2d5b206e76195a3fa8aad76ba1421736bf629fb9649e0508be5c3"
+}
