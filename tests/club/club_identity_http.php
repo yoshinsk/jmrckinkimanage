@@ -33,6 +33,21 @@ declare(strict_types=1);
         $response=$office->request('/manage/club-register.php?format=json',['action'=>'link','id'=>$c['id'],'row_version'=>1,'fixed_code'=>'99968','checked'=>'1','_csrf'=>identity($office)['csrf']]);
         check('年度6桁重複はHTTP409で確認待ち',$response['status']===409&&str_contains($response['body'],'6桁'));
         check('6桁衝突でも半端な台帳・年度行・履歴を作らない',(int)$db->query('SELECT COUNT(*) FROM portal_clubs')->fetchColumn()===$count&&$s->read(7,(int)$c['id'])['review_state']==='submitted'&&(int)$db->query('SELECT COUNT(*) FROM portal_club_intake_revisions WHERE intake_id='.(int)$c['id'])->fetchColumn()===0);
+        // N39: 新規申請の重複をJAFが訂正した場合だけ、既存の差し戻し・訂正・照合で接続する。
+        $original=$db->query('SELECT * FROM portal_clubs WHERE id='.$aid)->fetch(PDO::FETCH_ASSOC);$originalYear=$db->query('SELECT * FROM portal_club_years WHERE id='.(int)$a['club_year_id'])->fetch(PDO::FETCH_ASSOC);
+        check('N39 6桁競合の応答はJAF確認と訂正再申請を案内',str_contains($response['body'],'JAFの訂正後の番号')&&str_contains($response['body'],'差し戻し'));
+        $returned=$s->returnForCorrection(7,(int)$c['id'],1,'架空試験：JAFの訂正通知を事務局が確認。99969へ訂正して再申請してください');
+        $reject(static fn()=>$s->link(7,(int)$c['id'],2,0,'99969',true),'N39 差し戻し中は番号だけ変えて接続できない');
+        $corrected=$s->update(2,(int)$c['id'],2,array_replace($c['data'],['jaf_number'=>'９９９６９']));
+        check('N39 同じ申請番号のまま半角の訂正番号を保存',(int)$corrected['id']===(int)$c['id']&&$corrected['data']['jaf_number']==='99969'&&$corrected['review_state']==='submitted');
+        $reject(static fn()=>$s->link(7,(int)$c['id'],3,0,'99968',true),'N39 事務局が旧番号を送っても接続しない');
+        $reject(static fn()=>$s->link(7,(int)$c['id'],3,0,'99969',false),'N39 訂正番号の照合チェックなしでは接続しない');
+        $reject(static fn()=>$s->link(2,(int)$c['id'],3,0,'99969',true),'N39 申請者本人は訂正後も事務局照合できない',403);
+        $corrected=$s->link(7,(int)$c['id'],3,0,'99969',true);$newClub=(int)$db->query('SELECT club_id FROM portal_club_years WHERE id='.(int)$corrected['club_year_id'])->fetchColumn();$clubs[$newClub]=true;
+        check('N39 訂正番号を事務局が照合し別クラブとして接続',$newClub!==$aid&&$newClub!==$bid&&$db->query('SELECT display_code FROM portal_club_years WHERE id='.(int)$corrected['club_year_id'])->fetchColumn()==='199969'&&(int)$corrected['matched_by']===7);
+        check('N39 差し戻し・本人訂正・事務局接続の履歴を保持',array_map('intval',$db->query('SELECT actor_user_id FROM portal_club_intake_revisions WHERE intake_id='.(int)$c['id'].' ORDER BY row_version')->fetchAll(PDO::FETCH_COLUMN))===[7,2,7]);
+        check('N39 先に登録したクラブのコードと年度履歴を変更しない',$original===$db->query('SELECT * FROM portal_clubs WHERE id='.$aid)->fetch(PDO::FETCH_ASSOC)&&$originalYear===$db->query('SELECT * FROM portal_club_years WHERE id='.(int)$a['club_year_id'])->fetch(PDO::FETCH_ASSOC));
+        $reject(static fn()=>$s->link(7,(int)$c['id'],3,0,'99969',true),'N39 訂正後も接続の再送で二重登録しない');
         $choices=$s->candidates(1,'99968');$refs=array_column($choices,'ref');
         check('5桁検索は双方の明示内部IDを返す',in_array('portal:'.$aid,$refs,true)&&in_array('portal:'.$bid,$refs,true));
         // 同一番号の旧クラブは、番号ではなく選択された旧行IDをそれぞれ引き継ぐ。

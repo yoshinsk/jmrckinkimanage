@@ -119,9 +119,9 @@ final class ClubIntakeService
             if($fixedCode===''){$fixedCode=$data['jaf_number'];}
             if($fixedCode!==$data['jaf_number']){throw new HttpFailure(409,'JAF登録番号が申請と異なります。差し戻して再申請を依頼してください');}
             if($q['annual_yen']!==(int)$r['annual_yen']||$q['joining_yen']!==(int)$r['joining_yen']){throw new HttpFailure(409,'申請後の料金変更を確認してください');}
-            // N39待ち: 5桁の共有は許すが、同年度の6桁重複を解決するための統合・採番変更は行わない。
+            // N39確定: 6桁重複は保留。JAFの訂正番号を事務局が確認し、差し戻し・訂正再申請後に再照合する。
             // 同時処理は年度ロックと既存のUNIQUE(year,display_code)で保護する。
-            if($this->one('SELECT id FROM portal_club_years WHERE year=? AND display_code=? FOR UPDATE',[$r['year'],$r['category_digit'].$fixedCode])){throw new HttpFailure(409,'この年度の6桁クラブコードは登録済みです。申請は確認待ちのまま残ります。事務局で別クラブか確認してください。番号の変更・統合は行いません');}
+            if($this->one('SELECT id FROM portal_club_years WHERE year=? AND display_code=? FOR UPDATE',[$r['year'],$r['category_digit'].$fixedCode])){throw new HttpFailure(409,'この年度の6桁クラブコードは登録済みです。申請は確認待ちに残します。事務局がJAFの訂正後の番号を確認し、理由を添えて差し戻してください。訂正・再申請後に番号を再照合します。番号の自動変更・クラブの統合は行いません');}
             if($rosterCode!==''){
                 if($clubId!==0||$legacyId!==0){throw new HttpFailure(422,'名簿と既存台帳を同時に指定できません');}
                 [$clubId,$legacyId]=$this->rosterTarget($r,$data,$fixedCode,$rosterCode);
