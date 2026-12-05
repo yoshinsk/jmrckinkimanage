@@ -52,7 +52,13 @@ async function run(engine,name,device){
   await go('memberships');check(name+' 運転免許の2項目は任意',!(await p.getByLabel('免許証番号（架空）').evaluate(e=>e.required)) && !(await p.getByLabel('免許有効期限（架空）').evaluate(e=>e.required)));
   await p.getByLabel('免許証番号（架空）').fill('');await p.getByLabel('免許有効期限（架空）').fill('');await submit('General申請を試す');
   check(name+' ブラウザーも空欄の免許で操作可能',await p.getByRole('alert').count()===0 && await p.getByRole('status').count()===1);
-  await p.getByLabel('氏名（架空）',{exact:true}).fill('');await submit('General申請を試す');
+  check(name+' 12/5 本人氏名・JAF登録名・エントリー名を区別',await p.getByLabel('氏名',{exact:true}).count()===1&&await p.getByLabel('JAFライセンス登録名（カタカナまたはローマ字のみ）',{exact:true}).count()===1&&await p.getByLabel('競技会エントリー名（漢字、ひらがな等）',{exact:true}).count()===1);
+  await p.screenshot({path:`/artifacts/${name}-review-member-privacy.png`,fullPage:true});
+  await role('club');await go('affiliations');
+  check(name+' 12/5 代表の表示に生年月日の値なし',!(await p.locator('main').innerText()).includes('1990-04-01'));
+  await p.screenshot({path:`/artifacts/${name}-review-club-privacy.png`,fullPage:true});
+  await role('office');await go('memberships');
+  await p.getByLabel('氏名',{exact:true}).fill('');await submit('General申請を試す');
   check(name+' 必須の氏名はサーバーで拒否',await p.getByRole('alert').count()===1);
   await p.locator('#review-help > summary').tap();await p.setViewportSize({width:320,height:844});await p.evaluate(()=>document.documentElement.style.fontSize='200%');
   check(name+' 使い方展開320px・文字200%',await p.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1));await p.evaluate(()=>document.documentElement.style.fontSize='');

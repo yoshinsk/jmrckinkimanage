@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Jmrc\Insurance;
 use PDO;
 use Jmrc\Auth\HttpFailure;
+require_once __DIR__.'/../Profile/ClubMemberView.php';
 final class InsuranceService
 {
     public function __construct(private readonly PDO $db,private readonly array $config) {}
@@ -49,10 +50,15 @@ final class InsuranceService
     /** 氏名等の一覧もダウンロードと同じ対象クラブの明示権限で保護する。 */
     public function listing(int $actor,int $clubYear): array
     {
-        $this->enabled();$this->access($actor,$clubYear);
+        $this->enabled();$club=$this->access($actor,$clubYear);
         $rows=$this->run('SELECT r.*,m.user_id,m.member_type FROM portal_insurance_requests r JOIN portal_memberships m ON m.id=r.membership_id WHERE r.club_year_id=? ORDER BY r.id',[$clubYear])->fetchAll(PDO::FETCH_ASSOC);$out=[];
-        foreach($rows as $r){if($this->currentClub((int)$r['membership_id'])===$clubYear){$out[]=$this->publicRow($r)+$this->person($r)+['member_type'=>$r['member_type']];}}
+        foreach($rows as $r){if($this->currentClub((int)$r['membership_id'])===$clubYear){$out[]=$this->publicRow($r)+$this->person($r,$club['sensitive_export_allowed'])+['member_type'=>$r['member_type']];}}
         return $out;
+    }
+    /** 生年月日等を含む既存Excelを代表へ出さない。正式な出力範囲はN42の回答まで保留する。 */
+    public function canExport(int $actor,int $clubYear):bool
+    {
+        $this->enabled();return $this->access($actor,$clubYear)['sensitive_export_allowed'];
     }
     /** 初回4名はクラブ・年度単位。有効Generalの意思だけを数え、確認票の生成を加入実績にしない。 */
     public function readiness(int $actor,int $clubYear): array
@@ -71,6 +77,7 @@ final class InsuranceService
         sort($ids,SORT_NUMERIC);
         return $this->tx(function()use($actor,$clubYear,$ids):array{
             $club=$this->access($actor,$clubYear);$members=[];$requests=[];
+            if(!$club['sensitive_export_allowed']){throw new HttpFailure(403,'クラブ代表向けの個人情報出力範囲は確認中です。事務局へ出力を依頼してください');}
             foreach($ids as $id){
                 $r=$this->one('SELECT r.*,m.user_id,m.member_type FROM portal_insurance_requests r JOIN portal_memberships m ON m.id=r.membership_id WHERE r.id=? AND r.club_year_id=? FOR UPDATE',[$id,$clubYear]);
                 if(!$r){throw new HttpFailure(404,'対象クラブの申請がありません');}
@@ -95,11 +102,12 @@ final class InsuranceService
     {
         $this->actor($actor);$club=$this->one('SELECT cy.*,COALESCE(cy.name_full,c.name_full) AS name_full FROM portal_club_years cy JOIN portal_clubs c ON c.id=cy.club_id WHERE cy.id=?',[$clubYear]);
         if(!$club){throw new HttpFailure(404,'年度クラブがありません');}
-        $grant=$this->one("SELECT g.id FROM portal_user_role_grants g JOIN portal_roles r ON r.id=g.role_id JOIN portal_role_permissions p ON p.role_id=r.id
+        $grant=$this->one("SELECT g.id,r.code AS role_code FROM portal_user_role_grants g JOIN portal_roles r ON r.id=g.role_id JOIN portal_role_permissions p ON p.role_id=r.id
             WHERE g.user_id=? AND p.permission_code='insurance.export' AND g.status='active' AND (g.approved_by IS NOT NULL OR g.bootstrap_approval_ref IS NOT NULL)
             AND g.revoked_at IS NULL AND g.valid_from<=UTC_TIMESTAMP(6) AND (g.valid_until IS NULL OR UTC_TIMESTAMP(6)<g.valid_until)
-            AND ((r.code IN ('OFFICE','FINANCE','COMMITTEE','APPROVER') AND g.scope_type='global') OR (r.code='CLUB_REP' AND g.scope_type='club' AND g.scope_club_id=?)) LIMIT 1",[$actor,$club['club_id']]);
-        if(!$grant){throw new HttpFailure(403,'対象クラブ代表または事務局の帳票権限が必要です');}return $club;
+            AND ((r.code IN ('OFFICE','FINANCE','COMMITTEE','APPROVER') AND g.scope_type='global') OR (r.code='CLUB_REP' AND g.scope_type='club' AND g.scope_club_id=?)) ORDER BY (r.code='CLUB_REP'),g.id LIMIT 1",[$actor,$club['club_id']]);
+        if(!$grant){throw new HttpFailure(403,'対象クラブ代表または事務局の帳票権限が必要です');}
+        return $club+['sensitive_export_allowed'=>$grant['role_code']!=='CLUB_REP'];
     }
     /** 会員資格の有効化とは別。申請中の加入意思を保持し、停止/却下/年度終了は確認出力対象から外す。 */
     private function currentClub(int $member): ?int
@@ -116,8 +124,10 @@ final class InsuranceService
         if(count($rows)!==1){return null;}$r=$rows[0];$id=$r['member_type']==='general'?$r['club_year_id']:$r['organizer_club_year_id'];return $id===null?null:(int)$id;
     }
     /** 確認票には最新プロフィールだけを利用。年齢/保険区分は未決定なので生成しない。 */
-    private function person(array $r): array
+    private function person(array $r,bool $sensitive=true): array
     {
+        // 代表の一覧では生年月日・性別・会員番号の復号自体を行わない。
+        if(!$sensitive){$p=$this->one('SELECT last_name,first_name FROM portal_profiles WHERE user_id=?',[$r['user_id']])?:[];return \Jmrc\Profile\ClubMemberView::project(['name'=>trim(($p['last_name']??'').' '.($p['first_name']??''))]);}
         $p=$this->one('SELECT * FROM portal_profiles WHERE user_id=?',[$r['user_id']])?:[];
         $name=trim(($p['last_name']??'').' '.($p['first_name']??''));$kana=trim(($p['last_kana']??'').' '.($p['first_kana']??''));
         $gender=match($p['gender']??''){'male','男性','男'=>'男','female','女性','女'=>'女',default=>''};

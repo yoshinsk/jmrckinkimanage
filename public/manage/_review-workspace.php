@@ -81,7 +81,7 @@ final class JmrcReviewWorkspace
         foreach($definitions as $key=>[$label,$type,$default]) {
             $value=$input[$key]??$default;
             if(!is_string($value) || strlen($value)>4000 || preg_match('//u',$value)!==1 || preg_match('/[\x00-\x08\x0B\x0C\x0E-\x1F]/',$value)) { $this->fail($label.'を確認してください'); }
-            $value=trim($value);
+            $value=trim(\Jmrc\Input\TextInput::normalize($value));
             // GeneralはJAFライセンスが必須。運転免許のない審判員もいるため、免許の2項目は任意にする。
             $optional=$key==='fee' || ($screen==='clubs' && (in_array($key,['region_other','company'],true) || (($input['same_contact']??'0')==='1' && in_array($key,['contact','address','phone','email'],true)))) || ($screen==='memberships' && in_array($key,['driver','driver_expiry'],true));
             if($value==='' && !$optional) { $this->fail($label.'を入力してください'); }
@@ -93,6 +93,9 @@ final class JmrcReviewWorkspace
         }
         if($screen==='memberships' && (($out['driver']==='') !== ($out['driver_expiry']===''))) {
             $this->fail('運転免許がない場合は番号と有効期限を両方空欄にしてください。ある場合は両方を入力してください');
+        }
+        if($screen==='memberships'){
+            $out['registered_name']=\Jmrc\License\LicenseTypes::registeredName($out['registered_name']);
         }
         if($screen==='clubs'&&$fieldSet==='fields'){
             $contact=\Jmrc\Club\ClubContact::normalize(array_merge($out,['rep_name'=>$out['representative'],'contact_name'=>$out['contact'],'contact_address'=>$out['address'],'contact_phone'=>$out['phone'],'contact_email'=>$out['email']]));
