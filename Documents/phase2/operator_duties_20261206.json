@@ -1,0 +1,331 @@
+{
+  "date_jst": "2026-12-06",
+  "status": "PASS",
+  "new_answers": 0,
+  "source_cells_changed_before_work": 0,
+  "continued_confirmed_work": [
+    "N34",
+    "テスト実施結果11行のクラブ担当分担"
+  ],
+  "url": "https://portal-test.gymkinki.com/",
+  "deployed_sources": 18,
+  "deployed_files": {
+    "private/operator-lab/src/Billing/BillingService.php": {
+      "old": "3af5cfc69fb7cb1986086e28046ce9041479272ebba82677d544638dce790677",
+      "mode": 416,
+      "uid": 0,
+      "gid": 1004,
+      "new": "266e97dd04d02e008f7c2953c028c8df4327fc92062c695c4054b02127344fa5"
+    },
+    "private/operator-lab/src/Club/ClubDuties.php": {
+      "old": null,
+      "mode": 416,
+      "uid": 0,
+      "gid": 1004,
+      "new": "553b6cf385e533034730830def95798ed04fde92b4b74428805f19c28d4d928f"
+    },
+    "private/operator-lab/src/Club/ClubEligibility.php": {
+      "old": "43a080a283d4e51e7a5fb9fe8583efd6fc537c0ccbc589184c90a780e7bef81b",
+      "mode": 416,
+      "uid": 0,
+      "gid": 1004,
+      "new": "cd2d9fea2aff22c97c74b4c712423d73e4d6b3fbec9a8ba565f898a6aa4248c7"
+    },
+    "private/operator-lab/src/Club/ClubFeePolicy.php": {
+      "old": "ed7e40b8fe1b717f3875b88c0c2ce4860c33eaf0c29ec7548126c48d6fcbd737",
+      "mode": 416,
+      "uid": 0,
+      "gid": 1004,
+      "new": "6ce139ea4e8d212c5ba4fd0779b6d5b0af02c93cfa265b88682166a798ecbedf"
+    },
+    "private/operator-lab/src/Club/ClubIntakePolicy.php": {
+      "old": "f60b7408379d3da4d982cb67691ef4fc2eda6ebd447b0b132d4d8bec5fe1935b",
+      "mode": 416,
+      "uid": 0,
+      "gid": 1004,
+      "new": "5e7caa838964c580b16fe38e90d8e799d89be77ccf28e199bd6f702a6e04f781"
+    },
+    "private/operator-lab/src/Club/ClubIntakeService.php": {
+      "old": "b3f7a645069ffa9237d146196169e8b9c8d69b86ff44f7bb26756320253bf72e",
+      "mode": 416,
+      "uid": 0,
+      "gid": 1004,
+      "new": "068ff009217399ce0ca5281eb1515ddd518206a36f6ef41f4c76fb2c92b27001"
+    },
+    "private/operator-lab/src/Club/ClubOperations.php": {
+      "old": "f73b4131b748dcec7ae96ea4ea96a7e2a678d2b8efe798bae39979c3801a46a0",
+      "mode": 416,
+      "uid": 0,
+      "gid": 1004,
+      "new": "0f5f1357fb4e6e6e30d89bdc6d4395281ef0ffbe2f03a05f2feaf2b77b9d8bd2"
+    },
+    "private/operator-lab/src/Club/ClubRenewalPayment.php": {
+      "old": null,
+      "mode": 416,
+      "uid": 0,
+      "gid": 1004,
+      "new": "9a3e7e5868a33ea16c9d3c01946629f3eb608923721e1a1c3fb82df9157d1434"
+    },
+    "private/operator-lab/src/Club/ClubReviewClosure.php": {
+      "old": "adbcfcc421fd48f199346ecbb499f260354a71c78424d1263bb67a451c695ad1",
+      "mode": 416,
+      "uid": 0,
+      "gid": 1004,
+      "new": "2c6975bc218fa981b5abb190d5d9608a642502a038957c4e6c54bbffaea35507"
+    },
+    "private/operator-lab/src/Club/ClubRoster.php": {
+      "old": "01b49092eca43c7685cc2e38aa23a1452e959fbbcda548d39117d538ffac3463",
+      "mode": 416,
+      "uid": 0,
+      "gid": 1004,
+      "new": "0fd6c072bc41ef7af40114aed789894805e5385c55768e8b2d669d83c5ae46b6"
+    },
+    "private/operator-lab/src/Club/ClubService.php": {
+      "old": "f8d3b44c20fbdf229714ece93c2633b71decbbcf333146cf5fe29c4296fcc297",
+      "mode": 416,
+      "uid": 0,
+      "gid": 1004,
+      "new": "735caa0bfefd9e2c489fb0eb1f706350a08325480f123a2731a8e2fb224740d6"
+    },
+    "httpdocs/manage/clubs.php": {
+      "old": "be98a741bc191807f0ddd95ea06ba59b73a53a272fec7f2006fa602febb75684",
+      "mode": 420,
+      "uid": 0,
+      "gid": 0,
+      "new": "9ea86d56226205a19b3d77dd7ab39a5a727f1c91870570348ce2174043d32a92"
+    },
+    "httpdocs/manage/club-register.php": {
+      "old": "8e462885cebc0197e9551d7fdfb46586b3a6747da175e0bcdd31bca2228eaf49",
+      "mode": 420,
+      "uid": 0,
+      "gid": 0,
+      "new": "a4c382a63d4c443646561700bce07a6ccb3c4197dddf0b9e9ced276fd9bafbc4"
+    },
+    "httpdocs/manage/club-finance.php": {
+      "old": "f049b97942adbc3520c235302ff5de9415967b00620f66a95b0f1e02c0490404",
+      "mode": 420,
+      "uid": 0,
+      "gid": 0,
+      "new": "606c2e3442431f3209949299bbd0c4c2b0828ad59c692dc09ef44e9d5d2378fa"
+    },
+    "httpdocs/index.php": {
+      "old": "b2c592d117c556e19518143714d2260db3df6fe5645a1669aa4a8b308e65790b",
+      "mode": 420,
+      "uid": 0,
+      "gid": 0,
+      "new": "fb1f0133679168831caf3d14a5edecce068177c3d5324c7fed894cd133252522"
+    },
+    "private/operator-lab/finance_help.php": {
+      "old": "789a40153e696499adcc4e9e88f36ade649e2e4230039173d74b2e817d498456",
+      "mode": 416,
+      "uid": 0,
+      "gid": 1004,
+      "new": "bfadea1aec028d6725ea5b11b30e2c3377c73fe4a057e55671f409bbdb25e83b"
+    },
+    "private/operator-lab/seed.php": {
+      "old": "6dbcdb2d2af6de9083695ed18d1d0eecc167365d8d5614d92fe9b4e320051992",
+      "mode": 416,
+      "uid": 0,
+      "gid": 1004,
+      "new": "ac2df32c2b9365a4a49c4c8d3c2ccb6ee5f5e885c3b245718c6d53b5f369c22b"
+    },
+    "private/operator-lab/guard.php": {
+      "old": "0cbaa1a245fc726e3c8899c60406074eb09bdea3c67b22d7ddbb8b8ec99d9e84",
+      "mode": 416,
+      "uid": 0,
+      "gid": 1004,
+      "new": "079f271cfb62c09cc889487e5f05e05edabc21207b4a215846bb8911faea2255"
+    },
+    "private/operator-lab/schema/019_club_review_events.sql": {
+      "old": null,
+      "mode": 416,
+      "uid": 0,
+      "gid": 1004,
+      "new": "0516d7f34f3197522e3fb7673cd68826891e6715077a13da09ccda4fda64e0fa"
+    },
+    "private/operator-lab/schema/020_club_joining_charges.sql": {
+      "old": null,
+      "mode": 416,
+      "uid": 0,
+      "gid": 1004,
+      "new": "891c252c7d8227f24be89e83b4df54ed52e070be472645eb505ad34cc6d61a5b"
+    },
+    "private/operator-lab/baseline.sql": {
+      "old": "8148d1fbb85790d419eb0f14312609d552f5987e2fe4732d52afac7d581624a6",
+      "mode": 384,
+      "uid": 0,
+      "gid": 0,
+      "new": "8d5be1493869b9b228ae1ec12237e40b343a54f5f050418a58eca8d4003472e6"
+    },
+    "private/operator-lab/operator-lab.json": {
+      "old": "6bc175fe444fa5f37115de967cc20cf1073227fd10cd44bf96d4298620e5ec86",
+      "mode": 416,
+      "uid": 0,
+      "gid": 1004,
+      "new": "72ccd16e99f78ce6b290c33fd41545483958937644ac22b1b004ef70c722994e"
+    },
+    "private/operator-lab/manifest.json": {
+      "old": "efcd9b921eceee051eb3b5af4e12809ebf0ee0e6b1cf8dd3e3f0593ff39634e3",
+      "mode": 416,
+      "uid": 0,
+      "gid": 1004,
+      "new": "beb555d8a5cad05e030ffa9199d89331decb64a53400c2e68df9a7bc960ffbfa"
+    }
+  },
+  "backup": "/var/www/vhosts/portal-test.gymkinki.com/private/operator-lab-backups/duties-20261206T001809848251Z",
+  "existing_training": {
+    "users": 4,
+    "portal_clubs": 5,
+    "portal_club_intakes": 7,
+    "portal_invoices": 1,
+    "portal_payments": 2,
+    "portal_allocations": 2
+  },
+  "verification": {
+    "status": "PASS",
+    "counts": {
+      "users": 4,
+      "portal_clubs": 5,
+      "portal_club_intakes": 7,
+      "portal_invoices": 1,
+      "portal_payments": 2,
+      "portal_allocations": 2
+    },
+    "backup": "/var/www/vhosts/portal-test.gymkinki.com/private/operator-lab-backups/duties-20261206T001809848251Z",
+    "restore_check": {
+      "status": "PASS",
+      "restore_ready": true,
+      "production_modified": false
+    },
+    "capabilities": {
+      "status": "PASS",
+      "office_records": true,
+      "approver_approves": true,
+      "office_cannot_approve": true,
+      "approver_cannot_record": true
+    },
+    "http": [
+      {
+        "path": "/",
+        "status": 401
+      },
+      {
+        "path": "/",
+        "status": 200
+      },
+      {
+        "path": "/private/operator-lab/accounts.json",
+        "status": 404
+      }
+    ],
+    "existing_auth_files_unchanged": true,
+    "existing_training_rows_preserved": true,
+    "stage_removed": true,
+    "business_posts": 0,
+    "authentication_posts": 0,
+    "production_modified": false
+  },
+  "validation": {
+    "isolated_cases": 129,
+    "php_lint_files": 99,
+    "help_unit_cases": 17,
+    "help_browser_cases": 80,
+    "deployment_safety_tests": 14,
+    "engines": [
+      "chromium",
+      "webkit"
+    ],
+    "fixture_only": true,
+    "network_internal": true,
+    "published_ports": [],
+    "duties_migration_roundtrip": true,
+    "reset_schema_preserved": true,
+    "source_sha256": {
+      "src/Billing/BillingService.php": "266e97dd04d02e008f7c2953c028c8df4327fc92062c695c4054b02127344fa5",
+      "src/Club/ClubDuties.php": "553b6cf385e533034730830def95798ed04fde92b4b74428805f19c28d4d928f",
+      "src/Club/ClubEligibility.php": "cd2d9fea2aff22c97c74b4c712423d73e4d6b3fbec9a8ba565f898a6aa4248c7",
+      "src/Club/ClubFeePolicy.php": "6ce139ea4e8d212c5ba4fd0779b6d5b0af02c93cfa265b88682166a798ecbedf",
+      "src/Club/ClubIntakePolicy.php": "5e7caa838964c580b16fe38e90d8e799d89be77ccf28e199bd6f702a6e04f781",
+      "src/Club/ClubIntakeService.php": "068ff009217399ce0ca5281eb1515ddd518206a36f6ef41f4c76fb2c92b27001",
+      "src/Club/ClubOperations.php": "0f5f1357fb4e6e6e30d89bdc6d4395281ef0ffbe2f03a05f2feaf2b77b9d8bd2",
+      "src/Club/ClubRenewalPayment.php": "9a3e7e5868a33ea16c9d3c01946629f3eb608923721e1a1c3fb82df9157d1434",
+      "src/Club/ClubReviewClosure.php": "2c6975bc218fa981b5abb190d5d9608a642502a038957c4e6c54bbffaea35507",
+      "src/Club/ClubRoster.php": "0fd6c072bc41ef7af40114aed789894805e5385c55768e8b2d669d83c5ae46b6",
+      "src/Club/ClubService.php": "735caa0bfefd9e2c489fb0eb1f706350a08325480f123a2731a8e2fb224740d6",
+      "public/manage/clubs.php": "9ea86d56226205a19b3d77dd7ab39a5a727f1c91870570348ce2174043d32a92",
+      "public/manage/club-register.php": "a4c382a63d4c443646561700bce07a6ccb3c4197dddf0b9e9ced276fd9bafbc4",
+      "public/manage/club-finance.php": "606c2e3442431f3209949299bbd0c4c2b0828ad59c692dc09ef44e9d5d2378fa",
+      "scripts/operator_lab/index.php": "fb1f0133679168831caf3d14a5edecce068177c3d5324c7fed894cd133252522",
+      "scripts/operator_lab/finance_help.php": "bfadea1aec028d6725ea5b11b30e2c3377c73fe4a057e55671f409bbdb25e83b",
+      "scripts/operator_lab/seed.php": "ac2df32c2b9365a4a49c4c8d3c2ccb6ee5f5e885c3b245718c6d53b5f369c22b",
+      "scripts/operator_lab/guard.php": "079f271cfb62c09cc889487e5f05e05edabc21207b4a215846bb8911faea2255",
+      "scripts/operator_lab/identity_practice.php": "7a858138e7f3f1c1c2db1c19c6075268fce0870bd56c2bb50588b8d1c46d4721",
+      "scripts/operator_lab/lab.css": "ba65ac01b429f9222cc6aa07d6a060e9e2c2f524e71a9d9bd6356991d840bd12",
+      "scripts/operator_lab/update_duties.py": "b287bd22312627ab3d13dc623692f24d55a62bdeb084d0b5e13c9917382ef2e5",
+      "design/phase2/019_club_review_events.sql": "0516d7f34f3197522e3fb7673cd68826891e6715077a13da09ccda4fda64e0fa",
+      "design/phase2/020_club_joining_charges.sql": "891c252c7d8227f24be89e83b4df54ed52e070be472645eb505ad34cc6d61a5b",
+      "scripts/ClubIdentityDatabase.php": "24e8c9739583af728bf86806abf5f317bd37e33a39350d5a509d8ec4890f3114",
+      "scripts/club_identity_database.php": "2e6fdda21e812c8f503ea79bebcec2215d289eb997b2123cc2b8bbbf5912dbac",
+      "tests/operator_lab/identity_browser.cjs": "651489d3722a9364925a551cc05241b2ee9447abe81282ab453b3dbc1bd64aaf",
+      "tests/operator_lab/workflow.cjs": "479155913fa35de53c5bdb32e260e6f9dd5f8a07013d0c59e1cdecd95e7f40fd"
+    }
+  },
+  "spreadsheet": {
+    "tabs_read_back": 13,
+    "updated_cells": 15,
+    "all_existing_answers_preserved": true,
+    "formulas_format_and_validation_preserved": true,
+    "google_rendering_verified": true,
+    "P18_P19_unchanged": true,
+    "N42_answer_received": false
+  },
+  "production": {
+    "modified": false,
+    "business_tables_unchanged": 92,
+    "protected_files_unchanged": 700,
+    "counts": {
+      "users": 315,
+      "jmrc_entries": 1204,
+      "jmrc_entry_fees": 1511,
+      "portal_profiles": 290,
+      "portal_applications": 0,
+      "portal_memberships": 0,
+      "portal_invoices": 0,
+      "portal_payments": 0
+    },
+    "flags": {
+      "temporary_intake_enabled": false,
+      "profile_corrections_enabled": true,
+      "bank_master_enabled": true,
+      "license_self_service_enabled": false,
+      "insurance_intents_enabled": false,
+      "yucho_import_enabled": false,
+      "staff_role_requests_enabled": false,
+      "club_intake_enabled": false,
+      "license_export_enabled": false
+    },
+    "years": "2027\tshadow",
+    "schema_sha256": "bbd7f05f308698063b46aa41d2b467d350856ee7f26d113acbf325d1a9638bbb",
+    "event_state_sha256": "22baf58a51b2d5b206e76195a3fa8aad76ba1421736bf629fb9649e0508be5c3",
+    "entry_source_matches": {
+      "common/auth.php": true,
+      "common/portal_billing.php": true,
+      "common/dirt_trial_fees.php": true,
+      "common/entry_readiness.php": true,
+      "entrant/entries.php": true,
+      "login.php": true,
+      "logout.php": true
+    },
+    "entry_head": "8262e3290dbf544b14561693f9cb0e5ecb2649ad",
+    "entry_checkout_preserved": true,
+    "business_posts": 0,
+    "authentication_posts": 0
+  },
+  "limits": [
+    "運営者の操作確認は未了",
+    "正式会計全体の完了ではない",
+    "本番の受付開始・実アカウントの権限付与は保留",
+    "M1正式入力とN35・N36の連携は残作業",
+    "共用サイトは後続操作があればDBを戻さず復元を停止する"
+  ]
+}

@@ -11,8 +11,8 @@ $r['invoice']=['paid_yen'=>10000,'balance_yen'=>20000];$r['payments']=[['source_
 $p=operator_lab_finance_plan($r,$c);$check('残額を使い4万円を固定しない',$p['amount']===20000&&$p['reference']==='TEST-1-2');
 $r['invoice']['balance_yen']=40000;$check('5万円の請求にも対応',operator_lab_finance_plan($r,$c)['amount']===40000);
 $r['invoice']=['paid_yen'=>30000,'balance_yen'=>0];$r['stage']='approval';
-$p=operator_lab_finance_plan($r,$c);$check('財務完了後は事務局へ',$p['href']==='/manage/'&&!isset($p['reference'])&&str_contains($p['next'],'事務局役'));
-$check('事務局は承認欄へ',operator_lab_finance_plan($r,['confirm'=>true,'approve'=>true])['href']==='#approve');
+$p=operator_lab_finance_plan($r,$c);$check('記録完了後は承認者へ',$p['href']==='/manage/'&&!isset($p['reference'])&&str_contains($p['next'],'承認者役'));
+$check('承認者は承認欄へ',operator_lab_finance_plan($r,['confirm'=>false,'approve'=>true])['href']==='#approve');
 $r['eligibility']['approved']=true;$r['stage']='ready';$check('承認済みは完了',str_contains(operator_lab_finance_plan($r,$c)['title'],'完了'));
 $r['payments'][0]['unallocated_yen']=10000;$check('訂正後に追加入金を促さない',!isset(operator_lab_finance_plan($r,$c)['reference']));
 $check('未選択は一覧へ',operator_lab_finance_plan(null,$c)['href']==='#list');
@@ -27,6 +27,7 @@ $check('エラー時に入力を変更しない',str_contains($got,'value="TEST-
 $check('エラー文を実行しない',!str_contains($got,'<script>error')&&str_contains($got,'&lt;script&gt;'));
 $check('エラー時は別欄も補完しない',str_contains($got,'id="confirm-amount" value=""'));
 $check('権限なしで入力を促さない',!isset(operator_lab_finance_plan($r,[])['reference']));
+$check('入金前の承認者は事務局へ戻す',str_contains(operator_lab_finance_plan($r,['confirm'=>false,'approve'=>true])['next'],'事務局役'));
 $check('訂正操作は閉じて保持',str_contains(operator_lab_finance_html($html,$r,$c,null),'<details class="office-disclosure">'));
 $fixtures=[];foreach([30000,50000] as $total){foreach([0,10000,$total] as $paid){$r['invoice']=['paid_yen'=>$paid,'balance_yen'=>$total-$paid];$r['payments']=$paid?[['source_key'=>'TEST-1-1','unallocated_yen'=>0]]:[];$r['stage']=$paid===$total?'approval':'unpaid';$fixtures[]=['total'=>$total,'paid'=>$paid,'balance'=>$total-$paid,'html'=>operator_lab_finance_html($html,$r,$c,null)];}}
 echo json_encode(['status'=>'PASS','cases'=>$cases,'fixtures'=>$fixtures]);

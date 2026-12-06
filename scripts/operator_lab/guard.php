@@ -29,6 +29,9 @@ if($name===''){
 if($name!==($marker['gate_user']??null)||!password_verify($pass,$marker['gate_hash']??'')){
     header('WWW-Authenticate: Basic realm="JMRC operator practice", charset="UTF-8"');http_response_code(401);exit('練習サイトの入口IDとパスワードを入力してください');
 }
+// 専用検証サイトのコード・架空役を更新する間だけ、練習の途中保存を受け付けない。
+$cacheProbe=($_SERVER['REMOTE_ADDR']??'')==='127.0.0.1' && preg_match('~^'.preg_quote(__DIR__,'~').'/identity-cache-[0-9]+\.php$~D',$_SERVER['SCRIPT_FILENAME']??'')===1;
+if(is_file(__DIR__.'/duties-updating')&&!$cacheProbe){header('Retry-After: 60');http_response_code(503);exit('操作練習サイトを更新しています。1分ほど待ってから開き直してください。本番の受付は変更していません。');}
 putenv('JMRC_AUTH_BOOTSTRAP='.__DIR__.'/src/bootstrap.php');putenv('JMRC_AUTH_CONFIG='.__DIR__.'/auth.config.php');
 $path=parse_url($_SERVER['REQUEST_URI']??'/',PHP_URL_PATH);
 $allowed=['/','/index.php','/identity-practice.php','/manage/','/manage/index.php','/manage/login.php','/manage/club-register.php','/manage/club-finance.php','/manage/logout.php','/entry/login.php','/entry/logout.php'];

@@ -13,10 +13,11 @@ $db->exec("SET time_zone='+00:00';INSERT INTO roles VALUES(1,'JMRC_ADMIN'),(2,'C
 $st=$db->prepare('INSERT INTO users(id,role_id,email,email_verified,password_hash) VALUES(?,?,?,1,?)');
 foreach([[2,2,'club'],[3,2,'other'],[7,3,'office'],[13,3,'finance']] as [$id,$role,$key]){$st->execute([$id,$role,$secrets[$key]['email'],password_hash($secrets[$key]['password'],PASSWORD_DEFAULT)]);}
 $db->exec("INSERT INTO portal_account_controls(user_id) SELECT id FROM users;
-INSERT INTO portal_roles(id,code,name) VALUES(1,'OFFICE','練習事務局'),(2,'CLUB_REP','練習クラブ代表'),(3,'FINANCE','練習財務');
+INSERT INTO portal_roles(id,code,name) VALUES(1,'OFFICE','練習事務局'),(2,'CLUB_REP','練習クラブ代表'),(3,'FINANCE','練習財務'),(4,'APPROVER','練習承認者');
 INSERT INTO portal_user_role_grants(user_id,role_id,scope_type,status,valid_from,valid_until,granted_by,approved_by) VALUES
 (7,1,'global','active',UTC_TIMESTAMP()-INTERVAL 1 DAY,UTC_TIMESTAMP()+INTERVAL 90 DAY,13,13),
-(13,3,'global','active',UTC_TIMESTAMP()-INTERVAL 1 DAY,UTC_TIMESTAMP()+INTERVAL 90 DAY,7,7);
+(13,4,'global','active',UTC_TIMESTAMP()-INTERVAL 1 DAY,UTC_TIMESTAMP()+INTERVAL 90 DAY,7,7);
+INSERT INTO portal_role_permissions(role_id,permission_code) VALUES(4,'club.registration.write'),(4,'club.registration.approve');
 INSERT INTO jmrc_affiliated_clubs(id,club_code,name,short_name,branch_name,format_status,join_date,is_deleted) VALUES(1,'199981','練習更新クラブ','TEST-UPDATE','練習支部','公認クラブ','2026-01-01',0),(2,'299982','別の練習クラブ','TEST-OTHER','練習支部','加盟クラブ','2026-01-01',0);");
 // 本番の年度設定は触らず、練習中だけ2027年度の提出期間を現在時刻の前後に設定する。
 $db->exec("INSERT INTO portal_years(year,valid_from,valid_until,club_open_at,club_close_at,staff_open_at,member_self_open_at,source_mode,policy_version)

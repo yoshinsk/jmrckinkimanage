@@ -9,12 +9,12 @@ function operator_lab_finance_plan(?array $record,array $caps):array
     if(!$record){return ['title'=>'最初に対象のクラブを選んでください','next'=>'この画面の下にある一覧から、練習中のクラブを選んでください。','href'=>'#list'];}
     $id=(int)$record['intake']['id'];$invoice=$record['invoice'];
     $base=['id'=>$id,'paid'=>(int)($invoice['paid_yen']??0),'balance'=>(int)($invoice['balance_yen']??0)];
-    if(!$invoice){return $base+['title'=>'まだ請求が発行されていません','next'=>'事務局役で請求を発行してください。その後、財務役へ交代して入金を記録します。','href'=>'#target'];}
+    if(!$invoice){return $base+['title'=>'まだ請求が発行されていません','next'=>'事務局役で請求を発行し、そのまま入金を記録してください。承認者役への交代は、残額が0円になってからです。','href'=>'#target'];}
     if(isset($record['guide'])&&!$record['guide']['ready']){return $base+['title'=>'振込先の確認が必要です','next'=>'入金を追加せず、事務局役で請求時の振込先を確認してください。','href'=>'#guide'];}
     foreach($record['payments'] as $p){if((int)$p['unallocated_yen']>0){return $base+['title'=>'入金の訂正・確認が必要です','next'=>'入金を追加せず、事務局役で未充当額と訂正明細を確認してください。','href'=>'#payments'];}}
     if($record['stage']==='inactive'){return $base+['title'=>'事務局の確認が必要です','next'=>'差し戻し・不承認の状況を事務局役で確認してください。','href'=>'#target'];}
     if($base['balance']>0){
-        if(!($caps['confirm']??false)){return $base+['title'=>'入金確認はまだ完了していません','next'=>'マイページでサインアウトし、財務役で入り直して同じ申請番号を開いてください。','href'=>'/manage/'];}
+        if(!($caps['confirm']??false)){return $base+['title'=>'入金確認はまだ完了していません','next'=>'マイページでサインアウトし、事務局役で入り直して同じ申請番号を開いてください。承認者役では入金を記録しません。','href'=>'/manage/'];}
         $amount=$base['paid']===0?min(10000,$base['balance']):$base['balance'];$n=count($record['payments'])+1;
         $keys=array_column($record['payments'],'source_key');while(in_array('TEST-'.$id.'-'.$n,$keys,true)){$n++;}
         return $base+['title'=>$base['paid']>0?number_format($base['paid']).'円の入金が確認済みです':'入金はまだ記録されていません',
@@ -23,7 +23,7 @@ function operator_lab_finance_plan(?array $record,array $caps):array
     }
     if($record['eligibility']['approved']??false){return $base+['title'=>'年度登録の承認まで完了しています','next'=>'この練習は完了です。入金を追加する必要はありません。年度開始前の資格が無効と表示されても、承認済みとは別の表示です。','href'=>'#target'];}
     return $base+['title'=>'入金確認は完了です。残額は0円です。',
-        'next'=>($caps['approve']??false)?'次は、下の「年度登録の承認」で確認欄にチェックを付け、「年度登録を承認する」を押してください。':'財務役の操作はここまでです。マイページでサインアウトし、事務局役で入り直して同じ申請を開き、年度登録を承認してください。',
+        'next'=>($caps['approve']??false)?'次は、下の「年度登録の承認」で確認欄にチェックを付け、「年度登録を承認する」を押してください。':'事務局役の記録はここまでです。マイページでサインアウトし、承認者役で入り直して同じ申請を開き、満額入金を確認して年度登録を承認してください。',
         'href'=>($caps['approve']??false)?'#approve':'/manage/'];
 }
 

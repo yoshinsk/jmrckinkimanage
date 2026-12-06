@@ -44,14 +44,27 @@ function check(name,value){assert.ok(value,name);cases.push({case:name,result:'P
   await p.goto(origin+'/manage/club-finance.php?intake='+id);await click('請求と振込案内を発行する');
   let rec=(await (await c.request.get(origin+'/manage/club-finance.php?intake='+id+'&format=json')).json()).record;
   check('更新請求50000円と架空口座',Number(rec.invoice.amount_yen)===50000&&Number(rec.invoice.balance_yen)===50000&&rec.guide.details.includes('振込禁止'));await shot('invoice');
-  await login('finance');await p.goto(origin+'/manage/club-finance.php?intake='+id);check('財務に年度承認ボタンなし',await p.getByRole('button',{name:'年度登録を承認する',exact:true}).count()===0);
+  const firstInvoiceId=rec.invoice.id,invoiceCsrf=await p.locator('input[name=_csrf]').first().inputValue();
+  const issueAgain=await c.request.post(origin+'/manage/club-finance.php?format=json',{form:{_csrf:invoiceCsrf,action:'issue',intake:String(id),charge:'annual'}});posts++;
+  check('同じ年会費を二重請求しない',issueAgain.status()<300&&(await (await c.request.get(origin+'/manage/club-finance.php?intake='+id+'&format=json')).json()).record.invoice.id===firstInvoiceId);
+  await login('finance');await p.goto(origin+'/manage/club-finance.php?intake='+id);
+  const unpaidCsrf=await p.locator('input[name=_csrf]').first().inputValue();
+  check('承認者でも満額入金前の年度承認を拒否',(await c.request.post(origin+'/manage/club-finance.php?format=json',{form:{_csrf:unpaidCsrf,action:'approve',intake:String(id),checked:'1',charge:'annual'}})).status()===409);posts++;
+  await login('office');await p.goto(origin+'/manage/club-finance.php?intake='+id);check('事務局に年度承認ボタンなし',await p.getByRole('button',{name:'年度登録を承認する',exact:true}).count()===0);
   const csrf=await p.locator('input[name=_csrf]').first().inputValue();
   const denied=await c.request.post(origin+'/manage/club-finance.php?format=json',{form:{_csrf:csrf,action:'approve',intake:String(id),checked:'1'}});posts++;
-  check('財務の年度承認をサーバーでも拒否',denied.status()===403);
+  check('事務局の年度承認をサーバーでも拒否',denied.status()===403);
   for(const [amount,number,balance] of [['10000','1',40000],['40000','2',0]]){
-   await p.locator('#received-on').fill(new Intl.DateTimeFormat('sv-SE',{timeZone:'Asia/Tokyo'}).format(new Date()));await p.locator('#confirm-amount').fill(amount);await p.locator('#reference').fill('TEST-'+id+'-'+number);await click('銀行明細と照合して記録する');
-   rec=(await (await c.request.get(origin+'/manage/club-finance.php?intake='+id+'&format=json')).json()).record;check('入金'+number+'の残額と未承認',Number(rec.invoice.balance_yen)===balance&&!rec.eligibility.ready);await shot('payment-'+number);}
-  await login('office');await p.goto(origin+'/manage/club-finance.php?intake='+id);await p.locator('input[name=checked]').check();await click('年度登録を承認する');
+   await p.locator('#received-on').fill(new Intl.DateTimeFormat('sv-SE',{timeZone:'Asia/Tokyo'}).format(new Date()));await p.locator('#confirm-amount').fill(amount);await p.locator('#reference').fill('TEST-'+id+'-'+number);
+   const sent=await p.getByRole('form',{name:'クラブ入金確認',exact:true}).locator('input[name]').evaluateAll(xs=>Object.fromEntries(xs.map(x=>[x.name,x.value])));
+   await click('銀行明細と照合して記録する');
+   rec=(await (await c.request.get(origin+'/manage/club-finance.php?intake='+id+'&format=json')).json()).record;check('入金'+number+'の残額と未承認',Number(rec.invoice.balance_yen)===balance&&!rec.eligibility.ready);await shot('payment-'+number);
+   if(number==='1'){const replay=await c.request.post(origin+'/manage/club-finance.php?format=json',{form:sent});posts++;rec=(await (await c.request.get(origin+'/manage/club-finance.php?intake='+id+'&format=json')).json()).record;check('同じ入金の再送で二重計上しない',replay.status()<300&&rec.payments.length===1&&Number(rec.invoice.balance_yen)===40000);}}
+  await login('finance');await p.goto(origin+'/manage/club-finance.php?intake='+id);
+  check('承認者に入金の記録ボタンなし',await p.getByRole('button',{name:'銀行明細と照合して記録する',exact:true}).count()===0);
+  const approvalCsrf=await p.locator('input[name=_csrf]').first().inputValue();
+  check('承認者の入金記録をサーバーでも拒否',(await c.request.post(origin+'/manage/club-finance.php?format=json',{form:{_csrf:approvalCsrf,action:'confirm',intake:String(id),amount:'1',received_on:'2026-12-06',reference:'FORBIDDEN',operation:'f'.repeat(48),charge:'annual'}})).status()===403);posts++;
+  await p.locator('input[name=checked]').check();await click('年度登録を承認する');
   rec=(await (await c.request.get(origin+'/manage/club-finance.php?intake='+id+'&format=json')).json()).record;check('承認後に年度登録済み・正本はshadowのまま',rec.eligibility.ready&&!rec.eligibility.active&&rec.intake.source_mode==='shadow');await shot('approved');
   check('本番への業務POST試行なし',productionAttempts===0);await c.close();
   process.stdout.write(JSON.stringify({status:'PASS',engine:name,version:b.version(),cases,lab_business_posts:posts,external_requests_blocked:blocked,production_business_posts:0,intake_id:id}));
