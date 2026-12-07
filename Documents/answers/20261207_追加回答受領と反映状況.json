@@ -370,9 +370,9 @@
       "16:2": "f44d3704841701f1965315b0ccd889ff3e95bf0c450b0c1351b8b2460988e7b3",
       "16:3": "8024243e5b1b42bd2e144acae2d20880428881aba94207a07e937b7a9be2db9a",
       "16:4": "c0f27147413f730d548db1006b1161aa6c5816ee83cb9d5815180e3ff9f08b57",
-      "16:5": "31a58fb0b0cce1ace390a5e983abfe40903c5e0ec276740eed80e18c93942dc2",
+      "16:5": "a4ee991fa17e3182250398dff2cd689e1808635f9f58e1c8f05d70b5be130c5d",
       "16:6": "480b4d3cb86d424290f0f0895985381aeaf3d5754001b483fb303d790311646a",
-      "16:7": "57d27a498e66fef827957e78da9b8be4631e32a54b17e1e5d82e6af6e33695a2",
+      "16:7": "e87ded1791ad7e9d9176007ce4ec622952d2456628d38626abc180f9ef223529",
       "16:8": "920fb447f14a65d502d0da79dac279f2c7aed846cf1270118f1ba693ad318c99",
       "17:1": "9cbaca5ab4c34f9ca85dbc31a5f327d9bdfb323df072c53ac953b2af4ac863d1",
       "17:2": "61d8f92261f8b45ebc5279e604e9060a48611d9b418dd0b5e3d33d7280ba3f8b",
@@ -386,9 +386,9 @@
       "18:2": "27c39e2e4acea185de7221830f70a17504819c4fb8bbc7cda029447500701f52",
       "18:3": "64c66281fd122818bfa54c5847e1d4a9e62494b76595867065a3ba3767a0be0a",
       "18:4": "857ba2764fe8b59df659b546d104781fe7218fc04e8b505b161d1c00566e2531",
-      "18:5": "04e5a45270cf79558ad5fd3f1ae8687456897a3486d8ba921595a3dc50201e0b",
+      "18:5": "6835e9035f860903e3965e2c7a0d8b45f7b19d0cddaffea3814581d7ffb10421",
       "18:6": "fe9fc415306d7aba72ed5fdea77270eb821a2367ac29ba4da128ad6ba7108c9a",
-      "18:7": "e236e3d806f6520b4c87d804cafbc647641146a940d77ac0ec733f1ecb5ef90e",
+      "18:7": "64f69756bacc5fb2d985d8260db2be929a0e730c73df383f37308a367c9a8b4e",
       "18:8": "cc2926399e56ca3c65fb90df171390679d2942065b05d20658975caf93804daa",
       "19:1": "5b385be810fd0d4025614577bb527339b11502e7a42c527f4684d52dbec006fd",
       "19:2": "5147378fd5f63d23ad0eb582c9cf225fd7eb3dbe9cbe60b4562fef4d5732d58e",
@@ -402,9 +402,9 @@
       "20:2": "62eabd716183784374a529680c986164a84367be1564e855333d517cf7ca1bd8",
       "20:3": "8f409f50a6f1ed6614cd98e7e045183785a7cdbf0f5931349c78727fd2083778",
       "20:4": "f802591465de5a84e67dad5f0c1f2bf604610a2bf61887bd14d825a1e1e914b9",
-      "20:5": "e9bd553a29903f7736aedc7d8579f5040222085e2ca4c34235052b555fe51b88",
+      "20:5": "a12cbe34169a049e8041242e40591cc1c4c62e0acc48920eefa66b8940675bdd",
       "20:6": "0cfd744503fa707dab7b04b3b188e4edfae04fa9b6c5b8c25d399a00cc24bac5",
-      "20:7": "c2802d59ed6b6de81fffdecfc7888d8f9d861bddee93a67f6c217eb179e968cc",
+      "20:7": "39d17a95f564e904420cfc2b6b1d88a282a1719fe13c5c0a178faf6c371cab58",
       "20:8": "cd213b14488ef0e0017433080661898e2a0d7e4deef5f14f54d9e86c69c0c1cd",
       "21:1": "87456b7f17806f9b5386cacda27a9059ad9f35d09fef5fd6c288dbd2e8521717",
       "21:2": "62eabd716183784374a529680c986164a84367be1564e855333d517cf7ca1bd8",
@@ -3195,7 +3195,7 @@
       "35:4": "0b9eefeb4806881e27a7d11a43975e078793c4be89fa6b00a0a6e1f55033a732",
       "35:5": "03e415da8f9501cf6e6d9c49996e18405fed68bbb702ace7fedeb00b79e3e212",
       "35:6": "8f87f15acffbd1b8e3036e891ffcf4beda6ff24736bf12d8677121d55ca253f1",
-      "35:7": "851c8e2b6ae36fcd53847386af9b479a391f7a6d3d775dbd6254be91ee08d0e4",
+      "35:7": "b2a4402d0d13657d6c41c5037bc80436cec598924b6cd1bb88ac343608a20c77",
       "36:1": "5eed88148a9a4e50a8d44fc343c2cce941bbceaa9d4f262527981ae672a36e3a",
       "36:2": "3b13d3bf4fac33cc8896cfcbd386cb2f026b2898f98bec67d1ffea8df0ad87e9",
       "36:3": "edafe40fef33b8ef4ab346547e9a4a64b11f3fdba6495785122b97c3a9d8323a",
@@ -3206,10 +3206,10 @@
       "37:1": "0cd860e0626419511af93144fdf4e1bbc4485d429734283de199d27bbac3d5e7",
       "37:2": "3b13d3bf4fac33cc8896cfcbd386cb2f026b2898f98bec67d1ffea8df0ad87e9",
       "37:3": "4d4548c32cf063f4e28dca2df37c369e6b8a01c9283f9a3b2e5086a5bb53683d",
-      "37:4": "6f61487f63b131eb4d5100d1d0657b87e13733ef8c852b90a75cd4f6041c8252",
-      "37:5": "31b8516f8eb4398cdd239c9c23bfacaf4f7356845a0c3cdd589f242e0cec8823",
+      "37:4": "c258bf19be717b0b46fdca1ad4782f63b5a87615276c96fe40f030217f2bfe82",
+      "37:5": "ea3eca12fc65f9bba5e625089062dfaa95e626252f503e335f4ae35d21acab4d",
       "37:6": "64354dba31b02ad7c4910def80662c9367f603437b9a16262ba6697492894c62",
-      "37:7": "ec92956c367b9f2b5e340ecc4f71583e33f6c97c48662661ae252f7b04773a52",
+      "37:7": "fb7392fa8292282cd36d31f3f6ef1532633c8973c9a1048e4458c8fe544c21f7",
       "39:1": "5f7ab08168a51588432f6524109f6f6369572bf5ecfefb6166c5c397615ff2b5",
       "40:1": "b79385f22361b83b6afee43149d1888ae4f52de595c4200c8b89041219d21d89",
       "40:2": "4ef201c39f1209fd18b5d0d40603b82d1f54742f9e22e4667013673755b6454d",
@@ -3407,8 +3407,8 @@
       "10:1": "17c128fc100f3fa90ffc5f6acdd8a736b5c1f6ceefffc66da48cb4529e9a55d4",
       "10:2": "ddb3479c28baf7f9a93efbf0bc5715353bd694663ad2cb6581ae400c764579d2",
       "10:3": "27e3bb9fd5de5013ceca81d658bec235b5ffe7cd458fb32196e884e4788086fa",
-      "10:4": "d5bf47a49bb55ee9b54e4e704498c36ef130a98e8488e36261ea8d8be0615b7e",
-      "10:5": "2907827c9ab096d09891608df5825a19aa094719b230c770816b31d6a6140614",
+      "10:4": "2b2fbe2482fc7ef78f083db2250b526a459e01ccc075f8a1862cf4b024e182cc",
+      "10:5": "9028984e745a8db408d61ed30d77de5a129c1056d87404a1babcb65fa8974fd5",
       "10:6": "54ec359b31add427cd05e5853db637f6d00206bc03f30f9c34b29e44a96fe5b7",
       "10:7": "f44d3704841701f1965315b0ccd889ff3e95bf0c450b0c1351b8b2460988e7b3",
       "10:8": "c8924dfd8ff6c093c0a66fc752adf909f20a853636363d76b2bb321d3902a70c",
@@ -3426,10 +3426,10 @@
       "12:2": "61830464830b6b83c3e082b4228b1f9b5ba108d2bc1d4bc6a583218e71953504",
       "12:3": "c29c7b0525694f292c64cfb4533285b815c139bc1ede5b6bd9f8e235b77d848f",
       "12:4": "77efff97f109f5122b50698d6c601b88568cad38a2ec719b3f0add8898e54572",
-      "12:5": "c75282c568269df92fd988eb7727b466f761a6ffca57b05b1d35722e61ed26b5",
+      "12:5": "70b374897f7929d92fdee9d6255a07c7aa0df399b762c84e196477e33b9bdd0e",
       "12:6": "54ec359b31add427cd05e5853db637f6d00206bc03f30f9c34b29e44a96fe5b7",
       "12:7": "f0ab16b28362538de8a4f0bba6cf07a9e3be357ebf87ad41e019635d54419692",
-      "12:8": "6e8031719a95970665dbd3df69309e013579bf3cfd3fca93aefdcf9440d95530",
+      "12:8": "9f919be529e89cc901ca5c8408832b4390ce0db7020f1c8c814aad77cb542f60",
       "12:10": "9d0518dbe7e7b83ca69bc6da121d2b649e0af25ade05c84f7f444162af1cb9cd",
       "13:1": "87456b7f17806f9b5386cacda27a9059ad9f35d09fef5fd6c288dbd2e8521717",
       "13:2": "61830464830b6b83c3e082b4228b1f9b5ba108d2bc1d4bc6a583218e71953504",
@@ -3506,5 +3506,95 @@
     "new_sheet_answers": 0,
     "runtime_changes": 0,
     "start_still_conditional": true
+  },
+  "club_launch_preparation_update": {
+    "date_jst": "2026-12-07",
+    "additional_answers": 0,
+    "document": "Documents/phase2/20261207_クラブ受付前の担当者確認と残る準備.md",
+    "production_record": "Documents/phase2/production_club_readiness_20261207.json",
+    "runtime_files": [
+      "src/Club/ClubDuties.php",
+      "src/Operations/PreparationService.php",
+      "public/manage/preparation.php"
+    ],
+    "operation_acceptance_complete": false,
+    "opening_authorized": false,
+    "roles_granted": 0,
+    "operator_lab_changed": false,
+    "sheets": {
+      "status": "PASS",
+      "changed_cells": 14,
+      "changes": [
+        {
+          "sheet": "ここだけ回答_20261126",
+          "cell": "E16"
+        },
+        {
+          "sheet": "ここだけ回答_20261126",
+          "cell": "G16"
+        },
+        {
+          "sheet": "ここだけ回答_20261126",
+          "cell": "E18"
+        },
+        {
+          "sheet": "ここだけ回答_20261126",
+          "cell": "G18"
+        },
+        {
+          "sheet": "ここだけ回答_20261126",
+          "cell": "E20"
+        },
+        {
+          "sheet": "ここだけ回答_20261126",
+          "cell": "G20"
+        },
+        {
+          "sheet": "受付開始準備_20261116",
+          "cell": "G35"
+        },
+        {
+          "sheet": "受付開始準備_20261116",
+          "cell": "D37"
+        },
+        {
+          "sheet": "受付開始準備_20261116",
+          "cell": "E37"
+        },
+        {
+          "sheet": "受付開始準備_20261116",
+          "cell": "G37"
+        },
+        {
+          "sheet": "12月受付_残作業_20261122",
+          "cell": "D10"
+        },
+        {
+          "sheet": "12月受付_残作業_20261122",
+          "cell": "E10"
+        },
+        {
+          "sheet": "12月受付_残作業_20261122",
+          "cell": "E12"
+        },
+        {
+          "sheet": "12月受付_残作業_20261122",
+          "cell": "H12"
+        }
+      ],
+      "all_13_tabs_values_verified": true,
+      "answers_preserved": true,
+      "formulas_formats_notes_validation_preserved": true,
+      "native_cells_checked": 91,
+      "visual_verified": true,
+      "visual_zoom": "100%",
+      "visual_tabs": [
+        "ここだけ回答_20261126",
+        "受付開始準備_20261116",
+        "12月受付_残作業_20261122"
+      ],
+      "permissions_unchanged": true,
+      "new_questions": []
+    }
   }
 }

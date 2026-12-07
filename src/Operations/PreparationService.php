@@ -81,9 +81,30 @@ final class PreparationService
             'enabled_fee_profiles'=>$this->scalar('SELECT COUNT(*) FROM portal_club_fee_profiles WHERE year=? AND enabled=1',[$year]),
             'eligible_bank_settings'=>$this->scalar("SELECT COUNT(*) FROM portal_bank_accounts WHERE purpose_code='club_fee' AND (year=? OR year IS NULL) AND enabled=1 AND (valid_from IS NULL OR valid_from<=?) AND (valid_until IS NULL OR ?<valid_until)",[$year,$time,$time]),
             'fee_readiness'=>$this->clubFeeReadiness($year),
+            'staff_readiness'=>$this->clubStaffReadiness($year,$now,$dates['club_open_at']),
             'bank_at_opening'=>$dates['club_open_at']===null?null:$this->scalar("SELECT COUNT(*) FROM portal_bank_accounts WHERE purpose_code='club_fee' AND (year=? OR year IS NULL) AND enabled=1 AND (valid_from IS NULL OR valid_from<=?) AND (valid_until IS NULL OR ?<valid_until)",[$year,$dates['club_open_at']->format('Y-m-d H:i:s.u'),$dates['club_open_at']->format('Y-m-d H:i:s.u')]),
             'intakes'=>$this->scalar('SELECT COUNT(*) FROM portal_club_intakes WHERE year=?',[$year]),
             'correction_deadline_confirmed'=>false,'opening_authorized'=>false,'writes_enabled'=>false];
+    }
+
+    /** D06: 担当できる人数と自己承認禁止の影響だけを読む。氏名・内部IDを公開せず、兼任を妨げない。 */
+    private function clubStaffReadiness(int $year,\DateTimeImmutable $now,?\DateTimeImmutable $opening):array
+    {
+        $duties=new \Jmrc\Club\ClubDuties($this->db);$items=[];$ready=true;$openingReady=$opening===null?null:true;
+        foreach([
+            ['review','','申請の照合・差し戻し'],['record','','請求・入金の記録'],
+            ['record','billing.correct','入金の訂正'],['approve','','満額の確認・年度承認'],
+        ] as [$duty,$permission,$label]){
+            $current=count($duties->actors($duty,$now,$permission));
+            $scheduled=$opening===null?null:count($duties->actors($duty,$opening,$permission));
+            $ready=$ready&&$current>0;if($opening!==null){$openingReady=$openingReady&&$scheduled>0;}
+            $items[]=['label'=>$label,'current_count'=>$current,'at_opening_count'=>$scheduled];
+        }
+        $approvers=$duties->actors('approve',$now);
+        // 承認者が複数なら、申請者本人を除いても1名以上残る。支払済みか等の資格判定とは別に扱う。
+        $blocked=count($approvers)>1?0:$this->scalar("SELECT COUNT(*) FROM portal_applications WHERE kind='club' AND year=? AND status='submitted'".(count($approvers)===1?' AND applicant_user_id=?':''),[$year,...$approvers]);
+        return ['items'=>$items,'all_duties_available'=>$ready,'all_duties_available_at_opening'=>$openingReady,
+            'submitted_without_other_approver'=>$blocked];
     }
 
     /** D06: 件数だけで準備完了とせず、正式申請と同じ確定料金を年会費・新規入会金とも照合する。 */

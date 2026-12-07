@@ -71,6 +71,25 @@ class ReleaseTest(unittest.TestCase):
         self.assertEqual(update.preflight(),before)
         with self.assertRaisesRegex(RuntimeError,'allowlist'):update.target('public/entry/entrant/entries.php')
 
+    def test_club_readiness_roundtrip_and_scope(self):
+        update,_=self.confirmed_stage('club-readiness-20261207');before=update.preflight()
+        self.assertEqual(len(update.order),3)
+        result=update.apply(self.stage);backup=Path(result['backup'])
+        update.restore(backup,json.loads((backup/'manifest.json').read_text()))
+        self.assertEqual(update.preflight(),before)
+        with self.assertRaisesRegex(RuntimeError,'allowlist'):update.target('public/entry/entrant/entries.php')
+
+    def test_club_readiness_failure_restores(self):
+        update,_=self.confirmed_stage('club-readiness-20261207');before=update.preflight();update.fail_cache_once=True
+        with self.assertRaisesRegex(RuntimeError,'Synthetic cache failure'):update.apply(self.stage)
+        self.assertEqual(update.preflight(),before)
+
+    def test_club_readiness_keeps_intake_closed(self):
+        update,_=self.confirmed_stage('club-readiness-20261207');original=update.snapshot()
+        for flag in ['club_intake_enabled','temporary_intake_enabled','staff_role_requests_enabled','license_export_enabled']:
+            state=copy.deepcopy(original);state['flags'][flag]=True;update.snapshot=lambda:copy.deepcopy(state)
+            with self.assertRaises(RuntimeError):update.preflight()
+
     def test_answers07_roundtrip_and_scope(self):
         update,_=self.confirmed_stage('answers-20261207');before=update.preflight()
         self.assertEqual(len(update.order),5)
