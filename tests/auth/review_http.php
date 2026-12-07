@@ -46,6 +46,14 @@ check('確認用会員証は有効',str_contains($rOffice->request('/manage/revi
 $rPost($rOffice,'overview','role',['role'=>'club']);
 $limitedHtml=$rOffice->request('/manage/review.php?screen=affiliations')['body'];
 check('12/5 代表の画面に生年月日の値を描画しない',str_contains($limitedHtml,'確認 太郎')&&!str_contains($limitedHtml,'1990-04-01'));
+$download=$rPost($rOffice,'affiliations','export_members');
+$buffer=fopen('php://temp','w+b');fwrite($buffer,substr($download['body'],3));rewind($buffer);$heading=fgetcsv($buffer,0,',','"','');$cells=fgetcsv($buffer,0,',','"','');fclose($buffer);
+check('N42 代表の架空CSVは10項目12欄だけ',$download['status']===200&&str_starts_with($download['body'],"\xEF\xBB\xBF")&&$heading===array_values(\Jmrc\Profile\ClubMemberView::FIELDS)&&count($cells)===12&&!str_contains($download['body'],'1990-04-01')&&!str_contains($download['body'],'member@example.invalid'));
+check('N42 架空CSVのGET出力を提供しない',$rOffice->request('/manage/review.php?screen=affiliations&download=club-members')['status']===403);
+check('N42 架空CSVもCSRF必須',$rOffice->request('/manage/review.php?screen=affiliations',['action'=>'export_members'])['status']===400);
+$safe=\Jmrc\Profile\ClubMemberView::csv([['name'=>" \t=1+1",'entry_name'=>'確認,走行Ⅰ','birthday'=>'SECRET-BIRTH','email'=>'SECRET-EMAIL','beneficiary'=>['BAD']]]);
+$buffer=fopen('php://temp','w+b');fwrite($buffer,substr($safe,3));rewind($buffer);fgetcsv($buffer,0,',','"','');$safeCells=fgetcsv($buffer,0,',','"','');fclose($buffer);
+check('N42 CSVの式・カンマ・ローマ数字・未知項目を検査',$safeCells[0]==="' \t=1+1"&&$safeCells[4]==='確認,走行Ⅰ'&&$safeCells[7]===''&&!str_contains($safe,'SECRET'));
 $rPost($rOffice,'overview','role',['role'=>'office']);
 $otherOffice=new Browser();$otherOffice->login(7);
 check('同じ事務局でも別セッションへ状態が漏れない',str_contains($otherOffice->request('/manage/review.php?screen=card')['body'],'data-eligibility="inactive"'));
@@ -73,6 +81,11 @@ check('保険の架空4名設定',$rPost($rOffice,'insurance','save',['type'=>'g
 $xlsx=$rOffice->request('/manage/review.php?screen=insurance&download=insurance');
 check('確認Excelを指定形式で生成',$xlsx['status']===200 && str_starts_with($xlsx['body'],'PK'));
 file_put_contents('/tmp/review-insurance.xlsx',$xlsx['body']);
+foreach(['club','finance','approver'] as $deniedRole){
+    $rPost($rOffice,'overview','role',['role'=>$deniedRole]);
+    check('N42 架空の保険Excelも事務局以外は拒否 '.$deniedRole,$rOffice->request('/manage/review.php?screen=insurance&download=insurance')['status']===403);
+}
+$rPost($rOffice,'overview','role',['role'=>'office']);
 check('空の資料取下げも失敗しない',$rPost($rOffice,'documents','remove')['status']===303);
 check('委員会資料の公開を拒否',$rPost($rOffice,'documents','save',['visibility'=>'public'])['status']===422);
 check('危険なURL拒否',$rPost($rOffice,'links','save',['url'=>'javascript:alert(1)'])['status']===422);

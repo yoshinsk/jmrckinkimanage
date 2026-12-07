@@ -56,6 +56,10 @@ async function run(engine,name,device){
   await p.screenshot({path:`/artifacts/${name}-review-member-privacy.png`,fullPage:true});
   await role('club');await go('affiliations');
   check(name+' 12/5 代表の表示に生年月日の値なし',!(await p.locator('main').innerText()).includes('1990-04-01'));
+  const csvForm=p.getByRole('form',{name:'架空の会員一覧CSV',exact:true});
+  const csvData=await csvForm.locator('input[name]').evaluateAll(xs=>Object.fromEntries(xs.map(x=>[x.name,x.value])));
+  const memberCsv=await c.request.post('https://web/manage/review.php?screen=affiliations',{form:csvData});
+  check(name+' N42 スマートフォンから架空CSVを保存',memberCsv.status()===200&&(await memberCsv.body()).subarray(0,3).toString('hex')==='efbbbf'&&!(await memberCsv.text()).includes('1990-04-01'));
   await p.screenshot({path:`/artifacts/${name}-review-club-privacy.png`,fullPage:true});
   await role('office');await go('memberships');
   await p.getByLabel('氏名',{exact:true}).fill('');await submit('General申請を試す');

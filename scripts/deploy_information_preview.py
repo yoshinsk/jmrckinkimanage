@@ -134,6 +134,8 @@ CLUB_DUTIES_FILES=['src/Club/ClubDuties.php','src/Billing/BillingService.php','s
 PROFILES['club-duties-20261203']=(CLUB_DUTIES_FILES,CLUB_DUTIES_FILES[1:])
 PRIVACY05_FILES=['src/Profile/ClubMemberView.php','src/Insurance/InsuranceService.php','public/manage/_review-catalog.php','public/manage/_review-workspace.php','public/manage/review.php','public/manage/insurance.php']
 PROFILES['member-privacy-20261205']=(PRIVACY05_FILES,PRIVACY05_FILES[1:])
+ANSWER07_FILES=['src/Profile/ClubMemberView.php','src/Insurance/InsuranceService.php','public/manage/_review-workspace.php','public/manage/review.php','public/manage/insurance.php']
+PROFILES['answers-20261207']=(ANSWER07_FILES,ANSWER07_FILES)
 
 
 
@@ -226,9 +228,9 @@ class Release:
         require(all(state['flags'][k] is False for k in ['license_self_service_enabled',
                 'insurance_intents_enabled', 'yucho_import_enabled']), 'Held feature enabled')
         require(state['years'] == '2027\tshadow', 'Year source mode changed')
-        if self.profile in ['club-review-20261118','license-m2-20261118','answers-20261119','answers-20261120','review4-20261120','l05-followup-20261120','dec22-20261122','issued-required-20261123','club-copy-20261124','candidate-20261126','club-list-20261126','roster-20261126','ready-20261126','answers-20261127','answers-20261128','answers-20261129','answers-20261130','answers-20261201','answers-20261202','joining-review-20261202','answers-20261203','club-identity-20261203','club-duties-20261203','member-privacy-20261205']:
+        if self.profile in ['club-review-20261118','license-m2-20261118','answers-20261119','answers-20261120','review4-20261120','l05-followup-20261120','dec22-20261122','issued-required-20261123','club-copy-20261124','candidate-20261126','club-list-20261126','roster-20261126','ready-20261126','answers-20261127','answers-20261128','answers-20261129','answers-20261130','answers-20261201','answers-20261202','joining-review-20261202','answers-20261203','club-identity-20261203','club-duties-20261203','member-privacy-20261205','answers-20261207']:
             require(all(state['flags'].get(k,False) is False for k in ['club_intake_enabled','temporary_intake_enabled','staff_role_requests_enabled']),'Intake or roles enabled')
-        if self.profile in ['license-m2-20261118','answers-20261119','answers-20261120','review4-20261120','l05-followup-20261120','dec22-20261122','issued-required-20261123','club-copy-20261124','candidate-20261126','club-list-20261126','roster-20261126','ready-20261126','answers-20261127','answers-20261128','answers-20261129','answers-20261130','answers-20261201','answers-20261202','joining-review-20261202','answers-20261203','club-identity-20261203','club-duties-20261203','member-privacy-20261205']:
+        if self.profile in ['license-m2-20261118','answers-20261119','answers-20261120','review4-20261120','l05-followup-20261120','dec22-20261122','issued-required-20261123','club-copy-20261124','candidate-20261126','club-list-20261126','roster-20261126','ready-20261126','answers-20261127','answers-20261128','answers-20261129','answers-20261130','answers-20261201','answers-20261202','joining-review-20261202','answers-20261203','club-identity-20261203','club-duties-20261203','member-privacy-20261205','answers-20261207']:
             require(state['flags'].get('license_export_enabled',False) is False,'License export enabled')
         if self.profile in ['club-intake-20261116','club-operations-20261116','club-boundary-20261116','club-followup-20261117','member-confirmed-20261117']:
             require(state['flags'].get('club_intake_enabled',False) is False,'Club intake enabled')
@@ -239,7 +241,7 @@ class Release:
             require(state['flags'].get('staff_role_requests_enabled', False) is False, 'Staff intake enabled')
         if self.profile in ['confirmed', 'insurance-notices', 'club-region', 'preparation','additional-answers','dirt-followup','financial-review','answers-20261114','answers-20261116','club-intake-20261116','club-operations-20261116','club-boundary-20261116','club-followup-20261117','member-confirmed-20261117']:
             require(state['permission_roles'] in ['OFFICE', 'APPROVER\nCOMMITTEE\nFINANCE\nOFFICE'], 'Unexpected staff permissions')
-        elif self.profile in ['club-review-20261118','license-m2-20261118','answers-20261119','answers-20261120','review4-20261120','l05-followup-20261120','dec22-20261122','issued-required-20261123','club-copy-20261124','candidate-20261126','club-list-20261126','roster-20261126','ready-20261126','answers-20261127','answers-20261128','answers-20261129','answers-20261130','answers-20261201','answers-20261202','joining-review-20261202','answers-20261203','club-identity-20261203','club-duties-20261203','member-privacy-20261205']:
+        elif self.profile in ['club-review-20261118','license-m2-20261118','answers-20261119','answers-20261120','review4-20261120','l05-followup-20261120','dec22-20261122','issued-required-20261123','club-copy-20261124','candidate-20261126','club-list-20261126','roster-20261126','ready-20261126','answers-20261127','answers-20261128','answers-20261129','answers-20261130','answers-20261201','answers-20261202','joining-review-20261202','answers-20261203','club-identity-20261203','club-duties-20261203','member-privacy-20261205','answers-20261207']:
             require(state['permission_roles'] in ['OFFICE','APPROVER\nCOMMITTEE\nFINANCE\nOFFICE'],'Unexpected staff permissions')
         else:
             require(state['permission_roles'] == 'OFFICE', 'Preview permission is not office-only')

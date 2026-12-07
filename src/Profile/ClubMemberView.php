@@ -21,4 +21,25 @@ final class ClubMemberView
         foreach(self::FIELDS as $key=>$label){if(isset($profile[$key])&&is_string($profile[$key])){$out[$key]=$profile[$key];}}
         return $out;
     }
+
+    /** N42: CSVも同じ10項目（12欄）に固定。未知の項目を除き、Excelの数式としての実行を防ぐ。 */
+    public static function csv(array $profiles):string
+    {
+        $out=fopen('php://temp','w+b');
+        if($out===false){throw new \RuntimeException('CSV buffer unavailable');}
+        try{
+            fwrite($out,"\xEF\xBB\xBF");fputcsv($out,array_values(self::FIELDS),',','"','');
+            foreach($profiles as $profile){
+                if(!is_array($profile)){throw new \InvalidArgumentException('会員情報の形式を確認してください');}
+                $limited=self::project($profile);$cells=[];
+                foreach(self::FIELDS as $key=>$label){
+                    $v=$limited[$key]??'';
+                    $cells[]=preg_match('/^[\s\x00-\x1F\x7F\x{FEFF}]*[=+\-@]/u',$v)?"'".$v:$v;
+                }
+                fputcsv($out,$cells,',','"','');
+            }
+            rewind($out);$bytes=stream_get_contents($out);
+            if($bytes===false){throw new \RuntimeException('CSV read failed');}return $bytes;
+        }finally{fclose($out);}
+    }
 }

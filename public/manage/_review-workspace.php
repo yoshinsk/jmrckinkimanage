@@ -109,7 +109,7 @@ final class JmrcReviewWorkspace
     {
         $action=$input['action']??'';
         if(!is_string($action) || !$this->allowed($screen,$action)) { throw new \Jmrc\Auth\HttpFailure(403,'この立場では操作できません'); }
-        if(!is_string($input['instance']??null) || !hash_equals($this->state['instance'],$input['instance']) || ($input['revision']??null)!==(string)$this->state['revision']) { throw new \Jmrc\Auth\HttpFailure(409,'別の操作で画面が更新されました。再表示して確認してください。'); }
+        $this->requireVersion($input);
         $copy=new self($this->state);
         $message=$copy->mutate($screen,$action,$input);
         $copy->state['revision']=$this->state['revision']+1;
@@ -117,6 +117,21 @@ final class JmrcReviewWorkspace
         $copy->state['history']=array_slice($copy->state['history'],-50);
         $this->state=$copy->state;
         return $message;
+    }
+
+    /** ダウンロードは現在のセッションの架空会員1名だけ。状態・履歴・本番DBを更新しない。 */
+    public function membersCsv(array $input):string
+    {
+        if(!$this->visible('affiliations')){throw new \Jmrc\Auth\HttpFailure(403,'この立場では出力できません');}
+        $this->requireVersion($input);
+        if(!$this->state['profile']||!$this->state['member']['submitted']){throw new \Jmrc\Auth\HttpFailure(422,'先に架空の個人会員申請を確認してください');}
+        return \Jmrc\Profile\ClubMemberView::csv([['jaf_number'=>$this->state['license']['number']??'']+$this->state['profile']]);
+    }
+
+    /** 更新処理と読取専用のCSVで、同じセッション・版の検査を使う。 */
+    private function requireVersion(array $input):void
+    {
+        if(!is_string($input['instance']??null) || !hash_equals($this->state['instance'],$input['instance']) || ($input['revision']??null)!==(string)$this->state['revision']){throw new \Jmrc\Auth\HttpFailure(409,'別の操作で画面が更新されました。再表示して確認してください。');}
     }
 
     /** 各操作は架空データだけを更新。制度上未確定の承認・給付・送信はここにも実装しない。 */

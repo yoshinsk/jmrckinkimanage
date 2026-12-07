@@ -55,7 +55,7 @@ final class InsuranceService
         foreach($rows as $r){if($this->currentClub((int)$r['membership_id'])===$clubYear){$out[]=$this->publicRow($r)+$this->person($r,$club['sensitive_export_allowed'])+['member_type'=>$r['member_type']];}}
         return $out;
     }
-    /** 生年月日等を含む既存Excelを代表へ出さない。正式な出力範囲はN42の回答まで保留する。 */
+    /** N42: 生年月日等を含む指定Excelは、明示された事務局（OFFICE）の権限だけに限定する。 */
     public function canExport(int $actor,int $clubYear):bool
     {
         $this->enabled();return $this->access($actor,$clubYear)['sensitive_export_allowed'];
@@ -77,7 +77,7 @@ final class InsuranceService
         sort($ids,SORT_NUMERIC);
         return $this->tx(function()use($actor,$clubYear,$ids):array{
             $club=$this->access($actor,$clubYear);$members=[];$requests=[];
-            if(!$club['sensitive_export_allowed']){throw new HttpFailure(403,'クラブ代表向けの個人情報出力範囲は確認中です。事務局へ出力を依頼してください');}
+            if(!$club['sensitive_export_allowed']){throw new HttpFailure(403,'スポーツ安全保険のExcelは事務局だけが出力できます。事務局へ出力を依頼してください');}
             foreach($ids as $id){
                 $r=$this->one('SELECT r.*,m.user_id,m.member_type FROM portal_insurance_requests r JOIN portal_memberships m ON m.id=r.membership_id WHERE r.id=? AND r.club_year_id=? FOR UPDATE',[$id,$clubYear]);
                 if(!$r){throw new HttpFailure(404,'対象クラブの申請がありません');}
@@ -105,9 +105,9 @@ final class InsuranceService
         $grant=$this->one("SELECT g.id,r.code AS role_code FROM portal_user_role_grants g JOIN portal_roles r ON r.id=g.role_id JOIN portal_role_permissions p ON p.role_id=r.id
             WHERE g.user_id=? AND p.permission_code='insurance.export' AND g.status='active' AND (g.approved_by IS NOT NULL OR g.bootstrap_approval_ref IS NOT NULL)
             AND g.revoked_at IS NULL AND g.valid_from<=UTC_TIMESTAMP(6) AND (g.valid_until IS NULL OR UTC_TIMESTAMP(6)<g.valid_until)
-            AND ((r.code IN ('OFFICE','FINANCE','COMMITTEE','APPROVER') AND g.scope_type='global') OR (r.code='CLUB_REP' AND g.scope_type='club' AND g.scope_club_id=?)) ORDER BY (r.code='CLUB_REP'),g.id LIMIT 1",[$actor,$club['club_id']]);
+            AND ((r.code IN ('OFFICE','FINANCE','COMMITTEE','APPROVER') AND g.scope_type='global') OR (r.code='CLUB_REP' AND g.scope_type='club' AND g.scope_club_id=?)) ORDER BY (r.code='OFFICE') DESC,(r.code='CLUB_REP'),g.id LIMIT 1",[$actor,$club['club_id']]);
         if(!$grant){throw new HttpFailure(403,'対象クラブ代表または事務局の帳票権限が必要です');}
-        return $club+['sensitive_export_allowed'=>$grant['role_code']!=='CLUB_REP'];
+        return $club+['sensitive_export_allowed'=>$grant['role_code']==='OFFICE'];
     }
     /** 会員資格の有効化とは別。申請中の加入意思を保持し、停止/却下/年度終了は確認出力対象から外す。 */
     private function currentClub(int $member): ?int

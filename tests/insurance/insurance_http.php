@@ -56,6 +56,27 @@ $db->exec("INSERT INTO portal_user_role_grants(user_id,role_id,scope_type,status
 check('保険財務専用権限では一覧不可',$insFinance->request($route)['status']===403);
 $r=insurancePost($insOther,['action'=>'request','membership_id'=>$insuranceMembers[61],'consent'=>'1']);$otherIntent=json_decode($r['body'],true);
 $export=['action'=>'export','club_year_id'=>101,'request_ids'=>[$intent['id']]];
+// 保険出力のpermissionだけを持つ他役職で、事務局専用の制限を回避できないことを確認する。
+$insuranceService=new \Jmrc\Insurance\InsuranceService($db,jmrc_auth_config());
+$scopeGrants=[];
+foreach([62=>'FINANCE',63=>'APPROVER',64=>'COMMITTEE'] as $testActor=>$testRole){
+    $s=$db->prepare('INSERT IGNORE INTO portal_roles(code,name) VALUES(?,?)');$s->execute([$testRole,'架空'.$testRole]);
+    $s=$db->prepare('SELECT id FROM portal_roles WHERE code=?');$s->execute([$testRole]);$roleId=(int)$s->fetchColumn();
+    $s=$db->prepare("SELECT COUNT(*) FROM portal_role_permissions WHERE role_id=? AND permission_code='insurance.export'");$s->execute([$roleId]);$hadPermission=(int)$s->fetchColumn()>0;
+    $db->exec("INSERT IGNORE INTO portal_role_permissions(role_id,permission_code) VALUES($roleId,'insurance.export')");
+    if($testActor!==62){$db->exec("INSERT INTO portal_user_role_grants(user_id,role_id,scope_type,status,valid_from,granted_by,approved_by) VALUES($testActor,$roleId,'global','active',UTC_TIMESTAMP()-INTERVAL 1 DAY,7,7)");$scopeGrants[]=(int)$db->lastInsertId();}
+    $scopeBrowser=new Browser();$scopeBrowser->login($testActor);
+    $beforeRoleExport=insuranceCounts($db);
+    check('N42 明示permissionがあっても事務局以外はExcel不可 '.$testRole,!$insuranceService->canExport($testActor,101)&&insurancePost($scopeBrowser,$export)['status']===403&&insuranceCounts($db)===$beforeRoleExport);
+    if(!$hadPermission){$db->exec("DELETE FROM portal_role_permissions WHERE role_id=$roleId AND permission_code='insurance.export'");}
+}
+$db->exec("INSERT INTO portal_user_role_grants(user_id,role_id,scope_type,status,valid_from,granted_by,approved_by) VALUES(62,1,'global','active',UTC_TIMESTAMP()-INTERVAL 1 DAY,7,7)");$additionalOffice=(int)$db->lastInsertId();
+check('N42 複数役職でも有効な事務局の明示権限を使う',$insuranceService->canExport(62,101));
+$db->exec("UPDATE portal_user_role_grants SET revoked_at=UTC_TIMESTAMP() WHERE id=$additionalOffice");
+// 旧財務には出力permissionがないため、事務局失効後は再び全体のアクセスも拒否する。
+try{$insuranceService->canExport(62,101);check('N42 事務局の失効を即反映',false);}catch(\Jmrc\Auth\HttpFailure $e){check('N42 事務局の失効を即反映',$e->status===403);}
+// 今回作成した架空の権限だけを片付け、後続の業務表不変試験へ持ち越さない。
+$scopeGrants[]=$additionalOffice;$db->exec('DELETE FROM portal_user_role_grants WHERE id IN ('.implode(',',$scopeGrants).')');
 check('保険出力もCSRF必須',$insRep->request('/manage/insurance.php',$export)['status']===400);
 $get=$insRep->request($route);check('保険GETでファイルを取得しない',$get['status']===200 && !str_starts_with($get['body'],'PK') && !str_contains(implode(' ',$insRep->lastHeaders),'spreadsheetml'));
 check('他クラブ申請ID混入を拒否',insurancePost($insOffice,array_replace($export,['request_ids'=>[$intent['id'],$otherIntent['id']]]))['status']===404);
