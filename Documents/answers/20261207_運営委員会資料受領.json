@@ -1,0 +1,103 @@
+{
+  "received_date_jst": "2026-12-07",
+  "meeting_date_jst": "2026-12-09",
+  "source_files": [
+    {
+      "path": "Documents/20261207/20261209_運営委員会での報告用.pdf",
+      "bytes": 833274,
+      "sha256": "d3678129e06f0b904b0735a5592fd27f42dc60d4e3ef287f84e9a50e322d6a88"
+    },
+    {
+      "path": "Documents/20261207/jmrc近畿ポータル開始にあたって.docx",
+      "bytes": 31132,
+      "sha256": "b937bfc9164c55c08ee9213e7a63b37d0672e884e7c516caad2f65187f0b4db2"
+    }
+  ],
+  "pdf_pages": 10,
+  "old_pdf_pages": 21,
+  "originals_modified": false,
+  "originals_added_to_git": false,
+  "originals_publicly_deployed": false,
+  "review": {
+    "pdf_all_pages_text_and_visual": true,
+    "docx_text_reviewed": true,
+    "docx_tracked_changes": 0,
+    "docx_comments": false,
+    "figure_footnotes_corrected": {
+      "A": "開幕戦申込開始日の前日",
+      "B": "開幕戦開催日の前日"
+    },
+    "A_B_selection": "pending_board_decision",
+    "club_start": {
+      "target_date_jst": "2026-12-15",
+      "time_proposal_jst": "00:00",
+      "scope": [
+        "club_new",
+        "club_renewal"
+      ],
+      "condition": "12/9会議での確認・承認、運営受入、実担当者の準備と開始直前の技術確認",
+      "scheduled_opening": false
+    },
+    "announcement_date_jst": "2026-12-13",
+    "old_hp_end_date": "PDFは2027年末目標、Wordは2028年度目途。既存P11/C18で終了日の表記を確認",
+    "confirmed_accounting_retention": "F05: 2027年分を2030/12/31まで、予算・訂正履歴・添付・監査出力を含む",
+    "new_confirmed_application_requirement_changes": []
+  },
+  "shared_sheet": {
+    "id": "1z0WuTupTRBSXgzMNBRjosTNgOi13HyVPYtn1knIsato",
+    "tabs_checked": 13,
+    "new_answer_changes_since_morning": 0,
+    "note_cells_updated": [
+      {
+        "sheet_id": 202611261,
+        "row": 12,
+        "column": 5
+      },
+      {
+        "sheet_id": 202611261,
+        "row": 43,
+        "column": 5
+      },
+      {
+        "sheet_id": 202611011,
+        "row": 142,
+        "column": 8
+      },
+      {
+        "sheet_id": 202611011,
+        "row": 47,
+        "column": 8
+      }
+    ],
+    "new_questions": 0,
+    "existing_questions_answers_preserved": true,
+    "native_cells_verified": 17,
+    "styles_formulas_validation_preserved": true,
+    "visual_verified": true,
+    "zoom": "100%",
+    "p18_p19_unchanged": true
+  },
+  "implementation": {
+    "application_code_changed": false,
+    "production_deployments": 0,
+    "db_changes": 0,
+    "opening_configuration_changes": 0,
+    "role_grants": 0,
+    "source_of_truth_switches": 0,
+    "live_operational_retest_performed": false,
+    "entry_checkout_head": "8262e3290dbf544b14561693f9cb0e5ecb2649ad",
+    "entry_user_changes_preserved": true,
+    "operator_acceptance": "pending",
+    "real_mail_sent": false
+  },
+  "local_checks": [
+    "2原本のサイズ・SHA-256保持",
+    "PDF3・4の見出し・脚注・例日付の一致",
+    "原稿の会費期限と既回答N29の一致",
+    "D07/N23/N25/F05/N31/N33/N34/P11の既存記録との照合",
+    "13タブの変更が説明4セルだけであること",
+    "会議・表彰式・開始予定日の曜日",
+    "文書リンクとyomiyasuの最終稿ハッシュ"
+  ],
+  "requirements_document": "Documents/phase2/20261207_運営委員会資料と開始予定の照合.md"
+}
