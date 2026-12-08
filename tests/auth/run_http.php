@@ -227,6 +227,7 @@ try {
     require '/srv/tests/dashboard_http.php';
     require '/srv/tests/member_layout_http.php';
     require '/srv/tests/review_http.php';
+    require '/srv/tests/review_members_xlsx.php';
     require '/srv/tests/information_http.php';
     require '/srv/tests/answer_rules.php';
     require '/srv/tests/confirmed_answers.php';

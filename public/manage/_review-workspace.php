@@ -122,13 +122,27 @@ final class JmrcReviewWorkspace
     /** ダウンロードは現在のセッションの架空会員1名だけ。状態・履歴・本番DBを更新しない。 */
     public function membersCsv(array $input):string
     {
+        return \Jmrc\Profile\ClubMemberView::csv([$this->membersProfile($input)]);
+    }
+
+    /** N42: CSVと同じ12欄を文字列セルで出力し、先頭0・ローマ数字を保持。数式・実在会員を取り込まない。 */
+    public function membersExcel(array $input):string
+    {
+        $profile=$this->membersProfile($input);$row=[];
+        foreach(\Jmrc\Profile\ClubMemberView::FIELDS as $key=>$label){$row[]=$profile[$key]??'';}
+        return \Jmrc\Operations\AccountingWorkbook::build([array_values(\Jmrc\Profile\ClubMemberView::FIELDS),$row]);
+    }
+
+    /** CSVとExcelの確認対象・版・許可項目を共用。データを書き戻さず、クライアント指定の値を出力しない。 */
+    private function membersProfile(array $input):array
+    {
         if(!$this->visible('affiliations')){throw new \Jmrc\Auth\HttpFailure(403,'この立場では出力できません');}
         $this->requireVersion($input);
         if(!$this->state['profile']||!$this->state['member']['submitted']){throw new \Jmrc\Auth\HttpFailure(422,'先に架空の個人会員申請を確認してください');}
-        return \Jmrc\Profile\ClubMemberView::csv([['jaf_number'=>$this->state['license']['number']??'']+$this->state['profile']]);
+        return \Jmrc\Profile\ClubMemberView::project(['jaf_number'=>$this->state['license']['number']??'']+$this->state['profile']);
     }
 
-    /** 更新処理と読取専用のCSVで、同じセッション・版の検査を使う。 */
+    /** 更新処理と読取専用のファイルで、同じセッション・版の検査を使う。 */
     private function requireVersion(array $input):void
     {
         if(!is_string($input['instance']??null) || !hash_equals($this->state['instance'],$input['instance']) || ($input['revision']??null)!==(string)$this->state['revision']){throw new \Jmrc\Auth\HttpFailure(409,'別の操作で画面が更新されました。再表示して確認してください。');}

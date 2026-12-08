@@ -60,6 +60,11 @@ async function run(engine,name,device){
   const csvData=await csvForm.locator('input[name]').evaluateAll(xs=>Object.fromEntries(xs.map(x=>[x.name,x.value])));
   const memberCsv=await c.request.post('https://web/manage/review.php?screen=affiliations',{form:csvData});
   check(name+' N42 スマートフォンから架空CSVを保存',memberCsv.status()===200&&(await memberCsv.body()).subarray(0,3).toString('hex')==='efbbbf'&&!(await memberCsv.text()).includes('1990-04-01'));
+  const excelForm=p.getByRole('form',{name:'架空の会員一覧Excel',exact:true});
+  const [memberExcel]=await Promise.all([p.waitForEvent('download'),excelForm.getByRole('button',{name:'10項目だけの架空Excelを保存',exact:true}).tap()]);
+  await memberExcel.saveAs(`/artifacts/${name}-review-members.xlsx`);
+  check(name+' N42 スマートフォンの保存ボタンで架空Excelを取得',memberExcel.suggestedFilename()==='jmrc-demo-members-not-for-submission.xlsx'&&await memberExcel.failure()===null);
+  check(name+' N42 Excel保存後も一覧を表示',new URL(p.url()).searchParams.get('screen')==='affiliations'&&await excelForm.isVisible());
   await p.screenshot({path:`/artifacts/${name}-review-club-privacy.png`,fullPage:true});
   await role('office');await go('memberships');
   await p.getByLabel('氏名',{exact:true}).fill('');await submit('General申請を試す');

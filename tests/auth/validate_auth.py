@@ -85,6 +85,7 @@ def main():
     review_paths+=['src/Profile/ClubMemberView.php']
     review_paths+=['src/Club/ClubDuties.php','tests/club/club_duties_http.php','tests/auth/seed.php','tests/auth/run_http.php']
     review_paths+=['tests/club/club_readiness_http.php']
+    review_paths+=['tests/auth/review_members_xlsx.php']
     review_paths+=['design/phase2/021_club_identity.sql','scripts/ClubIdentityDatabase.php','scripts/club_identity_database.php','tests/club/identity_database.php','tests/club/club_identity_http.php']
     review_inputs={name:hashlib.sha256((ROOT/name).read_bytes()).hexdigest() for name in review_paths}
     context = ROOT/'tmp'/('auth_lab_'+str(time.time_ns()))
@@ -113,7 +114,7 @@ def main():
         target=context/'src'/source.relative_to(ROOT/'src')
         target.parent.mkdir(parents=True,exist_ok=True)
         shutil.copyfile(source,target)
-    for name in ['run_http.php','seed.php','registration_http.php','dashboard_http.php','member_layout_http.php','review_http.php','information_http.php','answer_rules.php','confirmed_answers.php','database_answers.php','preparation_http.php','editor_http.php','dirt_integration.php','followup_answers.php','materials_http.php','accounting_answers.php']:
+    for name in ['run_http.php','seed.php','registration_http.php','dashboard_http.php','member_layout_http.php','review_http.php','review_members_xlsx.php','information_http.php','answer_rules.php','confirmed_answers.php','database_answers.php','preparation_http.php','editor_http.php','dirt_integration.php','followup_answers.php','materials_http.php','accounting_answers.php']:
         shutil.copyfile(ROOT/'tests/auth'/name,context/'tests'/name)
     shutil.copyfile(ROOT/'design/phase2/staff_permissions.sql',context/'tests/staff_permissions.sql')
     shutil.copyfile(ROOT/'design/phase2/011_license_declarations.sql',context/'tests/011_license_declarations.sql')
@@ -527,6 +528,7 @@ file_put_contents('/srv/private/auth.config.php', "<?php return array_replace(re
             raise RuntimeError('Accounting browser timed out')
         report['accounting_browser_validation']=json.loads(docker('logs',name).stdout)
         docker('cp',NAMES[1]+':/tmp/review-insurance.xlsx',artifact_linux+'/review-insurance.xlsx')
+        docker('cp',NAMES[1]+':/tmp/review-members.xlsx',artifact_linux+'/review-members.xlsx')
         assert review_inputs=={name:hashlib.sha256((ROOT/name).read_bytes()).hexdigest() for name in review_paths}, 'Review sources changed during validation'
         report['review_workspace_sha256']=review_inputs
         report['checked_at_utc']=datetime.now(timezone.utc).isoformat()
