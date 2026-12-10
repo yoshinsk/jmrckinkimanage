@@ -40,7 +40,7 @@ foreach (['gymkhana','dirt'] as $discipline) {
     check('11/29 両競技の正会員資格 '.$discipline,\Jmrc\Series\SeriesRules::disciplinePointRight(2027,$discipline,true,'general',true,true,true,true)==='eligible');
     check('11/29 両競技とも期限後は対象外 '.$discipline,\Jmrc\Series\SeriesRules::disciplinePointRight(2027,$discipline,true,'general',true,true,false,true)==='ineligible');
 }
-foreach (['2027-03-01T09:00:00+09:00'=>'2027-02-28 23:59:59.999999', '2027-01-01T00:00:00+09:00'=>'2026-12-31 23:59:59.999999'] as $opens=>$deadline) {
+foreach (['2027-03-01T09:00:00+09:00'=>'2027-02-28 23:59:59.999999', '2027-01-01T00:00:00+09:00'=>'2026-12-31 23:59:59.999999', '2027-02-04T09:00:00+09:00'=>'2027-02-03 23:59:59.999999', '2027-02-03T16:00:00Z'=>'2027-02-03 23:59:59.999999'] as $opens=>$deadline) {
     check('11/29 実申込開始日の前日末 '.$opens,\Jmrc\Series\SeriesRules::pointDeadline(new DateTimeImmutable($opens))->format('Y-m-d H:i:s.u')===$deadline);
 }
 foreach (['2027-03-31T23:59:59.999999+09:00'=>'renewal','2027-04-01T00:00:00+09:00'=>'rejoin'] as $date=>$kind) {

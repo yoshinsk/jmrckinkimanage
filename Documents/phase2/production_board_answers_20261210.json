@@ -1,0 +1,1073 @@
+{
+  "status": "PASS",
+  "date_jst": "2026-12-10",
+  "decisions": [
+    {
+      "id": "D07",
+      "received": true,
+      "confirmed_requirement": "クラブ更新の受付開始は2026年12月15日00:00（日本時間）",
+      "configuration_applied": false,
+      "opening_performed": false,
+      "remaining": "新規クラブの同日開始はN43。操作確認・担当権限・開始直前確認を終えてから別途適用"
+    },
+    {
+      "id": "N23",
+      "received": true,
+      "confirmed_requirement": "吉川副運営委員長を初期承認者に指定",
+      "account_read_only_check": {
+        "matches": 1,
+        "email_verified": "1",
+        "portal_active": "1",
+        "active_approver": "0"
+      },
+      "role_grants_applied": false,
+      "remaining": "既存の権限付与保留を維持。指定の受領と初期権限設定は区別"
+    },
+    {
+      "id": "N25",
+      "received": true,
+      "confirmed_requirement": "A案。開幕戦申込開始日前日23:59までの正会員年度承認と満額入金確認",
+      "existing_rule_matches": true,
+      "algorithm_changed": false,
+      "formal_entry_integration_applied": false,
+      "canonical_switch_applied": false,
+      "remaining": "大会との正式接続と正本同時切替は別作業"
+    }
+  ],
+  "source_changes_count": 4,
+  "substantive_answers_count": 3,
+  "format_only_change": "整合性チェック_20261101 D130の末尾改行のみ・要件変更なし",
+  "validation": {
+    "cases": 1977,
+    "all_cases_pass": true,
+    "php_lint_files": 177,
+    "release_tests": 119,
+    "dec15_calendar_no_db": {
+      "status": "PASS",
+      "cases": [
+        {
+          "case": "架空日程の開始・締切 2026-12-14T23:59:59.999999+09:00",
+          "result": "PASS"
+        },
+        {
+          "case": "保留設定は日程によらず停止 2026-12-14T23:59:59.999999+09:00",
+          "result": "PASS"
+        },
+        {
+          "case": "架空日程の開始・締切 2026-12-15T00:00:00+09:00",
+          "result": "PASS"
+        },
+        {
+          "case": "保留設定は日程によらず停止 2026-12-15T00:00:00+09:00",
+          "result": "PASS"
+        },
+        {
+          "case": "架空日程の開始・締切 2026-12-15T00:00:00.000001+09:00",
+          "result": "PASS"
+        },
+        {
+          "case": "保留設定は日程によらず停止 2026-12-15T00:00:00.000001+09:00",
+          "result": "PASS"
+        },
+        {
+          "case": "架空日程の開始・締切 2026-12-14T14:59:59.999999Z",
+          "result": "PASS"
+        },
+        {
+          "case": "保留設定は日程によらず停止 2026-12-14T14:59:59.999999Z",
+          "result": "PASS"
+        },
+        {
+          "case": "架空日程の開始・締切 2026-12-14T15:00:00Z",
+          "result": "PASS"
+        },
+        {
+          "case": "保留設定は日程によらず停止 2026-12-14T15:00:00Z",
+          "result": "PASS"
+        },
+        {
+          "case": "架空日程の開始・締切 2027-12-31T23:59:59.999999+09:00",
+          "result": "PASS"
+        },
+        {
+          "case": "保留設定は日程によらず停止 2027-12-31T23:59:59.999999+09:00",
+          "result": "PASS"
+        },
+        {
+          "case": "架空日程の開始・締切 2028-01-01T00:00:00+09:00",
+          "result": "PASS"
+        },
+        {
+          "case": "保留設定は日程によらず停止 2028-01-01T00:00:00+09:00",
+          "result": "PASS"
+        },
+        {
+          "case": "未設定の受付も停止",
+          "result": "PASS"
+        },
+        {
+          "case": "開催日の3/6へ期限を延ばさない",
+          "result": "PASS"
+        },
+        {
+          "case": "shadowから正式ポイントを判定しない",
+          "result": "PASS"
+        }
+      ],
+      "database_connections": 0,
+      "production_changes": 0,
+      "synthetic_only": true
+    },
+    "fixture_only": true,
+    "network_internal": true,
+    "published_ports": [],
+    "preparation_browser": {
+      "status": "PASS",
+      "checked_at_utc": "2026-12-10T00:19:42.640Z",
+      "browsers": [
+        {
+          "engine": "chromium",
+          "version": "156.0.8078.4",
+          "device": "Pixel 7"
+        },
+        {
+          "engine": "webkit",
+          "version": "27.2",
+          "device": "iPhone 13"
+        }
+      ],
+      "cases": [
+        {
+          "case": "chromium office 未認証 /manage/preparation.php",
+          "result": "PASS"
+        },
+        {
+          "case": "chromium office 未認証 /manage/staff-roles.php",
+          "result": "PASS"
+        },
+        {
+          "case": "chromium office 既存ログイン",
+          "result": "PASS"
+        },
+        {
+          "case": "chromium office 新導線は事務局だけ",
+          "result": "PASS"
+        },
+        {
+          "case": "chromium office 会員受付と請求は保留",
+          "result": "PASS"
+        },
+        {
+          "case": "chromium office 閲覧 /manage/preparation.php",
+          "result": "PASS"
+        },
+        {
+          "case": "chromium office 業務POSTフォームなし /manage/preparation.php",
+          "result": "PASS"
+        },
+        {
+          "case": "chromium office 幅320 /manage/preparation.php",
+          "result": "PASS"
+        },
+        {
+          "case": "chromium office 幅390 /manage/preparation.php",
+          "result": "PASS"
+        },
+        {
+          "case": "chromium office 幅844 /manage/preparation.php",
+          "result": "PASS"
+        },
+        {
+          "case": "chromium office 幅1280 /manage/preparation.php",
+          "result": "PASS"
+        },
+        {
+          "case": "chromium office 文字200% /manage/preparation.php",
+          "result": "PASS"
+        },
+        {
+          "case": "chromium office 閲覧 /manage/preparation.php?section=club_opening",
+          "result": "PASS"
+        },
+        {
+          "case": "chromium office 業務POSTフォームなし /manage/preparation.php?section=club_opening",
+          "result": "PASS"
+        },
+        {
+          "case": "chromium office 幅320 /manage/preparation.php?section=club_opening",
+          "result": "PASS"
+        },
+        {
+          "case": "chromium office 幅390 /manage/preparation.php?section=club_opening",
+          "result": "PASS"
+        },
+        {
+          "case": "chromium office 幅844 /manage/preparation.php?section=club_opening",
+          "result": "PASS"
+        },
+        {
+          "case": "chromium office 幅1280 /manage/preparation.php?section=club_opening",
+          "result": "PASS"
+        },
+        {
+          "case": "chromium office 文字200% /manage/preparation.php?section=club_opening",
+          "result": "PASS"
+        },
+        {
+          "case": "chromium office 閲覧 /manage/preparation.php?section=club",
+          "result": "PASS"
+        },
+        {
+          "case": "chromium office 業務POSTフォームなし /manage/preparation.php?section=club",
+          "result": "PASS"
+        },
+        {
+          "case": "chromium office 幅320 /manage/preparation.php?section=club",
+          "result": "PASS"
+        },
+        {
+          "case": "chromium office 幅390 /manage/preparation.php?section=club",
+          "result": "PASS"
+        },
+        {
+          "case": "chromium office 幅844 /manage/preparation.php?section=club",
+          "result": "PASS"
+        },
+        {
+          "case": "chromium office 幅1280 /manage/preparation.php?section=club",
+          "result": "PASS"
+        },
+        {
+          "case": "chromium office 文字200% /manage/preparation.php?section=club",
+          "result": "PASS"
+        },
+        {
+          "case": "chromium office 閲覧 /manage/preparation.php?section=event",
+          "result": "PASS"
+        },
+        {
+          "case": "chromium office 業務POSTフォームなし /manage/preparation.php?section=event",
+          "result": "PASS"
+        },
+        {
+          "case": "chromium office 幅320 /manage/preparation.php?section=event",
+          "result": "PASS"
+        },
+        {
+          "case": "chromium office 幅390 /manage/preparation.php?section=event",
+          "result": "PASS"
+        },
+        {
+          "case": "chromium office 幅844 /manage/preparation.php?section=event",
+          "result": "PASS"
+        },
+        {
+          "case": "chromium office 幅1280 /manage/preparation.php?section=event",
+          "result": "PASS"
+        },
+        {
+          "case": "chromium office 文字200% /manage/preparation.php?section=event",
+          "result": "PASS"
+        },
+        {
+          "case": "chromium office 閲覧 /manage/preparation.php?section=privacy",
+          "result": "PASS"
+        },
+        {
+          "case": "chromium office 業務POSTフォームなし /manage/preparation.php?section=privacy",
+          "result": "PASS"
+        },
+        {
+          "case": "chromium office 幅320 /manage/preparation.php?section=privacy",
+          "result": "PASS"
+        },
+        {
+          "case": "chromium office 幅390 /manage/preparation.php?section=privacy",
+          "result": "PASS"
+        },
+        {
+          "case": "chromium office 幅844 /manage/preparation.php?section=privacy",
+          "result": "PASS"
+        },
+        {
+          "case": "chromium office 幅1280 /manage/preparation.php?section=privacy",
+          "result": "PASS"
+        },
+        {
+          "case": "chromium office 文字200% /manage/preparation.php?section=privacy",
+          "result": "PASS"
+        },
+        {
+          "case": "chromium office 閲覧 /manage/preparation.php?section=membership",
+          "result": "PASS"
+        },
+        {
+          "case": "chromium office 業務POSTフォームなし /manage/preparation.php?section=membership",
+          "result": "PASS"
+        },
+        {
+          "case": "chromium office 幅320 /manage/preparation.php?section=membership",
+          "result": "PASS"
+        },
+        {
+          "case": "chromium office 幅390 /manage/preparation.php?section=membership",
+          "result": "PASS"
+        },
+        {
+          "case": "chromium office 幅844 /manage/preparation.php?section=membership",
+          "result": "PASS"
+        },
+        {
+          "case": "chromium office 幅1280 /manage/preparation.php?section=membership",
+          "result": "PASS"
+        },
+        {
+          "case": "chromium office 文字200% /manage/preparation.php?section=membership",
+          "result": "PASS"
+        },
+        {
+          "case": "chromium office 閲覧 /manage/staff-roles.php",
+          "result": "PASS"
+        },
+        {
+          "case": "chromium office 業務POSTフォームなし /manage/staff-roles.php",
+          "result": "PASS"
+        },
+        {
+          "case": "chromium office 幅320 /manage/staff-roles.php",
+          "result": "PASS"
+        },
+        {
+          "case": "chromium office 幅390 /manage/staff-roles.php",
+          "result": "PASS"
+        },
+        {
+          "case": "chromium office 幅844 /manage/staff-roles.php",
+          "result": "PASS"
+        },
+        {
+          "case": "chromium office 幅1280 /manage/staff-roles.php",
+          "result": "PASS"
+        },
+        {
+          "case": "chromium office 文字200% /manage/staff-roles.php",
+          "result": "PASS"
+        },
+        {
+          "case": "chromium office 閲覧 /manage/preparation.php?section=privacy&id=3",
+          "result": "PASS"
+        },
+        {
+          "case": "chromium office 業務POSTフォームなし /manage/preparation.php?section=privacy&id=3",
+          "result": "PASS"
+        },
+        {
+          "case": "chromium office 幅320 /manage/preparation.php?section=privacy&id=3",
+          "result": "PASS"
+        },
+        {
+          "case": "chromium office 幅390 /manage/preparation.php?section=privacy&id=3",
+          "result": "PASS"
+        },
+        {
+          "case": "chromium office 幅844 /manage/preparation.php?section=privacy&id=3",
+          "result": "PASS"
+        },
+        {
+          "case": "chromium office 幅1280 /manage/preparation.php?section=privacy&id=3",
+          "result": "PASS"
+        },
+        {
+          "case": "chromium office 文字200% /manage/preparation.php?section=privacy&id=3",
+          "result": "PASS"
+        },
+        {
+          "case": "chromium office 閲覧 /manage/preparation.php?section=club&id=1&category=organization&membership=regular&registration=new",
+          "result": "PASS"
+        },
+        {
+          "case": "chromium office 業務POSTフォームなし /manage/preparation.php?section=club&id=1&category=organization&membership=regular&registration=new",
+          "result": "PASS"
+        },
+        {
+          "case": "chromium office 幅320 /manage/preparation.php?section=club&id=1&category=organization&membership=regular&registration=new",
+          "result": "PASS"
+        },
+        {
+          "case": "chromium office 幅390 /manage/preparation.php?section=club&id=1&category=organization&membership=regular&registration=new",
+          "result": "PASS"
+        },
+        {
+          "case": "chromium office 幅844 /manage/preparation.php?section=club&id=1&category=organization&membership=regular&registration=new",
+          "result": "PASS"
+        },
+        {
+          "case": "chromium office 幅1280 /manage/preparation.php?section=club&id=1&category=organization&membership=regular&registration=new",
+          "result": "PASS"
+        },
+        {
+          "case": "chromium office 文字200% /manage/preparation.php?section=club&id=1&category=organization&membership=regular&registration=new",
+          "result": "PASS"
+        },
+        {
+          "case": "chromium office 役職受付を停止表示",
+          "result": "PASS"
+        },
+        {
+          "case": "chromium office 開始判断と書込を無効化",
+          "result": "PASS"
+        },
+        {
+          "case": "chromium office 開始と締切の日本時間を表示",
+          "result": "PASS"
+        },
+        {
+          "case": "chromium office 開放ボタンなし",
+          "result": "PASS"
+        },
+        {
+          "case": "chromium office 正本とクラブ受付設定は別",
+          "result": "PASS"
+        },
+        {
+          "case": "chromium office JavaScriptなしで年度を再確認",
+          "result": "PASS"
+        },
+        {
+          "case": "chromium office 料金13区分を読取照合",
+          "result": "PASS"
+        },
+        {
+          "case": "chromium office 運営の回答先と開始判断を明示",
+          "result": "PASS"
+        },
+        {
+          "case": "chromium office A案の期限と既存受付の維持を明示",
+          "result": "PASS"
+        },
+        {
+          "case": "chromium office 担当者の人数と不足を確認",
+          "result": "PASS"
+        },
+        {
+          "case": "chromium office 練習の担当順序を訂正",
+          "result": "PASS"
+        },
+        {
+          "case": "chromium office 年度全体終了の条件・再開保留と障害手順を表示",
+          "result": "PASS"
+        },
+        {
+          "case": "chromium office キャッシュ・検索・埋込の制限",
+          "result": "PASS"
+        },
+        {
+          "case": "chromium office 業務POSTゼロ",
+          "result": "PASS"
+        },
+        {
+          "case": "chromium office 共通ログアウト",
+          "result": "PASS"
+        },
+        {
+          "case": "chromium entrant 未認証 /manage/preparation.php",
+          "result": "PASS"
+        },
+        {
+          "case": "chromium entrant 未認証 /manage/staff-roles.php",
+          "result": "PASS"
+        },
+        {
+          "case": "chromium entrant 既存ログイン",
+          "result": "PASS"
+        },
+        {
+          "case": "chromium entrant 新導線は事務局だけ",
+          "result": "PASS"
+        },
+        {
+          "case": "chromium entrant 会員受付と請求は保留",
+          "result": "PASS"
+        },
+        {
+          "case": "chromium entrant 権限なし /manage/preparation.php",
+          "result": "PASS"
+        },
+        {
+          "case": "chromium entrant 権限なし /manage/preparation.php?section=privacy&id=7",
+          "result": "PASS"
+        },
+        {
+          "case": "chromium entrant 権限なし /manage/staff-roles.php",
+          "result": "PASS"
+        },
+        {
+          "case": "chromium entrant 業務POSTゼロ",
+          "result": "PASS"
+        },
+        {
+          "case": "chromium entrant 共通ログアウト",
+          "result": "PASS"
+        },
+        {
+          "case": "webkit office 未認証 /manage/preparation.php",
+          "result": "PASS"
+        },
+        {
+          "case": "webkit office 未認証 /manage/staff-roles.php",
+          "result": "PASS"
+        },
+        {
+          "case": "webkit office 既存ログイン",
+          "result": "PASS"
+        },
+        {
+          "case": "webkit office 新導線は事務局だけ",
+          "result": "PASS"
+        },
+        {
+          "case": "webkit office 会員受付と請求は保留",
+          "result": "PASS"
+        },
+        {
+          "case": "webkit office 閲覧 /manage/preparation.php",
+          "result": "PASS"
+        },
+        {
+          "case": "webkit office 業務POSTフォームなし /manage/preparation.php",
+          "result": "PASS"
+        },
+        {
+          "case": "webkit office 幅320 /manage/preparation.php",
+          "result": "PASS"
+        },
+        {
+          "case": "webkit office 幅390 /manage/preparation.php",
+          "result": "PASS"
+        },
+        {
+          "case": "webkit office 幅844 /manage/preparation.php",
+          "result": "PASS"
+        },
+        {
+          "case": "webkit office 幅1280 /manage/preparation.php",
+          "result": "PASS"
+        },
+        {
+          "case": "webkit office 文字200% /manage/preparation.php",
+          "result": "PASS"
+        },
+        {
+          "case": "webkit office 閲覧 /manage/preparation.php?section=club_opening",
+          "result": "PASS"
+        },
+        {
+          "case": "webkit office 業務POSTフォームなし /manage/preparation.php?section=club_opening",
+          "result": "PASS"
+        },
+        {
+          "case": "webkit office 幅320 /manage/preparation.php?section=club_opening",
+          "result": "PASS"
+        },
+        {
+          "case": "webkit office 幅390 /manage/preparation.php?section=club_opening",
+          "result": "PASS"
+        },
+        {
+          "case": "webkit office 幅844 /manage/preparation.php?section=club_opening",
+          "result": "PASS"
+        },
+        {
+          "case": "webkit office 幅1280 /manage/preparation.php?section=club_opening",
+          "result": "PASS"
+        },
+        {
+          "case": "webkit office 文字200% /manage/preparation.php?section=club_opening",
+          "result": "PASS"
+        },
+        {
+          "case": "webkit office 閲覧 /manage/preparation.php?section=club",
+          "result": "PASS"
+        },
+        {
+          "case": "webkit office 業務POSTフォームなし /manage/preparation.php?section=club",
+          "result": "PASS"
+        },
+        {
+          "case": "webkit office 幅320 /manage/preparation.php?section=club",
+          "result": "PASS"
+        },
+        {
+          "case": "webkit office 幅390 /manage/preparation.php?section=club",
+          "result": "PASS"
+        },
+        {
+          "case": "webkit office 幅844 /manage/preparation.php?section=club",
+          "result": "PASS"
+        },
+        {
+          "case": "webkit office 幅1280 /manage/preparation.php?section=club",
+          "result": "PASS"
+        },
+        {
+          "case": "webkit office 文字200% /manage/preparation.php?section=club",
+          "result": "PASS"
+        },
+        {
+          "case": "webkit office 閲覧 /manage/preparation.php?section=event",
+          "result": "PASS"
+        },
+        {
+          "case": "webkit office 業務POSTフォームなし /manage/preparation.php?section=event",
+          "result": "PASS"
+        },
+        {
+          "case": "webkit office 幅320 /manage/preparation.php?section=event",
+          "result": "PASS"
+        },
+        {
+          "case": "webkit office 幅390 /manage/preparation.php?section=event",
+          "result": "PASS"
+        },
+        {
+          "case": "webkit office 幅844 /manage/preparation.php?section=event",
+          "result": "PASS"
+        },
+        {
+          "case": "webkit office 幅1280 /manage/preparation.php?section=event",
+          "result": "PASS"
+        },
+        {
+          "case": "webkit office 文字200% /manage/preparation.php?section=event",
+          "result": "PASS"
+        },
+        {
+          "case": "webkit office 閲覧 /manage/preparation.php?section=privacy",
+          "result": "PASS"
+        },
+        {
+          "case": "webkit office 業務POSTフォームなし /manage/preparation.php?section=privacy",
+          "result": "PASS"
+        },
+        {
+          "case": "webkit office 幅320 /manage/preparation.php?section=privacy",
+          "result": "PASS"
+        },
+        {
+          "case": "webkit office 幅390 /manage/preparation.php?section=privacy",
+          "result": "PASS"
+        },
+        {
+          "case": "webkit office 幅844 /manage/preparation.php?section=privacy",
+          "result": "PASS"
+        },
+        {
+          "case": "webkit office 幅1280 /manage/preparation.php?section=privacy",
+          "result": "PASS"
+        },
+        {
+          "case": "webkit office 文字200% /manage/preparation.php?section=privacy",
+          "result": "PASS"
+        },
+        {
+          "case": "webkit office 閲覧 /manage/preparation.php?section=membership",
+          "result": "PASS"
+        },
+        {
+          "case": "webkit office 業務POSTフォームなし /manage/preparation.php?section=membership",
+          "result": "PASS"
+        },
+        {
+          "case": "webkit office 幅320 /manage/preparation.php?section=membership",
+          "result": "PASS"
+        },
+        {
+          "case": "webkit office 幅390 /manage/preparation.php?section=membership",
+          "result": "PASS"
+        },
+        {
+          "case": "webkit office 幅844 /manage/preparation.php?section=membership",
+          "result": "PASS"
+        },
+        {
+          "case": "webkit office 幅1280 /manage/preparation.php?section=membership",
+          "result": "PASS"
+        },
+        {
+          "case": "webkit office 文字200% /manage/preparation.php?section=membership",
+          "result": "PASS"
+        },
+        {
+          "case": "webkit office 閲覧 /manage/staff-roles.php",
+          "result": "PASS"
+        },
+        {
+          "case": "webkit office 業務POSTフォームなし /manage/staff-roles.php",
+          "result": "PASS"
+        },
+        {
+          "case": "webkit office 幅320 /manage/staff-roles.php",
+          "result": "PASS"
+        },
+        {
+          "case": "webkit office 幅390 /manage/staff-roles.php",
+          "result": "PASS"
+        },
+        {
+          "case": "webkit office 幅844 /manage/staff-roles.php",
+          "result": "PASS"
+        },
+        {
+          "case": "webkit office 幅1280 /manage/staff-roles.php",
+          "result": "PASS"
+        },
+        {
+          "case": "webkit office 文字200% /manage/staff-roles.php",
+          "result": "PASS"
+        },
+        {
+          "case": "webkit office 閲覧 /manage/preparation.php?section=privacy&id=3",
+          "result": "PASS"
+        },
+        {
+          "case": "webkit office 業務POSTフォームなし /manage/preparation.php?section=privacy&id=3",
+          "result": "PASS"
+        },
+        {
+          "case": "webkit office 幅320 /manage/preparation.php?section=privacy&id=3",
+          "result": "PASS"
+        },
+        {
+          "case": "webkit office 幅390 /manage/preparation.php?section=privacy&id=3",
+          "result": "PASS"
+        },
+        {
+          "case": "webkit office 幅844 /manage/preparation.php?section=privacy&id=3",
+          "result": "PASS"
+        },
+        {
+          "case": "webkit office 幅1280 /manage/preparation.php?section=privacy&id=3",
+          "result": "PASS"
+        },
+        {
+          "case": "webkit office 文字200% /manage/preparation.php?section=privacy&id=3",
+          "result": "PASS"
+        },
+        {
+          "case": "webkit office 閲覧 /manage/preparation.php?section=club&id=1&category=organization&membership=regular&registration=new",
+          "result": "PASS"
+        },
+        {
+          "case": "webkit office 業務POSTフォームなし /manage/preparation.php?section=club&id=1&category=organization&membership=regular&registration=new",
+          "result": "PASS"
+        },
+        {
+          "case": "webkit office 幅320 /manage/preparation.php?section=club&id=1&category=organization&membership=regular&registration=new",
+          "result": "PASS"
+        },
+        {
+          "case": "webkit office 幅390 /manage/preparation.php?section=club&id=1&category=organization&membership=regular&registration=new",
+          "result": "PASS"
+        },
+        {
+          "case": "webkit office 幅844 /manage/preparation.php?section=club&id=1&category=organization&membership=regular&registration=new",
+          "result": "PASS"
+        },
+        {
+          "case": "webkit office 幅1280 /manage/preparation.php?section=club&id=1&category=organization&membership=regular&registration=new",
+          "result": "PASS"
+        },
+        {
+          "case": "webkit office 文字200% /manage/preparation.php?section=club&id=1&category=organization&membership=regular&registration=new",
+          "result": "PASS"
+        },
+        {
+          "case": "webkit office 役職受付を停止表示",
+          "result": "PASS"
+        },
+        {
+          "case": "webkit office 開始判断と書込を無効化",
+          "result": "PASS"
+        },
+        {
+          "case": "webkit office 開始と締切の日本時間を表示",
+          "result": "PASS"
+        },
+        {
+          "case": "webkit office 開放ボタンなし",
+          "result": "PASS"
+        },
+        {
+          "case": "webkit office 正本とクラブ受付設定は別",
+          "result": "PASS"
+        },
+        {
+          "case": "webkit office JavaScriptなしで年度を再確認",
+          "result": "PASS"
+        },
+        {
+          "case": "webkit office 料金13区分を読取照合",
+          "result": "PASS"
+        },
+        {
+          "case": "webkit office 運営の回答先と開始判断を明示",
+          "result": "PASS"
+        },
+        {
+          "case": "webkit office A案の期限と既存受付の維持を明示",
+          "result": "PASS"
+        },
+        {
+          "case": "webkit office 担当者の人数と不足を確認",
+          "result": "PASS"
+        },
+        {
+          "case": "webkit office 練習の担当順序を訂正",
+          "result": "PASS"
+        },
+        {
+          "case": "webkit office 年度全体終了の条件・再開保留と障害手順を表示",
+          "result": "PASS"
+        },
+        {
+          "case": "webkit office キャッシュ・検索・埋込の制限",
+          "result": "PASS"
+        },
+        {
+          "case": "webkit office 業務POSTゼロ",
+          "result": "PASS"
+        },
+        {
+          "case": "webkit office 共通ログアウト",
+          "result": "PASS"
+        },
+        {
+          "case": "webkit entrant 未認証 /manage/preparation.php",
+          "result": "PASS"
+        },
+        {
+          "case": "webkit entrant 未認証 /manage/staff-roles.php",
+          "result": "PASS"
+        },
+        {
+          "case": "webkit entrant 既存ログイン",
+          "result": "PASS"
+        },
+        {
+          "case": "webkit entrant 新導線は事務局だけ",
+          "result": "PASS"
+        },
+        {
+          "case": "webkit entrant 会員受付と請求は保留",
+          "result": "PASS"
+        },
+        {
+          "case": "webkit entrant 権限なし /manage/preparation.php",
+          "result": "PASS"
+        },
+        {
+          "case": "webkit entrant 権限なし /manage/preparation.php?section=privacy&id=7",
+          "result": "PASS"
+        },
+        {
+          "case": "webkit entrant 権限なし /manage/staff-roles.php",
+          "result": "PASS"
+        },
+        {
+          "case": "webkit entrant 業務POSTゼロ",
+          "result": "PASS"
+        },
+        {
+          "case": "webkit entrant 共通ログアウト",
+          "result": "PASS"
+        }
+      ],
+      "business_posts": 0,
+      "live": false
+    },
+    "initial_run": "旧案内D07-確認を要求するブラウザー試験で停止。決定後の案内とA案を検査する契約へ更新。2回目はWebKitの証跡画像の物理ピクセル上限で停止し、長文画面を表示範囲と各案内の部分に分けて保存して全体再実行。幅・文字拡大・権限の検査は維持"
+  },
+  "production": {
+    "profile": "club-readiness-20261207",
+    "fixed_files": {
+      "src/Club/ClubDuties.php": {
+        "old_sha256": "ee80efc555a075a953d9c6ab6001053f8e541c51a6bb3a9847eab4d8c05a4c0d",
+        "new_sha256": "ee80efc555a075a953d9c6ab6001053f8e541c51a6bb3a9847eab4d8c05a4c0d",
+        "metadata": [
+          416,
+          10003,
+          1004
+        ]
+      },
+      "src/Operations/PreparationService.php": {
+        "old_sha256": "db311684682c797ee20b4a5d594bc0477f4a82b941ccbfde7766a5b69d8ed6f5",
+        "new_sha256": "db311684682c797ee20b4a5d594bc0477f4a82b941ccbfde7766a5b69d8ed6f5",
+        "metadata": [
+          416,
+          10003,
+          1004
+        ]
+      },
+      "public/manage/preparation.php": {
+        "old_sha256": "2f8640670c92d6dbf454c0ceed6c9dc9e782e50915e1c3609131f82276655987",
+        "new_sha256": "b0fe83a0946dc6d9029c57125aeb8f903b489dbbf7ab35320bc722ce1b624708",
+        "metadata": [
+          420,
+          10003,
+          1004
+        ]
+      }
+    },
+    "changed_files": [
+      "public/manage/preparation.php"
+    ],
+    "backup": "/var/www/vhosts/gymkinki.com/private/jmrc-portal-backups/club-readiness-20261207-20261210T002035Z",
+    "restore_script_sha256": "1780ea0d57eb6cf0714b4b96f09ca863a76aac2a12ee9604ed2caac7626cc4a6",
+    "backup_verified": true,
+    "restore_command": "python3 /var/www/vhosts/gymkinki.com/private/jmrc-portal-backups/club-readiness-20261207-20261210T002035Z/deploy_information_preview.py --profile club-readiness-20261207 --rollback /var/www/vhosts/gymkinki.com/private/jmrc-portal-backups/club-readiness-20261207-20261210T002035Z",
+    "business_tables": 92,
+    "protected_files": 703,
+    "counts": {
+      "users": 315,
+      "jmrc_entries": 1204,
+      "jmrc_entry_fees": 1511,
+      "portal_profiles": 290,
+      "portal_applications": 0,
+      "portal_memberships": 0,
+      "portal_invoices": 0,
+      "portal_payments": 0
+    },
+    "flags": {
+      "temporary_intake_enabled": false,
+      "profile_corrections_enabled": true,
+      "bank_master_enabled": true,
+      "license_self_service_enabled": false,
+      "insurance_intents_enabled": false,
+      "yucho_import_enabled": false,
+      "staff_role_requests_enabled": false,
+      "club_intake_enabled": false,
+      "license_export_enabled": false
+    },
+    "years": "2027\tshadow",
+    "integration": {
+      "schema_count": 96,
+      "schema_sha256": "bbd7f05f308698063b46aa41d2b467d350856ee7f26d113acbf325d1a9638bbb",
+      "event_state_sha256": "22baf58a51b2d5b206e76195a3fa8aad76ba1421736bf629fb9649e0508be5c3",
+      "billing_guard_triggers": "4",
+      "practice_business_checksums": "jmrckinki.practice_events\t4115062520\njmrckinki.practice_entries\t2043383739\njmrckinki.practice_mail_log\t565616087",
+      "practice_sources": {
+        "/var/www/vhosts/gymkinki.com/httpdocs/practice/complete.php": "996a9d87f3350569421d2cc8f073de2c1bc182039f30d972a51efa2c3136e5df",
+        "/var/www/vhosts/gymkinki.com/httpdocs/practice/entry.php": "c360c985e73e48a03453b1213fe848214d889694729a68e5115e37d76a956949",
+        "/var/www/vhosts/gymkinki.com/httpdocs/practice/index.php": "31a4afb0118cca7b3e531f502cbd9ea78540cf007683a0b0a3a1af1a42ceeafd",
+        "/var/www/vhosts/gymkinki.com/httpdocs/practice/cancel.php": "73aaa2aad2dda7d7a1e2d0fca5fdc0432b8fab11c64c055b6b076e1d60b26bec",
+        "/var/www/vhosts/gymkinki.com/httpdocs/practice/submit.php": "58b186857ec1fdcf7655b7fc4d4e27c27b14dbe8541646ca7356dde82a2b9d03",
+        "/var/www/vhosts/gymkinki.com/httpdocs/practice/detail.php": "204bc8227c3be6615180cad2cd8f56b9cbee3156cafdeff28982ff3b5c2bb01e",
+        "/var/www/vhosts/gymkinki.com/httpdocs/practice/mypage.php": "85eaef952b478763114b99ae02b3f5f065e307c9814270b8557aba7f3c0b74f2",
+        "/var/www/vhosts/gymkinki.com/httpdocs/practice/confirm.php": "0dd41d9e7225aa8d2b8327d28a253d5a6c3036c7f5ec9dea5f1b84dd5cbebd21",
+        "/var/www/vhosts/gymkinki.com/httpdocs/practice/assets/js/main.js": "62f2b7b9530633030133db356133cc1c0a25c3c5cf43771055b7c5b623b6cf12",
+        "/var/www/vhosts/gymkinki.com/httpdocs/practice/assets/css/style.css": "54ce66f24480070fca256e5f83600abf103e01ce425f4caf437daa8cf4d760e3",
+        "/var/www/vhosts/gymkinki.com/httpdocs/practice/sql/practice_tables.sql": "e5b3eb08bd5cce5a70387f64f680cd4c31ceed893a2c93f3ea60aa71640636f1",
+        "/var/www/vhosts/gymkinki.com/httpdocs/practice/sql/practice_migrate_v2.sql": "1bf1dbbdcf0549ec8d494eb6ddf8accedbca0bb638099d74b72d12d4b7c79117",
+        "/var/www/vhosts/gymkinki.com/httpdocs/practice/inc/auth.php": "ad2c7120eb1bd8bbf6b7f8d88a4f5c01a4430c4822b45e8dd6a4d2c76364f3bf",
+        "/var/www/vhosts/gymkinki.com/httpdocs/practice/inc/config.php": "a81d09ed659644502715a160044495635a01ed800d330c4d4da2de95e8d9c72e",
+        "/var/www/vhosts/gymkinki.com/httpdocs/practice/inc/header.php": "6685dce099805a346549002cb2042d2469ee0b1fdf629082d90ea2f590a963cd",
+        "/var/www/vhosts/gymkinki.com/httpdocs/practice/inc/venue.php": "6654aa1f6edd51be44257f2c891ec94f583ef5cb46a6897389a713224778db0e",
+        "/var/www/vhosts/gymkinki.com/httpdocs/practice/inc/db.php": "d97de2fc93f5d6b377507feec1a7bd49aae39506b7f5c249560bac5cccd8d59a",
+        "/var/www/vhosts/gymkinki.com/httpdocs/practice/inc/mail.php": "a35c46d5d1393bdfc87a0f65c28bc8d0c57666be3ffff5900b10f68d57892af1",
+        "/var/www/vhosts/gymkinki.com/httpdocs/practice/inc/footer.php": "ba297753c3744607af47faf804e4cd682bbdd328dc2391c38eecdf5e2245fa8b",
+        "/var/www/vhosts/gymkinki.com/httpdocs/practice/inc/functions.php": "3f6a42f6f44b9708f99907111212f9ee70c5a452f24739dba60ac1ae41e14aca",
+        "/var/www/vhosts/gymkinki.com/httpdocs/practice/admin/_debug.php": "1722e612929da511f9a0191015c1500e00b6012b7689cbe23a449b3e0819fd33",
+        "/var/www/vhosts/gymkinki.com/httpdocs/practice/admin/index.php": "9d8e68dca52f03e17a0fb7fcbe96db578a96ca379147495adac2b4b899611c8e",
+        "/var/www/vhosts/gymkinki.com/httpdocs/practice/admin/event_edit.php": "177c9acc0c511fd28649fa0de6664758a60159c5885c77238b304af5e2624270",
+        "/var/www/vhosts/gymkinki.com/httpdocs/practice/admin/entry_csv.php": "953536e5b05d67cfd04ec89119c7d2cb330aaa9a0db3af60e661f42030dbc226",
+        "/var/www/vhosts/gymkinki.com/httpdocs/practice/admin/entry_list.php": "c67723adf221aebf8193b484561fbb6bcc74286e257dad03c03d345635591a4c",
+        "/var/www/vhosts/gymkinki.com/httpdocs/practice/admin/event_delete.php": "591dfe7d762ef3b87a3ae4fc4430f8d88183cbc66b5ae49591a1394bab930b5d",
+        "/var/www/vhosts/gymkinki.com/httpdocs/practice/admin/event_list.php": "c34e6aca4407de656edbb621823be85b9c48abf0cae6e8253b770b9a2e74e1e7"
+      },
+      "event_type_counts": "ジムカーナ\t11\t8\t0\nダートラ\t6\t6\t0",
+      "source_matches": {
+        "common/auth.php": true,
+        "common/portal_billing.php": true,
+        "common/dirt_trial_fees.php": true,
+        "common/entry_readiness.php": true,
+        "entrant/entries.php": true,
+        "login.php": true,
+        "logout.php": true
+      }
+    },
+    "local_entry_head": "8262e3290dbf544b14561693f9cb0e5ecb2649ad",
+    "protected_state_unchanged": true,
+    "entry_checkout_preserved": true,
+    "db_ddl_changes": 0,
+    "configuration_changes": 0,
+    "role_grants": 0,
+    "business_posts": 0,
+    "health": {
+      "status": "PASS",
+      "cases": [
+        {
+          "path": "/entry/login.php",
+          "status": 200
+        },
+        {
+          "path": "/manage/",
+          "status": 302
+        },
+        {
+          "path": "/manage/club-finance.php",
+          "status": 401
+        },
+        {
+          "path": "/manage/bank-settings.php",
+          "status": 401
+        },
+        {
+          "path": "/manage/accounting-review.php",
+          "status": 401
+        },
+        {
+          "path": "/manage/review.php?screen=affiliations",
+          "status": 401
+        },
+        {
+          "path": "/manage/_review-workspace.php",
+          "status": 404
+        }
+      ],
+      "business_posts": 0,
+      "authentication_posts": 0
+    }
+  },
+  "sheets": {
+    "status": "PASS",
+    "tabs_checked": 13,
+    "existing_answers_and_formulas_preserved": true,
+    "unexpected_cell_changes": 0,
+    "existing_cells_updated": 20,
+    "new_question_id": "N43",
+    "response_cell": "ここだけ回答_20261126!F61",
+    "original_record": "整合性チェック_20261101!A160:I160",
+    "native_metadata_cells_compared": 54,
+    "new_answer_blank_and_yellow": true,
+    "validation_and_hyperlinks_verified": true,
+    "google_rendered_normal_zoom_verified": true,
+    "visual_tabs": [
+      "ここだけ回答_20261126",
+      "整合性チェック_20261101",
+      "受付開始準備_20261116",
+      "12月受付_残作業_20261122"
+    ]
+  },
+  "held": [
+    "受付日時の設定・予約開放・実受付開始",
+    "実在アカウントへの権限付与",
+    "個人受付と年度資格正本の同時切替",
+    "一般公開",
+    "実メール送信",
+    "削除実行"
+  ],
+  "new_questions": [
+    "N43：12/15に新規クラブも同時開始か、更新のみ先行か"
+  ],
+  "operator_practice_site_updated": false
+}
