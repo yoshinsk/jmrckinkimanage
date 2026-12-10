@@ -142,6 +142,8 @@ MEMBERS_EXCEL_FILES=['public/manage/_review-workspace.php','public/manage/review
 PROFILES['members-excel-20261208']=(MEMBERS_EXCEL_FILES,MEMBERS_EXCEL_FILES)
 DOMAIN_BUILD_FILES=['src/Club/ClubIntakePolicy.php','src/Club/ClubIntakeService.php','src/Club/ClubService.php','src/Billing/BillingService.php','src/Operations/PreparationService.php','public/manage/club-register.php','public/manage/preparation.php','public/manage/index.php','public/entry/common/header.php']
 PROFILES['domain-build-20261210']=(DOMAIN_BUILD_FILES,DOMAIN_BUILD_FILES)
+DOMAIN_SERVICES_FILES=['src/Mail/PortalMailer.php','public/manage/assets/announce-transfer.js','public/announce.php','public/entry/forum_new/api.php','public/entry/forum_new/index.php']
+PROFILES['domain-services-20261210']=(DOMAIN_SERVICES_FILES,DOMAIN_SERVICES_FILES[2:])
 
 
 
@@ -186,7 +188,7 @@ class Release:
 
     def directory_allowed(self, relative):
         """配置と復元で同じ親ディレクトリの許可を使い、CLI用scriptsも当該profileだけに限定する。"""
-        return relative in ['src/Content','src/Events','src/Series','src/Operations','src/Input'] or (self.profile=='license-m2-20261118' and relative=='scripts') or (self.profile=='member-privacy-20261205' and relative=='src/Profile')
+        return relative in ['src/Content','src/Events','src/Series','src/Operations','src/Input'] or (self.profile=='license-m2-20261118' and relative=='scripts') or (self.profile=='member-privacy-20261205' and relative=='src/Profile') or (self.profile=='domain-services-20261210' and relative=='src/Mail')
 
     def snapshot(self):
         """既存ソース・設定と業務表を読み取りだけで比較。認証操作の監査表だけを除く。"""
@@ -234,7 +236,7 @@ class Release:
         require(all(state['flags'][k] is False for k in ['license_self_service_enabled',
                 'insurance_intents_enabled', 'yucho_import_enabled']), 'Held feature enabled')
         require(state['years'] == '2027\tshadow', 'Year source mode changed')
-        if self.profile=='domain-build-20261210':
+        if self.profile in ['domain-build-20261210','domain-services-20261210']:
             require(all(state['flags'].get(k,False) is False for k in ['club_intake_enabled','temporary_intake_enabled','staff_role_requests_enabled','license_export_enabled']),'Intake or roles enabled')
             require(state['permission_roles'] in ['OFFICE','APPROVER\nCOMMITTEE\nFINANCE\nOFFICE'],'Unexpected staff permissions')
             return {'before':state,'files':{n:{'old_sha256':sha(self.target(n))} for n in self.order}}

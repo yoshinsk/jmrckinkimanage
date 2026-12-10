@@ -23,6 +23,12 @@ class GatewayTest(unittest.TestCase):
     def setUp(self):
         self.tmp=tempfile.TemporaryDirectory();self.root=Path(self.tmp.name);self.g=LabGateway(self.root)
     def tearDown(self):self.tmp.cleanup()
+    def test_existing_configuration_update_and_restore(self):
+        initial=CANDIDATE.replace('proxy_ssl_session_reuse off;','proxy_ssl_session_reuse on;');self.g.target.write_text(initial,encoding='utf-8',newline='\n');old=module.sha(self.g.target)
+        result=self.g.replace(CANDIDATE,old);self.assertEqual(result['status'],'ACTIVE');self.g.rollback(Path(result['record']));self.assertEqual(module.sha(self.g.target),old)
+    def test_existing_configuration_update_refuses_concurrent_edit(self):
+        self.g.target.write_text('changed by another operator',encoding='utf-8')
+        with self.assertRaises(RuntimeError):self.g.replace(CANDIDATE,'0'*64)
     def test_roundtrip_retains_old_data(self):
         old=self.root/'old-data';old.write_text('preserve');inode=old.stat().st_ino
         result=self.g.apply(CANDIDATE);self.assertEqual(result['status'],'ACTIVE')

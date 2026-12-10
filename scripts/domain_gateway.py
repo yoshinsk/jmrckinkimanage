@@ -105,21 +105,46 @@ class Gateway:
     def rollback(self,record):
         self.validate_paths();need(record.parent.parent==self.backups and not record.is_symlink(),'Invalid backup record')
         data=json.loads(record.read_text(encoding='utf-8'))
-        need(data['domain']==DOMAIN and data['target']==str(self.target) and data['before_exists'] is False,'Backup target mismatch')
+        need(data['domain']==DOMAIN and data['target']==str(self.target),'Backup target mismatch')
         need(sha(self.target)==data['candidate_sha256'],'Custom configuration changed; refuse to remove it')
         # 保存後の利用者・申請等が変化してもデータは戻さない。復元中のコードと設定の不変性を確認する。
-        before=self.snapshot();self.target.unlink();self.regenerate();self.reload()
+        before=self.snapshot()
+        if data['before_exists']:
+            previous=record.parent/'previous.conf';need(sha(previous)==data['previous_sha256'],'Previous configuration mismatch')
+            self.target.write_bytes(previous.read_bytes())
+        else:self.target.unlink()
+        self.regenerate();self.reload()
         need(self.snapshot()==before,'Protected state changed during rollback')
         data['state']='rolled_back';self.record(record,data)
         return {'status':'ROLLED_BACK','record':str(record),'protected_state_unchanged':True}
 
+    def replace(self,candidate,expected):
+        """既存の自分の設定だけを更新する。並行変更を検出し、生成・reload失敗時は直前設定へ戻す。"""
+        self.validate_paths();need(sha(self.target)==expected,'Current custom configuration changed')
+        need('proxy_ssl_verify on;' in candidate and 'proxy_ssl_session_reuse off;' in candidate and 'proxy_next_upstream off;' in candidate,'TLS and no-retry policy required')
+        before=self.snapshot();previous=self.target.read_bytes();digest=hashlib.sha256(candidate.encode()).hexdigest()
+        backup=self.backups/('domain-gateway-update-'+datetime.now(timezone.utc).strftime('%Y%m%dT%H%M%S%fZ'));backup.mkdir(mode=0o700)
+        saved=backup/'previous.conf';saved.write_bytes(previous);saved.chmod(0o600);record=backup/'record.json'
+        data={'domain':DOMAIN,'target':str(self.target),'before_exists':True,'previous_sha256':expected,'candidate_sha256':digest,'before':before,'state':'prepared'};self.record(record,data)
+        need(self.snapshot()==before and sha(self.target)==expected,'Concurrent configuration change')
+        self.target.write_bytes(candidate.encode())
+        try:
+            self.regenerate();self.reload();need(self.snapshot()==before,'Protected state changed')
+            data['state']='active';self.record(record,data)
+        except Exception:
+            if sha(self.target)==digest:self.target.write_bytes(previous);self.regenerate();self.reload();data['state']='rolled_back_after_failure';self.record(record,data)
+            raise
+        return {'status':'ACTIVE','record':str(record),'candidate_sha256':digest,'protected_state_unchanged':True}
+
 
 def main():
-    parser=argparse.ArgumentParser();parser.add_argument('action',choices=['audit','apply','rollback']);parser.add_argument('--config');parser.add_argument('--record')
+    parser=argparse.ArgumentParser();parser.add_argument('action',choices=['audit','apply','replace','rollback']);parser.add_argument('--config');parser.add_argument('--record');parser.add_argument('--expected')
     args=parser.parse_args();need(os.geteuid()==0,'Root execution on the verified Plesk host required')
     gateway=Gateway()
     if args.action=='audit':result=gateway.snapshot()
-    elif args.action=='apply':need(args.config is not None,'Config required');result=gateway.apply(Path(args.config).read_text(encoding='utf-8'))
+    elif args.action in ['apply','replace']:
+        need(args.config is not None,'Config required');candidate=Path(args.config).read_text(encoding='utf-8')
+        result=gateway.apply(candidate) if args.action=='apply' else gateway.replace(candidate,args.expected)
     else:need(args.record is not None,'Record required');result=gateway.rollback(Path(args.record))
     print(json.dumps(result))
 

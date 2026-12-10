@@ -1,0 +1,312 @@
+{
+  "date_jst": "2026-12-10",
+  "status": "IMPLEMENTED_WITH_HOLDS",
+  "new_url": "https://jmrc-kinki.com/manage/",
+  "base_portal_commit": "4aca1bc9791920edc9bdbe111e1d5911fea1c511",
+  "adjacent_commit": "8262e3290dbf544b14561693f9cb0e5ecb2649ad",
+  "architecture": "New domain nginx uses existing Apache/PHP 8.4 and existing DB/private storage; new docroot may remain empty",
+  "validation": {
+    "auth": {
+      "status": "PASS",
+      "cases": 2031,
+      "lint_files": 180,
+      "reviewed_hashes_match": true,
+      "fixture_only": true
+    },
+    "application_release": {
+      "status": "PASS",
+      "tests": 122,
+      "failures": 0,
+      "errors": 0,
+      "production_connections": 0,
+      "php": "isolated_8.4",
+      "network": "none"
+    },
+    "gateway_and_transform": {
+      "status": "PASS",
+      "tests": 15
+    },
+    "marks": {
+      "status": "PASS",
+      "cases": 26,
+      "production_connections": 0
+    },
+    "marks_browser": {
+      "status": "PASS",
+      "cases": 14,
+      "fixture_only": true,
+      "production_connections": 0
+    },
+    "portal_mail": {
+      "status": "PASS",
+      "cases": 12,
+      "emails_sent": 0
+    },
+    "credential_update": {
+      "status": "PASS",
+      "cases": 14,
+      "fixture_only": true,
+      "business_users_preserved": true,
+      "production_connections": 0,
+      "network_internal": true,
+      "published_ports": []
+    },
+    "https_gateway": {
+      "status": "PASS",
+      "cases": 42
+    },
+    "old_redirect": {
+      "status": "PASS",
+      "cases": [
+        {
+          "case": "パスとクエリ保持 /entry/login.php?app=manage",
+          "result": "PASS"
+        },
+        {
+          "case": "パスとクエリ保持 /manage/card-check.php",
+          "result": "PASS"
+        },
+        {
+          "case": "パスとクエリ保持 /practice/",
+          "result": "PASS"
+        },
+        {
+          "case": "パスとクエリ保持 /entry/forum_new/",
+          "result": "PASS"
+        },
+        {
+          "case": "旧フォームを自動再送しない",
+          "result": "PASS"
+        },
+        {
+          "case": "引継ぎと通知用ファイルを維持 /announce.php",
+          "result": "PASS"
+        },
+        {
+          "case": "引継ぎと通知用ファイルを維持 /firebase-messaging-sw.js",
+          "result": "PASS"
+        },
+        {
+          "case": "対象外の未知経路を転送しない",
+          "result": "PASS"
+        },
+        {
+          "case": "新ドメインは旧nginx転送を経由しない",
+          "result": "PASS"
+        },
+        {
+          "case": "転送解除後の旧エントリーを復元",
+          "result": "PASS"
+        },
+        {
+          "case": "復元後も新ドメイン稼働 status=200",
+          "result": "PASS"
+        }
+      ],
+      "fixture_only": true,
+      "production_connections": 0,
+      "applied_to_production": false
+    },
+    "live_accounts": {
+      "status": "PASS",
+      "engines": [
+        "Chromium",
+        "WebKit"
+      ],
+      "devices": [
+        "Pixel 7",
+        "iPhone 13"
+      ],
+      "tls_verification": true,
+      "business_posts_executed": 0,
+      "business_posts_blocked": 0,
+      "authentication_posts": 8,
+      "real_business_records_created": 0,
+      "case_count": 58
+    },
+    "live_connection": {
+      "status": "PASS",
+      "hosts": {
+        "gymkinki.com": {
+          "status": "PASS",
+          "using_new_credentials": true,
+          "select_one": true,
+          "same_schema": true,
+          "held": true,
+          "php": "8.4.28"
+        },
+        "jmrc-kinki.com": {
+          "status": "PASS",
+          "using_new_credentials": true,
+          "select_one": true,
+          "same_schema": true,
+          "held": true,
+          "php": "8.4.28"
+        }
+      },
+      "business_records_created": 0,
+      "old_credentials_retained": true,
+      "dependencies_confirmed": false,
+      "probe_removed": true
+    }
+  },
+  "deployment": {
+    "application": {
+      "status": "PASS",
+      "backup": "/var/www/vhosts/gymkinki.com/private/jmrc-portal-backups/domain-services-20261210-20261210T034733Z",
+      "profile": "domain-services-20261210",
+      "files": {
+        "src/Mail/PortalMailer.php": {
+          "old_sha256": null,
+          "new_sha256": "88900f7ff5d24e5485d04650275481f5d0cf50788952002e81072c06764c4385"
+        },
+        "public/manage/assets/announce-transfer.js": {
+          "old_sha256": null,
+          "new_sha256": "d5bd378e9b48e2b702d33ce1d19d86f594bd7971e93a73a6d8f1576298741c2a"
+        },
+        "public/announce.php": {
+          "old_sha256": "c69b7b9a81f18cc21d942b6c2f405a7e76f1a5f41127daf8cf8be879de83da17",
+          "new_sha256": "ff58885ac42d97ff9d32594909993f99505799d61a30f1de4112cfb33bb17c2a",
+          "metadata": [
+            420,
+            0,
+            0
+          ]
+        },
+        "public/entry/forum_new/api.php": {
+          "old_sha256": "d3ec207470c61d1b716af2a88551da3075d4ab9a5743d4eb2bcf7bc42d9fbc3d",
+          "new_sha256": "069a1bc5a0f1d798dd1b5b13468a9d9543aeda5b3f28268c4a31231fb6b4bdc7",
+          "metadata": [
+            420,
+            10003,
+            1004
+          ]
+        },
+        "public/entry/forum_new/index.php": {
+          "old_sha256": "2490ffb1f7df136ec486ba20f202c0aef3c3484077bad907fa7c2b11ec48f962",
+          "new_sha256": "7ea55eee2f3f928385b93f401439cb231421397016ec95154bfc429fd3a8d00c",
+          "metadata": [
+            420,
+            10003,
+            1004
+          ]
+        }
+      },
+      "protected_state_unchanged": true
+    },
+    "tls": {
+      "status": "ACTIVE",
+      "record": "/var/www/vhosts/gymkinki.com/private/jmrc-portal-backups/domain-gateway-update-20261210T034525567628Z/record.json",
+      "candidate_sha256": "39777578d032930a92280c85f88f66350e4412794822787106aca3dfc2358107",
+      "protected_state_unchanged": true
+    },
+    "credential_switch": {
+      "status": "SWITCHED_OLD_ACTIVE",
+      "backup": "/var/www/vhosts/gymkinki.com/private/jmrc-portal-backups/portal-db-20261210T035151-9cc7d594",
+      "grant_groups": 40,
+      "business_rows_changed": 0
+    },
+    "final_audit": {
+      "status": "PASS",
+      "business_state_unchanged": true,
+      "accounts_roles_events_unchanged": true,
+      "old_entry_and_practice_configuration_unchanged": true,
+      "other_private_configuration_unchanged": true,
+      "configuration_sha256": "39777578d032930a92280c85f88f66350e4412794822787106aca3dfc2358107",
+      "application_file_hashes": {
+        "src/Mail/PortalMailer.php": "88900f7ff5d24e5485d04650275481f5d0cf50788952002e81072c06764c4385",
+        "public/manage/assets/announce-transfer.js": "d5bd378e9b48e2b702d33ce1d19d86f594bd7971e93a73a6d8f1576298741c2a",
+        "public/announce.php": "ff58885ac42d97ff9d32594909993f99505799d61a30f1de4112cfb33bb17c2a",
+        "public/entry/forum_new/api.php": "069a1bc5a0f1d798dd1b5b13468a9d9543aeda5b3f28268c4a31231fb6b4bdc7",
+        "public/entry/forum_new/index.php": "7ea55eee2f3f928385b93f401439cb231421397016ec95154bfc429fd3a8d00c"
+      },
+      "credential_tool_sha256": "dd22a6feeb1fb8bfdcc4d7a64921295ad34ded57955a495554f968f9b3d48e0a",
+      "changed_paths": [
+        "/var/www/vhosts/gymkinki.com/httpdocs/entry/forum_new/api.php",
+        "/var/www/vhosts/gymkinki.com/private/jmrc-portal/auth.config.php",
+        "/var/www/vhosts/gymkinki.com/private/jmrc-portal/releases/076a4b1000eaa1885ad02bfc5e82cf8fbc8163dc/src/Mail/PortalMailer.php",
+        "/var/www/vhosts/gymkinki.com/httpdocs/manage/assets/announce-transfer.js",
+        "/var/www/vhosts/gymkinki.com/httpdocs/entry/forum_new/index.php",
+        "/var/www/vhosts/gymkinki.com/httpdocs/announce.php"
+      ],
+      "unexpected_changes": [],
+      "service_main_pids_unchanged": true,
+      "old_redirect_applied": false,
+      "held_flags": {
+        "temporary_intake_enabled": false,
+        "profile_corrections_enabled": true,
+        "bank_master_enabled": true,
+        "license_self_service_enabled": false,
+        "insurance_intents_enabled": false,
+        "yucho_import_enabled": false,
+        "staff_role_requests_enabled": false,
+        "club_intake_enabled": false,
+        "license_export_enabled": false
+      },
+      "source_mode": "2027\tshadow",
+      "credential_stage": "SWITCHED_OLD_ACTIVE",
+      "probes_removed": true,
+      "active_technical_db_accounts_added": 1,
+      "failed_staging_accounts_removed": true,
+      "new_application_accounts_or_business_records_created": 0
+    }
+  },
+  "held": {
+    "club_intake": true,
+    "staff_grants": true,
+    "individual_intake": true,
+    "canonical_switch": true,
+    "automatic_mail": true,
+    "old_domain_redirect": true,
+    "old_credential_retirement": true,
+    "old_entry_practice_credentials": true,
+    "announce_shared_credentials": true
+  },
+  "operator_confirmations": {
+    "payment_provider": "link_only_no_return_or_notification_url",
+    "announce_credential_handover": "user_will_email; no messages sent by agent"
+  },
+  "payment_link_inventory": {
+    "status": "READ_ONLY",
+    "provider_confirmed_by_user": "link_only_no_return_or_callback",
+    "accounts": [
+      {
+        "purpose": "club_fee",
+        "year": "2027",
+        "enabled": true,
+        "payment_link_present": false,
+        "https_link": false
+      },
+      {
+        "purpose": "membership_fee",
+        "year": "2027",
+        "enabled": true,
+        "payment_link_present": false,
+        "https_link": false
+      }
+    ],
+    "payment_urls_rewritten": false,
+    "business_rows_changed": 0
+  },
+  "operator_inputs_pending": [
+    "Whether to start club intake with bank transfer only while PaymentCore URLs are unregistered"
+  ],
+  "remaining": [
+    "Complete dependency/Plesk/override inventory before retiring old DB credentials",
+    "Rotate and privately hand over announce credentials for user email; verify dedicated session and IP bypass handling",
+    "Complete device mark transfer and push/PWA registration plus receipt confirmation",
+    "Confirm bank-only initial intake or register actual payment page URL; no callback/return configuration needed",
+    "Connect approved mail triggers/templates; keep old senders and queue",
+    "Configure renewal date and prepare designated approver before separate intake opening",
+    "Confirm redirect exceptions/restore and cron/backup resumption"
+  ],
+  "emails_sent_this_run": 0,
+  "push_messages_sent": 0,
+  "payments_executed": 0,
+  "new_application_accounts": 0,
+  "new_business_records": 0,
+  "active_technical_db_accounts_added": 1,
+  "failed_staging_accounts_removed": true,
+  "legacy_source_unchanged": true,
+  "deployed_source_hashes_match": true
+}

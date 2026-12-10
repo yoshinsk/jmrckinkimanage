@@ -588,6 +588,12 @@ class ReleaseTest(unittest.TestCase):
                 changed=copy.deepcopy(state);changed['flags'][flag]=True;update.snapshot=lambda:changed
                 with self.assertRaises(RuntimeError):update.preflight()
 
+    def test_domain_services_roundtrip_keeps_other_files_and_auth(self):
+        update,_=self.confirmed_stage('domain-services-20261210');before=update.snapshot()
+        old={n:deploy.sha(update.target(n)) for n in update.order};backup=Path(update.apply(self.stage)['backup'])
+        update.restore(backup,json.loads((backup/'manifest.json').read_text()),strict=True)
+        self.assertEqual(before,update.snapshot());self.assertEqual(old,{n:deploy.sha(update.target(n)) for n in update.order})
+
     def test_insurance_notices_restore_only_two_existing_files(self):
         update, payload = self.confirmed_stage('insurance-notices')
         self.assertEqual(set(update.order), {'src/Insurance/InsuranceWorkbook.php', 'public/manage/insurance.php'})
