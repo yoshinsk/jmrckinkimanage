@@ -126,6 +126,6 @@ header('Content-Type: text/html; charset=utf-8');
     </details>
   <?php endif; ?>
 </main>
-<footer class="portal-footer"><div class="portal-container"><small>&copy; <?=gmdate('Y')?> JMRC近畿ポータル</small></div></footer>
+<footer class="portal-footer"><div class="portal-container"><p><a href="https://gymkinki.wixsite.com/mysite">JMRC近畿ホームページ</a></p><small>&copy; <?=gmdate('Y')?> JMRC近畿ポータル</small></div></footer>
 </body>
 </html>

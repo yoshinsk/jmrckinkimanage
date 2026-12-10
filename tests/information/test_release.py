@@ -573,6 +573,21 @@ class ReleaseTest(unittest.TestCase):
         (self.stage/'payload.json').write_text(json.dumps(payload))
         return update, payload
 
+    def test_domain_build_roundtrip_keeps_settings_and_other_code(self):
+        update,_=self.confirmed_stage('domain-build-20261210');original={n:deploy.sha(update.target(n)) for n in update.order}
+        config_before=deploy.sha(update.private/'auth.config.php');unrelated=update.web/'entry/common/parallel.php';unrelated.write_text('<?php // preserve parallel edit\n')
+        backup=Path(update.apply(self.stage)['backup']);manifest=json.loads((backup/'manifest.json').read_text())
+        update.restore(backup,manifest,strict=True)
+        self.assertEqual(original,{n:deploy.sha(update.target(n)) for n in update.order})
+        self.assertEqual(config_before,deploy.sha(update.private/'auth.config.php'));self.assertIn('preserve parallel edit',unrelated.read_text())
+
+    def test_domain_build_refuses_open_intake_and_grant_requests(self):
+        update,_=self.confirmed_stage('domain-build-20261210');state=update.snapshot()
+        for flag in ['club_intake_enabled','temporary_intake_enabled','staff_role_requests_enabled','license_export_enabled']:
+            with self.subTest(flag=flag):
+                changed=copy.deepcopy(state);changed['flags'][flag]=True;update.snapshot=lambda:changed
+                with self.assertRaises(RuntimeError):update.preflight()
+
     def test_insurance_notices_restore_only_two_existing_files(self):
         update, payload = self.confirmed_stage('insurance-notices')
         self.assertEqual(set(update.order), {'src/Insurance/InsuranceWorkbook.php', 'public/manage/insurance.php'})

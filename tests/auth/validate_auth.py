@@ -75,6 +75,7 @@ def main():
     review_paths+=['tests/club/club_split_http.php']
     review_paths+=['tests/migration/domain_http.php','tests/migration/domain_checks.py']
     review_paths+=['tests/license/domain_migration_browser.cjs','tests/license/Dockerfile.browser']
+    review_paths+=['integration/prepare_entry_navigation.py']
     review_paths+=['src/Billing/Eligibility.php','tests/membership/membership_http.php','tests/membership/concurrent_submit.php','tests/billing/billing_http.php','tests/card/card_http.php','tests/license/license_http.php','tests/license/mobile_browser.cjs','tests/auth/auth.config.php','config/auth.example.php']
     review_paths+=['tests/license/member_browser.cjs','tests/auth/dirt_integration.php']
     review_paths+=['src/Club/ClubFeePolicy.php','src/Club/ClubReviewClosure.php','src/Club/ClubRegistrationData.php','tests/club/club_closure_http.php','tests/license/club_intake_browser.cjs','design/phase2/014_club_review_closure.sql','src/Club/ClubRoster.php','src/Club/roster2026.php','design/phase2/019_club_review_events.sql']
@@ -110,6 +111,7 @@ def main():
     import runpy
     runpy.run_path(str(ROOT/'integration/prepare_entry_billing.py'))['prepare'](context/'site/entry')
     runpy.run_path(str(ROOT/'integration/prepare_entry_registration.py'))['prepare'](context/'site/entry')
+    runpy.run_path(str(ROOT/'integration/prepare_entry_navigation.py'))['prepare'](context/'site/entry')
     for source in (ROOT/'public/manage').glob('*.php'):
         shutil.copyfile(source,context/'site/manage'/source.name)
     shutil.copytree(ROOT/'public/manage/assets',context/'site/manage/assets')

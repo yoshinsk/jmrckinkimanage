@@ -140,6 +140,8 @@ CLUB_READINESS_FILES=['src/Club/ClubDuties.php','src/Operations/PreparationServi
 PROFILES['club-readiness-20261207']=(CLUB_READINESS_FILES,CLUB_READINESS_FILES)
 MEMBERS_EXCEL_FILES=['public/manage/_review-workspace.php','public/manage/review.php']
 PROFILES['members-excel-20261208']=(MEMBERS_EXCEL_FILES,MEMBERS_EXCEL_FILES)
+DOMAIN_BUILD_FILES=['src/Club/ClubIntakePolicy.php','src/Club/ClubIntakeService.php','src/Club/ClubService.php','src/Billing/BillingService.php','src/Operations/PreparationService.php','public/manage/club-register.php','public/manage/preparation.php','public/manage/index.php','public/entry/common/header.php']
+PROFILES['domain-build-20261210']=(DOMAIN_BUILD_FILES,DOMAIN_BUILD_FILES)
 
 
 
@@ -232,6 +234,10 @@ class Release:
         require(all(state['flags'][k] is False for k in ['license_self_service_enabled',
                 'insurance_intents_enabled', 'yucho_import_enabled']), 'Held feature enabled')
         require(state['years'] == '2027\tshadow', 'Year source mode changed')
+        if self.profile=='domain-build-20261210':
+            require(all(state['flags'].get(k,False) is False for k in ['club_intake_enabled','temporary_intake_enabled','staff_role_requests_enabled','license_export_enabled']),'Intake or roles enabled')
+            require(state['permission_roles'] in ['OFFICE','APPROVER\nCOMMITTEE\nFINANCE\nOFFICE'],'Unexpected staff permissions')
+            return {'before':state,'files':{n:{'old_sha256':sha(self.target(n))} for n in self.order}}
         if self.profile in ['club-review-20261118','license-m2-20261118','answers-20261119','answers-20261120','review4-20261120','l05-followup-20261120','dec22-20261122','issued-required-20261123','club-copy-20261124','candidate-20261126','club-list-20261126','roster-20261126','ready-20261126','answers-20261127','answers-20261128','answers-20261129','answers-20261130','answers-20261201','answers-20261202','joining-review-20261202','answers-20261203','club-identity-20261203','club-duties-20261203','member-privacy-20261205','answers-20261207','club-readiness-20261207','members-excel-20261208']:
             require(all(state['flags'].get(k,False) is False for k in ['club_intake_enabled','temporary_intake_enabled','staff_role_requests_enabled']),'Intake or roles enabled')
         if self.profile in ['license-m2-20261118','answers-20261119','answers-20261120','review4-20261120','l05-followup-20261120','dec22-20261122','issued-required-20261123','club-copy-20261124','candidate-20261126','club-list-20261126','roster-20261126','ready-20261126','answers-20261127','answers-20261128','answers-20261129','answers-20261130','answers-20261201','answers-20261202','joining-review-20261202','answers-20261203','club-identity-20261203','club-duties-20261203','member-privacy-20261205','answers-20261207','club-readiness-20261207','members-excel-20261208']:

@@ -1,0 +1,426 @@
+{
+  "date_jst": "2026-12-10",
+  "status": "PASS",
+  "new_url": "https://jmrc-kinki.com/manage/",
+  "production_data_shared": true,
+  "architecture": "new-domain nginx -> existing Apache TLS -> existing PHP 8.4, DB and private storage",
+  "base_portal_commit": "aac93387b1ba4e8f09a571fd5052ea01919bfa6d",
+  "adjacent_commit": "8262e3290dbf544b14561693f9cb0e5ecb2649ad",
+  "validation": {
+    "auth": {
+      "status": "PASS",
+      "cases": 2031,
+      "lint_files": 179,
+      "fixture_only": true,
+      "network_internal": true,
+      "legacy_sources_unchanged": true,
+      "reviewed_workspace_hashes_match": true
+    },
+    "proxy": {
+      "status": "PASS",
+      "cases": 42,
+      "fixture_only": true,
+      "production_connections": 0,
+      "upstream_ca_hostname_verified": true
+    },
+    "gateway_and_navigation_unit": {
+      "status": "PASS",
+      "tests": 11
+    },
+    "application_release_restore": {
+      "status": "PASS",
+      "tests": 121,
+      "failures": 0,
+      "errors": 0,
+      "production_connections": 0,
+      "php": "isolated_8.4",
+      "network": "none"
+    },
+    "live_browser": {
+      "status": "PASS",
+      "engines": [
+        "Chromium",
+        "WebKit"
+      ],
+      "devices": [
+        "Pixel 7",
+        "iPhone 13"
+      ],
+      "tls_verification": true,
+      "business_posts_executed": 0,
+      "business_posts_blocked": 0,
+      "authentication_posts": 8,
+      "real_business_records_created": 0,
+      "case_count": 58
+    },
+    "runtime": {
+      "status": "PASS",
+      "same_php": true,
+      "same_execution_user": true,
+      "same_session_directory": true,
+      "same_nonpublic_auth_config": true,
+      "same_client_ip_ignoring_forged_forwarding": true,
+      "https_both": true,
+      "keys_or_key_hashes_output": false,
+      "business_records_read": false,
+      "business_records_created": 0,
+      "probe_removed": true
+    },
+    "live_public_read_only": {
+      "checked_at_utc": "2026-12-10T03:01:33.491583+00:00",
+      "requests": [
+        {
+          "host": "gymkinki.com",
+          "path": "/",
+          "status": 302,
+          "location": "https://gymkinki.wixsite.com/mysite",
+          "body_length": 0,
+          "body_sha256": null,
+          "cookie_present": false,
+          "tls_verified": true
+        },
+        {
+          "host": "gymkinki.com",
+          "path": "/manage/",
+          "status": 302,
+          "location": "/manage/login.php",
+          "body_length": 0,
+          "body_sha256": null,
+          "cookie_present": true,
+          "tls_verified": true
+        },
+        {
+          "host": "gymkinki.com",
+          "path": "/entry/",
+          "status": 200,
+          "location": null,
+          "body_length": 50202,
+          "body_sha256": null,
+          "cookie_present": true,
+          "tls_verified": true
+        },
+        {
+          "host": "gymkinki.com",
+          "path": "/entry/login.php",
+          "status": 200,
+          "location": null,
+          "body_length": 6924,
+          "body_sha256": null,
+          "cookie_present": true,
+          "tls_verified": true
+        },
+        {
+          "host": "gymkinki.com",
+          "path": "/practice/",
+          "status": 200,
+          "location": null,
+          "body_length": 3518,
+          "body_sha256": null,
+          "cookie_present": true,
+          "tls_verified": true
+        },
+        {
+          "host": "gymkinki.com",
+          "path": "/entry/forum/",
+          "status": 302,
+          "location": "/entry/login.php",
+          "body_length": 0,
+          "body_sha256": null,
+          "cookie_present": true,
+          "tls_verified": true
+        },
+        {
+          "host": "gymkinki.com",
+          "path": "/entry/forum_new/",
+          "status": 302,
+          "location": "/entry/login.php",
+          "body_length": 0,
+          "body_sha256": null,
+          "cookie_present": true,
+          "tls_verified": true
+        },
+        {
+          "host": "gymkinki.com",
+          "path": "/announce.php",
+          "status": 200,
+          "location": null,
+          "body_length": 25408,
+          "body_sha256": null,
+          "cookie_present": true,
+          "tls_verified": true
+        },
+        {
+          "host": "gymkinki.com",
+          "path": "/firebase-messaging-sw.js",
+          "status": 200,
+          "location": null,
+          "body_length": 2748,
+          "body_sha256": "df97dc4d7df8dae11c39b31bbc4c3fba869ce9ac85cb6109d6e0e831d6842c3e",
+          "cookie_present": false,
+          "tls_verified": true
+        },
+        {
+          "host": "gymkinki.com",
+          "path": "/manage/assets/dashboard.css",
+          "status": 200,
+          "location": null,
+          "body_length": 4984,
+          "body_sha256": "4e13c8ce3cf5b88576ce580c95f78ff3dd7d660c59f301431789930967f4f514",
+          "cookie_present": false,
+          "tls_verified": true
+        },
+        {
+          "host": "gymkinki.com",
+          "path": "/entry/assets/app.css",
+          "status": 200,
+          "location": null,
+          "body_length": 67,
+          "body_sha256": "70d24b29c906632a6407cf64e4cfca04812cdf61a21745666a1cd62997bed999",
+          "cookie_present": false,
+          "tls_verified": true
+        },
+        {
+          "host": "gymkinki.com",
+          "path": "/private/auth.config.php",
+          "status": 404,
+          "location": null,
+          "body_length": 808,
+          "body_sha256": null,
+          "cookie_present": false,
+          "tls_verified": true
+        },
+        {
+          "host": "gymkinki.com",
+          "path": "/src/bootstrap.php",
+          "status": 404,
+          "location": null,
+          "body_length": 808,
+          "body_sha256": null,
+          "cookie_present": false,
+          "tls_verified": true
+        },
+        {
+          "host": "gymkinki.com",
+          "path": "/entry/storage/sessions/",
+          "status": 403,
+          "location": null,
+          "body_length": 795,
+          "body_sha256": null,
+          "cookie_present": false,
+          "tls_verified": true
+        },
+        {
+          "host": "jmrc-kinki.com",
+          "path": "/",
+          "status": 302,
+          "location": "https://jmrc-kinki.com/manage/",
+          "body_length": 138,
+          "body_sha256": null,
+          "cookie_present": false,
+          "tls_verified": true
+        },
+        {
+          "host": "jmrc-kinki.com",
+          "path": "/manage/",
+          "status": 302,
+          "location": "/manage/login.php",
+          "body_length": 0,
+          "body_sha256": null,
+          "cookie_present": true,
+          "tls_verified": true
+        },
+        {
+          "host": "jmrc-kinki.com",
+          "path": "/entry/",
+          "status": 200,
+          "location": null,
+          "body_length": 50202,
+          "body_sha256": null,
+          "cookie_present": true,
+          "tls_verified": true
+        },
+        {
+          "host": "jmrc-kinki.com",
+          "path": "/entry/login.php",
+          "status": 200,
+          "location": null,
+          "body_length": 6924,
+          "body_sha256": null,
+          "cookie_present": true,
+          "tls_verified": true
+        },
+        {
+          "host": "jmrc-kinki.com",
+          "path": "/practice/",
+          "status": 200,
+          "location": null,
+          "body_length": 3518,
+          "body_sha256": null,
+          "cookie_present": true,
+          "tls_verified": true
+        },
+        {
+          "host": "jmrc-kinki.com",
+          "path": "/entry/forum/",
+          "status": 302,
+          "location": "/entry/login.php",
+          "body_length": 0,
+          "body_sha256": null,
+          "cookie_present": true,
+          "tls_verified": true
+        },
+        {
+          "host": "jmrc-kinki.com",
+          "path": "/entry/forum_new/",
+          "status": 302,
+          "location": "/entry/login.php",
+          "body_length": 0,
+          "body_sha256": null,
+          "cookie_present": true,
+          "tls_verified": true
+        },
+        {
+          "host": "jmrc-kinki.com",
+          "path": "/announce.php",
+          "status": 200,
+          "location": null,
+          "body_length": 25408,
+          "body_sha256": null,
+          "cookie_present": true,
+          "tls_verified": true
+        },
+        {
+          "host": "jmrc-kinki.com",
+          "path": "/firebase-messaging-sw.js",
+          "status": 200,
+          "location": null,
+          "body_length": 2748,
+          "body_sha256": "df97dc4d7df8dae11c39b31bbc4c3fba869ce9ac85cb6109d6e0e831d6842c3e",
+          "cookie_present": false,
+          "tls_verified": true
+        },
+        {
+          "host": "jmrc-kinki.com",
+          "path": "/manage/assets/dashboard.css",
+          "status": 200,
+          "location": null,
+          "body_length": 4984,
+          "body_sha256": "4e13c8ce3cf5b88576ce580c95f78ff3dd7d660c59f301431789930967f4f514",
+          "cookie_present": false,
+          "tls_verified": true
+        },
+        {
+          "host": "jmrc-kinki.com",
+          "path": "/entry/assets/app.css",
+          "status": 200,
+          "location": null,
+          "body_length": 67,
+          "body_sha256": "70d24b29c906632a6407cf64e4cfca04812cdf61a21745666a1cd62997bed999",
+          "cookie_present": false,
+          "tls_verified": true
+        },
+        {
+          "host": "jmrc-kinki.com",
+          "path": "/private/auth.config.php",
+          "status": 404,
+          "location": null,
+          "body_length": 808,
+          "body_sha256": null,
+          "cookie_present": false,
+          "tls_verified": true
+        },
+        {
+          "host": "jmrc-kinki.com",
+          "path": "/src/bootstrap.php",
+          "status": 404,
+          "location": null,
+          "body_length": 808,
+          "body_sha256": null,
+          "cookie_present": false,
+          "tls_verified": true
+        },
+        {
+          "host": "jmrc-kinki.com",
+          "path": "/entry/storage/sessions/",
+          "status": 403,
+          "location": null,
+          "body_length": 795,
+          "body_sha256": null,
+          "cookie_present": false,
+          "tls_verified": true
+        }
+      ],
+      "business_posts": 0
+    },
+    "live_gateway_rollback": {
+      "status": "ROLLED_BACK",
+      "old_entry_preserved": true,
+      "new_gateway_reapplied": true
+    }
+  },
+  "deployment": {
+    "status": "PASS",
+    "gateway_active": true,
+    "configuration_sha256": "ef1c0b839f2d4dbd2cbd264fd46cde0b738b99676296459f2e6b4c839be0cf66",
+    "gateway_backup": "/var/www/vhosts/gymkinki.com/private/jmrc-portal-backups/domain-gateway-20261210T030209236071Z",
+    "application_backup": "/var/www/vhosts/gymkinki.com/private/jmrc-portal-backups/domain-build-20261210-20261210T030316Z",
+    "application_file_hashes": {
+      "src/Club/ClubIntakePolicy.php": "52159af15a5de3fe5645b07493a069d289d606b786d7073ca1b24f6168c13ee1",
+      "src/Club/ClubIntakeService.php": "e0c9f6da1a2b66197a975eaf674ff0674c85b94aa09b1803457c142145eb6a19",
+      "src/Club/ClubService.php": "787f3daf4457d75fb94d683123efdd8edc8557096d486d01c343946f0969093e",
+      "src/Billing/BillingService.php": "52fd8867d7035f7689e5a80bcf51ffc7def782c1832127509bfe7156df6e6523",
+      "src/Operations/PreparationService.php": "db6ed10a2a292c585c6e4066411a112569666d99b7289344e843b7fa453a8e93",
+      "public/manage/club-register.php": "dc57b10b998239acdbf52bc29aeb091c6a853b59649cf28671a60cdde3f05b4a",
+      "public/manage/preparation.php": "85a80b3310f605397530ddf206079a37b121d83c4158e16d8eb11337a3bdaa30",
+      "public/manage/index.php": "ad98805c1b9380d5b3e41cc4ed80476132b4f3cfbfc9dbd3f5423423c6ac5c68",
+      "public/entry/common/header.php": "4847c7466aa27e2631a0e5c82698613a1cc18f320219f5df13d4a766f6ddf8de"
+    },
+    "changed_protected_paths": [
+      "/var/www/vhosts/gymkinki.com/httpdocs/entry/common/header.php",
+      "/var/www/vhosts/gymkinki.com/httpdocs/manage/club-register.php",
+      "/var/www/vhosts/gymkinki.com/httpdocs/manage/index.php",
+      "/var/www/vhosts/gymkinki.com/httpdocs/manage/preparation.php",
+      "/var/www/vhosts/gymkinki.com/private/jmrc-portal/releases/076a4b1000eaa1885ad02bfc5e82cf8fbc8163dc/src/Billing/BillingService.php",
+      "/var/www/vhosts/gymkinki.com/private/jmrc-portal/releases/076a4b1000eaa1885ad02bfc5e82cf8fbc8163dc/src/Club/ClubIntakePolicy.php",
+      "/var/www/vhosts/gymkinki.com/private/jmrc-portal/releases/076a4b1000eaa1885ad02bfc5e82cf8fbc8163dc/src/Club/ClubIntakeService.php",
+      "/var/www/vhosts/gymkinki.com/private/jmrc-portal/releases/076a4b1000eaa1885ad02bfc5e82cf8fbc8163dc/src/Club/ClubService.php",
+      "/var/www/vhosts/gymkinki.com/private/jmrc-portal/releases/076a4b1000eaa1885ad02bfc5e82cf8fbc8163dc/src/Operations/PreparationService.php"
+    ],
+    "unexpected_protected_changes": [],
+    "same_domain_mail_dns_account_roles_event_metadata": true,
+    "all_service_main_pids_unchanged": true,
+    "application_protected_snapshot_matches": true,
+    "flags": {
+      "club_intake_enabled": false,
+      "temporary_intake_enabled": false,
+      "staff_role_requests_enabled": false,
+      "license_export_enabled": false
+    },
+    "source_mode": "shadow",
+    "baseline_hashes_before_application_match": true,
+    "persistent_rollback_tool_saved": true,
+    "new_php_files_left_in_public_manage": []
+  },
+  "held": [
+    "club_new_rejoin_intake",
+    "club_renewal_intake",
+    "staff_grants",
+    "personal_intake",
+    "canonical_switch",
+    "old_domain_redirect",
+    "automated_mail",
+    "deletion"
+  ],
+  "business_records_created": 0,
+  "database_changes": false,
+  "business_configuration_or_permission_changes": false,
+  "emails_sent_this_run": 0,
+  "remaining": [
+    "Q14 application credential rotation",
+    "new-host browser local data and push/PWA migration",
+    "mail/QR/payment URL integration",
+    "renewal timestamp configuration and staff readiness",
+    "cron pause confirmation, old URL redirects and explicit intake opening"
+  ],
+  "raw_private_evidence": "tmp/new_domain_live_20261210/ (git ignored; no account credentials in this delivery)"
+}
