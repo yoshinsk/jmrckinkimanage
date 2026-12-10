@@ -1,0 +1,88 @@
+{
+  "recorded_date_jst": "2026-12-10",
+  "source": "依頼者チャットQ1～Q14、その後の宛先訂正・開始日指定・Q12～Q14の推奨案採用",
+  "status": "PLAN_ONLY_NOT_APPLIED",
+  "procedure": "Documents/phase2/20261210_新ドメイン移行とクラブ先行受付_最終手順.md",
+  "canonical_url": "https://jmrc-kinki.com/manage/",
+  "scope": ["manage", "entry", "practice", "forum", "forum_new", "announce", "関連ページ・画像・PDF・API・通知用ファイル"],
+  "old_domain": "gymkinki.com",
+  "old_domain_policy": "維持して対応する新URLへ転送。旧フォーム、自動通知、通知用ファイル、データ引継ぎに必要な経路は区別する",
+  "root_policy": "新トップは/manage/へ案内し、既存Wixホームページへのリンクを残す",
+  "account_policy": "利用者ID・既存パスワード・確認状態・停止状態・既存役割・データを維持。新ドメインで再サインイン",
+  "data_policy": "同じDB・保存領域・暗号鍵・既存IDを保持。台帳の二重運用、履歴削除、JAF番号だけでのクラブ統合はしない",
+  "old_unsent_form_policy": "新URLへ自動再送・自動登録せず、サインインして開き直す案内を表示",
+  "reception_schedule": {
+    "new_and_rejoin": {"start": "準備・検証・確認完了後の適用時刻", "applied": false},
+    "renewal": {"start_jst": "2026-12-15T00:00:00+09:00", "start_utc": "2026-12-14T15:00:00Z", "applied": false},
+    "personal_and_canonical": {"start_jst": "2027-01-01T00:00:00+09:00", "start_utc": "2026-12-31T15:00:00Z", "simultaneous": true, "applied": false},
+    "requires_implementation": "現行のクラブ受付の共通開始条件を新規・再加入と更新で分離し、全ての提出・接続経路をサーバー側で検査する"
+  },
+  "initial_approver": {
+    "subject": "N23 F13で指定された吉川副運営委員長の既存アカウント",
+    "role": "APPROVER",
+    "valid_from": "設定時",
+    "valid_until_exclusive_jst": "2028-01-01T00:00:00+09:00",
+    "valid_until_exclusive_utc": "2027-12-31T15:00:00Z",
+    "preserve_other_roles": true,
+    "self_approval_prohibited": true,
+    "applied": false
+  },
+  "mail": {
+    "existing_from": "維持",
+    "new_portal_from": "portal@jmrc-kinki.com",
+    "new_portal_display_name": "JMRC近畿ポータル",
+    "mailbox_created_by_user": true,
+    "read_only_mailbox_tls_dns_checks": "確認済み。実送信の成功・認証判定の証明とは区別",
+    "test_recipient": "依頼者が訂正した最新のGmail。非公開の実施台帳で値を照合",
+    "test_message_count_authorized": 1,
+    "credentials_included": false,
+    "smtp_auth_test_performed": false,
+    "test_mail_sent": false,
+    "received_verified": false
+  },
+  "browser_data": {
+    "announce": "旧画面から再出走・不出走データを書き出し、新画面へ同じイベントとして読み込む。認証値・通知トークンは含めない",
+    "push_and_pwa": "新オリジンで通知許可・ホーム画面登録を設定し直す案内。既存トークンを一括削除しない",
+    "migration_performed": false
+  },
+  "credential_update": {
+    "scope": "調査出力に混在したDB接続用認証値の本番有効性を確認し、必要な接続用認証値とアナウンス専用認証値を更新",
+    "preserve_end_user_passwords": true,
+    "preserve_data_encryption_and_qr_keys": true,
+    "do_not_restore_revoked_credentials": true,
+    "performed": false
+  },
+  "cron": {
+    "pause_owner": "ユーザー",
+    "pause_confirmed": false,
+    "server_jobs_read_only_findings": "毎分の既存メール送信と1日2回のバックアップ登録。タイムゾーン・実行状態・他のスケジューラは適用時に再確認",
+    "restore_only_previously_enabled_jobs": true,
+    "codex_automation_separate_from_server_cron": true,
+    "changed_by_this_task": false
+  },
+  "topology": {
+    "candidate": "Plesk標準機能で新subscriptionを旧subscriptionへ統合し、新ドメインを追加ドメインとして保持。統合後に既存httpdocs・PHP8.4・既存OSユーザーを共有",
+    "preserve_mailbox_dns_certificates_required": true,
+    "subscription_rollback_required_separately_from_web_rollback": true,
+    "production_execution_verified": false,
+    "preservation_and_rollback_not_yet_verified": true
+  },
+  "remaining_technical_checks": [
+    "新旧の公開構成・同版Pleskの移動条件、対象外サイトへの影響",
+    "portalメール・DNS・Web/mail証明書の保持と統合自体の復旧",
+    "旧フォームと外部通知、決済事業者側の通知先・戻り先",
+    "アナウンス書出し・読込みと通知/PWAの引継ぎ",
+    "新規・再加入と更新を分ける実装・境界試験",
+    "承認者の初期設定、必要な認証値更新、限定したメール送受信",
+    "ユーザー側のcron停止完了、開始直前のコード・設定・データ差分照合",
+    "個人受付・正本同時切替に必要な正式入力・移行・既存entry接続等の残作業"
+  ],
+  "spreadsheet_response_snapshot": "Documents/answers/20261210_運営委員会決定の受領と反映状況.json",
+  "spreadsheet_updated_by_this_task": false,
+  "n43_resolved_in_chat": true,
+  "application_code_changed_by_this_task": false,
+  "production_changed_by_this_task": false,
+  "reception_opened_by_this_task": false,
+  "role_granted_by_this_task": false,
+  "committed_or_pushed_by_this_task": false
+}

@@ -72,6 +72,9 @@ def main():
                   'src/Operations/AccountingWorkflow.php','public/manage/_accounting-workflow.php','public/manage/bank.php','public/manage/card-check.php','public/manage/card.php','public/manage/clubs.php','public/manage/index.php','public/manage/insurance.php','public/manage/licenses.php','public/manage/temporary-approve.php','public/manage/_office-layout.php','src/Input/TextInput.php','src/Club/ClubIntakePolicy.php','src/Club/ClubRegistrationData.php','src/Club/ClubIntakeService.php','public/manage/club-register.php','public/manage/assets/input-normalization.js','public/manage/assets/club-intake.js','design/phase2/013_club_intake.sql','design/phase2/013_club_fee_profiles_2027.sql','public/manage/_bootstrap.php']
     review_paths+=['src/Profile/EntryProfile.php','src/Club/ClubOperations.php','public/manage/club-finance.php','public/manage/memberships.php','public/manage/billing.php','tests/club/club_operations_http.php','tests/license/club_operations_browser.cjs']
     review_paths+=['tests/club/club_boundary_policy.php','tests/club/club_boundary_http.php']
+    review_paths+=['tests/club/club_split_http.php']
+    review_paths+=['tests/migration/domain_http.php','tests/migration/domain_checks.py']
+    review_paths+=['tests/license/domain_migration_browser.cjs','tests/license/Dockerfile.browser']
     review_paths+=['src/Billing/Eligibility.php','tests/membership/membership_http.php','tests/membership/concurrent_submit.php','tests/billing/billing_http.php','tests/card/card_http.php','tests/license/license_http.php','tests/license/mobile_browser.cjs','tests/auth/auth.config.php','config/auth.example.php']
     review_paths+=['tests/license/member_browser.cjs','tests/auth/dirt_integration.php']
     review_paths+=['src/Club/ClubFeePolicy.php','src/Club/ClubReviewClosure.php','src/Club/ClubRegistrationData.php','tests/club/club_closure_http.php','tests/license/club_intake_browser.cjs','design/phase2/014_club_review_closure.sql','src/Club/ClubRoster.php','src/Club/roster2026.php','design/phase2/019_club_review_events.sql']
@@ -130,6 +133,7 @@ def main():
         shutil.copyfile(source,context/'tests'/source.name)
     for source in (ROOT/'tests/club').glob('*.php'):
         shutil.copyfile(source,context/'tests'/source.name)
+    shutil.copyfile(ROOT/'tests/migration/domain_http.php',context/'tests/domain_http.php')
     for source in (ROOT/'tests/card').glob('*.php'):
         shutil.copyfile(source,context/'tests'/source.name)
     for source in (ROOT/'tests/license').glob('*.php'):
@@ -162,7 +166,7 @@ def main():
     # 検証専用証明書。実ドメインの秘密鍵・証明書は使わない。
     command(['wsl.exe','-d','Ubuntu','--','openssl','req','-x509','-newkey','rsa:2048','-nodes',
              '-keyout',linux+'/tls.key','-out',linux+'/tls.crt','-days','1',
-             '-subj','/CN=web','-addext','subjectAltName=DNS:web'])
+             '-subj','/CN=web','-addext','subjectAltName=DNS:web,DNS:jmrc-kinki.com,DNS:gymkinki.com'])
     print('Building isolated PHP-FPM and nginx images',flush=True)
     docker('build','-f',linux+'/Dockerfile.php','-t','jmrc-auth-php:20261027',linux,timeout=300)
     docker('build','-f',linux+'/Dockerfile.nginx','-t','jmrc-auth-nginx:20261027',linux,timeout=180)
@@ -246,8 +250,9 @@ def main():
         for table in ['users','entrants','jmrc_annual_memberships','email_verifications','portal_account_controls']:
             db_sql(f"GRANT INSERT,UPDATE,DELETE ON jmrckinki_auth_lab.{table} TO 'auth_runtime'@'%';")
         for name,alias,image in [(NAMES[1],'app','jmrc-auth-php:20261027'),(NAMES[0],'web','jmrc-auth-nginx:20261027')]:
+            domain_aliases=['--network-alias','jmrc-kinki.com','--network-alias','gymkinki.com'] if alias=='web' else []
             docker('run','--detach','--name',name,'--label',LABEL,'--network',NETWORK,'--network-alias',alias,
-                   '--memory','256m','--cpus','1',image)
+                   *domain_aliases,'--memory','256m','--cpus','1',image)
             created.append(name)
         db_sql('CREATE DATABASE jmrckinki_answers_lab CHARACTER SET utf8mb4; USE jmrckinki_answers_lab;'+(ROOT/'tests/phase2/legacy_schema.sql').read_text(encoding='utf-8')+(ROOT/'design/phase2/001_portal_schema.sql').read_text(encoding='utf-8'))
         db_sql("GRANT ALL ON jmrckinki_answers_lab.* TO 'lab_fixture'@'%';")
@@ -286,6 +291,11 @@ def main():
         print('Testing login, logout and permission boundaries over HTTPS',flush=True)
         result=docker('exec','--user','www-data',NAMES[1],'php','/srv/tests/run_http.php',timeout=180)
         report=json.loads(result.stdout)
+        split=json.loads(docker('exec',NAMES[1],'php','/srv/tests/club_split_http.php',timeout=60).stdout)
+        report['club_split_validation']=split
+        report['cases'].extend(split['cases'])
+        migration=runpy.run_path(str(ROOT/'tests/migration/domain_checks.py'))['validate'](docker,NAMES,db_sql)
+        report['domain_migration_validation']=migration
         report['editor_database_validation']=editor_release
         report['joining_database_validation']=joining_release
         report['club_identity_database_validation']=identity_release

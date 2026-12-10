@@ -34,6 +34,7 @@ def main():
     gate='Fixture-Gate-Aa123456!';access={'url':'https://portal-test.gymkinki.com/','gate_user':'jmrc-test','gate_password':gate,'accounts':accounts}
     write(private/'accounts.json',json.dumps(accounts))
     cfg={'club_intake_enabled':True,'data_key':base64.b64encode(b'O'*32).decode(),'db':{'dsn':'mysql:host=127.0.0.1;dbname='+DB+';charset=utf8mb4','user':'jmrc_operator_lab','password':'fixture_db_only'},'session':{'save_path':'/srv/site/private/operator-lab/sessions','name':'JMRC_OPERATOR_LAB','lifetime':28800,'secure':True,'legacy_session_until':'2000-01-01T00:00:00Z'}}
+    cfg['club_renewal_open_at']={2027:'2000-01-01 00:00:00.000000'}  # 架空の更新・再加入回帰試験専用。
     write(private/'auth.config.php',php_config(cfg))
     legacy={'db':{'host':'127.0.0.1','port':3306,'name':DB,'charset':'utf8mb4','collation':'utf8mb4_general_ci','user':'jmrc_operator_lab','pass':'fixture_db_only'},'features':{'audit_log':True},'base_url':'/entry/','system_name':'架空の操作練習','storage_path':'/srv/site/private/operator-lab/storage','club_portal':{'allow_event_create':False},'password_policy':[]}
     write(public/'entry/common/config.php',php_config(legacy))

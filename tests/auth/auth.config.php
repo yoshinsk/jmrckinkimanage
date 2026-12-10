@@ -4,6 +4,7 @@
 return [
     'temporary_intake_enabled'=>true, // 架空データの既存Temporary処理だけを検証。本番未設定は停止。
     'club_intake_enabled'=>true, // 架空申請だけ。本番は未設定=停止を維持。
+    'club_renewal_open_at'=>[2026=>'2000-01-01 00:00:00.000000',2027=>'2000-01-01 00:00:00.000000'], // 架空年度の動的境界試験専用。実日程は別試験で固定する。
     'staff_role_requests_enabled'=>true, // 架空アカウントのHTTP申請・相互承認だけで使用。本番では未設定=停止。
     'profile_corrections_enabled'=>true,
     'bank_master_enabled'=>true,

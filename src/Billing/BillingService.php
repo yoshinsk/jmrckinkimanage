@@ -26,6 +26,7 @@ final class BillingService
             if ($a['status']==='approved') { throw new HttpFailure(409,'既存年度登録の会費証跡を事務局で照合してください'); }
             if (!in_array($a['status'],['submitted','approved'],true) || !in_array($cy['status'],['pending','approved'],true)) { throw new HttpFailure(409,'現在の状態では請求できません'); }
             if(!\Jmrc\Club\ClubIntakePolicy::enabled()){throw new HttpFailure(503,'クラブ会費の受付は準備中です');}
+            \Jmrc\Club\ClubIntakePolicy::requireClubStarted($this->db,$clubYear);
             if (!$this->one("SELECT year FROM portal_years WHERE year=? AND source_mode IN('shadow','portal') AND UTC_TIMESTAMP(6)<valid_until FOR UPDATE",[$cy['year']])) { throw new HttpFailure(409,'年度会費の対象外です'); }
             if (!$this->one('SELECT category_digit FROM portal_club_categories WHERE category_digit=? AND enabled=1',[$cy['category_digit']])) { throw new HttpFailure(422,'クラブ区分を確認してください'); }
             $rules=$this->all("SELECT * FROM portal_fee_rules WHERE year=? AND purpose_code='club_fee' AND member_type=? AND charge_unit='year'
@@ -67,6 +68,7 @@ final class BillingService
             $base=$this->one('SELECT invoice_id FROM portal_club_charges WHERE club_year_id=?',[$clubYear])?:throw new HttpFailure(409,'先に元の年会費請求を発行してください');
             $prior=$this->one('SELECT invoice_id FROM portal_club_joining_charges WHERE club_year_id=?',[$clubYear]);
             if($prior){return $this->invoice((int)$prior['invoice_id']);}
+            \Jmrc\Club\ClubIntakePolicy::requireClubStarted($this->db,$clubYear);
             $app=$this->one('SELECT status FROM portal_applications WHERE id=? FOR UPDATE',[$cy['application_id']]);
             $year=$this->one('SELECT source_mode,valid_until FROM portal_years WHERE year=?',[$cy['year']]);
             $now=$at??new \DateTimeImmutable('now',new \DateTimeZone('UTC'));

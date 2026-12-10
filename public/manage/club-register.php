@@ -47,13 +47,15 @@ $notice=null;
 if(!$json&&$record&&isset($_SESSION['club_intake_notice'])&&(int)$_SESSION['club_intake_notice']['id']===(int)$record['id']){$notice=$_SESSION['club_intake_notice'];unset($_SESSION['club_intake_notice']);}
 $years=$db->query('SELECT * FROM portal_years ORDER BY year DESC')->fetchAll();$year=(int)($values['year']??($years[0]['year']??2027));$selected=null;foreach($years as $y){if((int)$y['year']===$year){$selected=$y;}}
 $open=$selected&&ClubIntakePolicy::open($selected,new DateTimeImmutable('now',new DateTimeZone('UTC')),$config);
+$renewalOpen=$selected&&ClubIntakePolicy::open($selected,new DateTimeImmutable('now',new DateTimeZone('UTC')),$config,'renewal');
+$renewalStart=$selected?ClubIntakePolicy::startsAt($selected,'renewal',$config):null;
 $reviewOpen=$selected&&$closure->canEdit($selected);$reviewState=$selected?$closure->state($year):['closed'=>false,'closed_at'=>null,'pending_count'=>0];
 $listOffice=$staff&&($_GET['all']??'')==='1';
 $listYear=isset($_GET['list_year'])?$number($_GET,'list_year',true):0;
 $listState=$text($_GET,'list_state','all');$listBefore=isset($_GET['before'])?$number($_GET,'before',true):0;
 $listing=$service->listing($user['id'],$listOffice,$listYear,$listState,$listBefore);
 $listParams=['list_year'=>$listYear,'list_state'=>$listState]+($listOffice?['all'=>'1']:[]);
-if($json){header('Content-Type: application/json; charset=utf-8');echo json_encode(['open'=>(bool)$open,'review_open'=>(bool)$reviewOpen,'review_closed'=>$reviewState['closed'],'office'=>$office,'record'=>$record,'applications'=>$listing,'candidates'=>$candidates,'quote'=>$quote],JSON_UNESCAPED_UNICODE|JSON_THROW_ON_ERROR);exit;}
+if($json){header('Content-Type: application/json; charset=utf-8');echo json_encode(['open'=>(bool)$open,'open_by_kind'=>['new'=>(bool)$open,'rejoin'=>(bool)$open,'renewal'=>(bool)$renewalOpen],'renewal_opens_at'=>$renewalStart?->setTimezone(new DateTimeZone('Asia/Tokyo'))->format(DATE_ATOM),'review_open'=>(bool)$reviewOpen,'review_closed'=>$reviewState['closed'],'office'=>$office,'record'=>$record,'applications'=>$listing,'candidates'=>$candidates,'quote'=>$quote],JSON_UNESCAPED_UNICODE|JSON_THROW_ON_ERROR);exit;}
 $e=static fn($v)=>htmlspecialchars((string)$v,ENT_QUOTES,'UTF-8');$csrf=$e($auth->csrfToken());
 $select=static function(string $key,array $options,string $current)use($e,$year):void{echo '<select id="club-'.$e($key).'" name="'.$e($key).'" required><option value="">選択してください</option>';foreach($options as $v=>$label){echo '<option value="'.$e($v).'"'.((string)$v===$current?' selected':'').($year===2027&&$key==='jaf_kind'&&$v==='special_org'?' disabled':'').'>'.$e($label).'</option>';}echo '</select>';};
 $hidden=static function(string $action)use($csrf,$e,$record):void{echo '<input type="hidden" name="_csrf" value="'.$csrf.'"><input type="hidden" name="action" value="'.$e($action).'">';if($record){echo '<input type="hidden" name="id" value="'.$e($record['id']).'"><input type="hidden" name="row_version" value="'.$e($record['row_version']).'">';}};
@@ -64,6 +66,7 @@ header('Content-Type: text/html; charset=utf-8');
 <main id="main" class="portal-container" tabindex="-1"><h1>クラブ登録の申請</h1>
 <?php if($notice):?><section class="office-panel" role="status" aria-labelledby="submitted-title"><h2 id="submitted-title"><?=$notice['action']==='submit'?'申請を提出しました。事務局の確認待ちです。':'訂正した申請を保存しました。事務局の確認待ちです。'?></h2><p>申請番号 <strong><?=$e($record['id'])?></strong> をメモしてください。次は事務局が内容を確認します。同じ申請を新しく作り直す必要はありません。請求・入金確認・年度承認はまだ完了していません。</p></section><?php endif;?>
 <p>事前の事務局確認や代表者権限がなくても申請する方式です。「更新」を選ぶと、提出後に事務局が既存クラブと照合します。候補を選ぶだけではクラブの操作権限は付きません。</p>
+<section class="office-panel" aria-labelledby="intake-period-title"><h2 id="intake-period-title">登録方法ごとの受付状況</h2><p>新規入会・再加入：<?=$open?'提出できます':'受付開始前・保留中、または締切後です'?>。</p><p>更新：<?=$renewalOpen?'提出できます':($renewalStart?'開始は'.$e($renewalStart->setTimezone(new DateTimeZone('Asia/Tokyo'))->format('Y年n月j日 H:i')).'（日本時間）です。受付設定が保留中、または締切後の場合は提出できません':'開始日時の設定待ちです')?>。</p><p>開始前の「更新」を新規入会に変えて提出しないでください。再加入は新規扱いです。提出後、事務局が前年度の登録履歴と照合します。</p></section>
 <p class="portal-notice">2027年度は公認団体・加盟団体・準加盟団体の正会員年会費が20,000円です。新規入会の入会金は10,000円、前年度登録のある更新は0円です。関連団体・企業の入会金免除は維持します。更新は3月31日までに年会費の満額入金確認が必要です。入会金免除の関連団体・企業を除き、期限を過ぎた未完了の更新には4月1日から入会金10,000円を追加します。期限内に満額確認した更新の入会金免除は、後日の入金訂正があっても維持します。特別団体（区分7）は加盟対象外、賛助登録団体の年会費は20,000円です。受付開始は引き続き保留しています。</p>
 <p class="portal-notice" role="status"><?=$open?'クラブ登録の受付中です。':'クラブ登録は受付開始前・準備中です。まだ申請を提出できません。料金と入力項目は確認できます。'?></p>
 <p>クラブ受付は12月1日、個人会員受付と正本切替は1月1日に同時実施する方針です。ここで個人会員受付や正本の設定は変更しません。</p>

@@ -54,7 +54,8 @@ final class ClubService
                 if (!$same) { throw new HttpFailure(409,'年度登録済みです。既存の登録を確認してください'); }
                 return $this->read($actor,(int)$old['id'])+['replayed'=>true];
             }
-            ClubIntakePolicy::requireOpen($this->db,$year);
+            // この旧入口は既存クラブの年度登録専用。新規受付を名乗って更新開始を迂回させない。
+            ClubIntakePolicy::requireOpen($this->db,$year,null,'renewal');
             try{ClubFeePolicy::requireRegistrationCategory($year,$category);}catch(\DomainException $e){throw new HttpFailure(409,$e->getMessage());}
             if (!$this->one('SELECT category_digit FROM portal_club_categories WHERE category_digit=? AND enabled=1',[$category])) { throw new HttpFailure(422,'有効なクラブ区分を指定してください'); }
             $bank=$this->bank($club,$year,$input);
@@ -92,6 +93,7 @@ final class ClubService
             $a=$this->one('SELECT status,applicant_user_id FROM portal_applications WHERE id=? FOR UPDATE',[$r['application_id']]);
             // 既存の承認済み履歴は再分類しない。新たな承認だけは入金の有無より先に加盟対象を確認する。
             if($a['status']!=='approved'){try{ClubFeePolicy::requireRegistrationCategory((int)$r['year'],$r['category_digit']);}catch(\DomainException $e){throw new HttpFailure(409,$e->getMessage());}}
+            if($a['status']!=='approved'){ClubIntakePolicy::requireClubStarted($this->db,$id);}
             $state=(new ClubEligibility($this->db))->evaluate($id);
             if (!$state['paid']) { throw new HttpFailure(409,'クラブ年会費の満額入金確認が必要です'); }
             if ($a['status']==='approved') { return $this->read($actor,$id); }

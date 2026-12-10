@@ -9,6 +9,11 @@ final class Browser
 {
     public array $cookies = [];
     public array $lastHeaders = [];
+    /** 内部ネットワークに閉じた移行試験だけが新旧ホストを選ぶ。実サービスへ接続する用途には使わない。 */
+    public function __construct(private readonly string $origin='https://web')
+    {
+        if(!in_array($origin,['https://web','https://jmrc-kinki.com','https://gymkinki.com'],true)){throw new InvalidArgumentException('Lab origin required');}
+    }
 
     /** リダイレクトを自動追従せず、Cookie/遷移/状態コードをそのまま観測する。 */
     public function request(string $path, ?array $form = null, string $method = 'GET'): array
@@ -27,7 +32,7 @@ final class Browser
                 'follow_location'=>0,'timeout'=>10],
             'ssl'=>['cafile'=>'/srv/tests/tls.crt','verify_peer'=>true,'verify_peer_name'=>true],
         ]);
-        $body = file_get_contents('https://web'.$path, false, $context);
+        $body = file_get_contents($this->origin.$path, false, $context);
         $response = $http_response_header ?? [];
         $this->lastHeaders = $response;
         $status = (int)explode(' ', $response[0] ?? 'HTTP/1.1 0')[1];
@@ -73,6 +78,8 @@ function identity(Browser $browser, string $app = 'manage'): array
     return json_decode($result['body'],true,512,JSON_THROW_ON_ERROR);
 }
 
+// 単独の追加試験も同じHTTPヘルパーを使う。テストCLI以外ではこのファイルを読み込まない。
+if(defined('JMRC_HTTP_HELPERS_ONLY')){return;}
 $results = [];
 $db = new PDO('mysql:host=db;dbname=jmrckinki_auth_lab;charset=utf8mb4','lab_fixture','lab_fixture_only', [PDO::ATTR_ERRMODE=>PDO::ERRMODE_EXCEPTION]);
 $db->exec("SET time_zone='+00:00'");

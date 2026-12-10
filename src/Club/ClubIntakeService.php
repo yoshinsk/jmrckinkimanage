@@ -20,7 +20,7 @@ final class ClubIntakeService
             $this->actor($actor);$this->key($key);$data=ClubRegistrationData::normalize($input);$box=$this->box();$digest=$this->digest($year,$data);
             $old=$this->one('SELECT i.* FROM portal_club_intakes i JOIN portal_applications a ON a.id=i.application_id WHERE a.request_key=? FOR UPDATE',[$key]);
             if($old){if((int)$old['applicant_user_id']!==$actor||!hash_equals($old['payload_hmac'],$digest)){throw new HttpFailure(409,'処理キーが別の申請で使用済みです');}return $this->read($actor,(int)$old['id'])+['replayed'=>true];}
-            ClubIntakePolicy::requireOpen($this->db,$year,$this->config);
+            ClubIntakePolicy::requireOpen($this->db,$year,$this->config,$data['registration_kind']);
             $this->candidate($data);
             $q=ClubRegistrationData::quote($this->db,$year,$data['jaf_kind'],$data['membership_kind'],$data['registration_kind']);
             $this->run("INSERT INTO portal_applications(kind,applicant_user_id,year,status,request_key,submitted_at) VALUES('club',?,?,'submitted',?,UTC_TIMESTAMP(6))",[$actor,$year,$key]);$app=(int)$this->db->lastInsertId();
@@ -82,6 +82,7 @@ final class ClubIntakeService
             if(!ClubIntakePolicy::enabled($this->config)){throw new HttpFailure(503,'クラブ申請の変更は準備中です');}
             if((int)$r['row_version']!==$version||$r['review_state']==='linked'){throw new HttpFailure(409,'別の更新または年度登録があります。事務局へ確認してください');}
             $data=ClubRegistrationData::normalize($input);
+            ClubIntakePolicy::requireStarted($this->db,(int)$r['year'],$data['registration_kind'],$this->config);
             if(isset($input['year'])&&(string)\Jmrc\Input\TextInput::normalize((string)$input['year'])!==(string)$r['year']){throw new HttpFailure(409,'提出済み申請の年度は変更できません');}
             $this->candidate($data);$q=ClubRegistrationData::quote($this->db,(int)$r['year'],$data['jaf_kind'],$data['membership_kind'],$data['registration_kind']);
             $this->revision($r,$actor);
@@ -115,6 +116,7 @@ final class ClubIntakeService
             $this->office($actor);if(!ClubIntakePolicy::enabled($this->config)){throw new HttpFailure(503,'クラブ申請の照合は準備中です');}
             $r=$this->one('SELECT * FROM portal_club_intakes WHERE id=? FOR UPDATE',[$id])?:throw new HttpFailure(404,'クラブ申請がありません');
             if((int)$r['row_version']!==$version||!in_array($r['review_state'],['submitted','renewal_review'],true)||!$checked){throw new HttpFailure(409,'版と申請内容・区分・クラブの照合確認を行ってください');}
+            ClubIntakePolicy::requireStarted($this->db,(int)$r['year'],$r['registration_kind'],$this->config);
             $data=$this->read($actor,$id)['data'];$q=ClubRegistrationData::quote($this->db,(int)$r['year'],$r['jaf_kind'],$r['membership_kind'],$r['registration_kind']);
             if($fixedCode===''){$fixedCode=$data['jaf_number'];}
             if($fixedCode!==$data['jaf_number']){throw new HttpFailure(409,'JAF登録番号が申請と異なります。差し戻して再申請を依頼してください');}

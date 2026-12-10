@@ -4,6 +4,9 @@
 declare(strict_types=1);
 
 return [
+    'club_intake_enabled' => getenv('JMRC_CLUB_INTAKE') === '1', // 設定だけでは開放しない。年度日程と開始承認も必要。
+    // UTC保存形式。未設定の年度更新は停止。新規・再加入は年度マスターのclub_open_atを使用する。
+    'club_renewal_open_at' => [2027 => '2026-12-14 15:00:00.000000'],
     'temporary_intake_enabled' => getenv('JMRC_TEMPORARY_INTAKE') === '1', // L04: General開始とは別。未指定は停止。
     'profile_corrections_enabled' => getenv('JMRC_PROFILE_CORRECTIONS') === '1', // 事務局だけに許可。
     'bank_master_enabled' => getenv('JMRC_BANK_MASTER') === '1', // 事務局の専用権限でのみ変更。

@@ -72,10 +72,13 @@ final class PreparationService
             &&$dates['club_open_at']<$dates['club_close_at']&&$dates['club_close_at']<=$dates['valid_until'];
         $period=!$configured?'unconfigured':($now<$dates['club_open_at']?'not_open':($now<$dates['club_close_at']?'open':'closed'));
         $format=static fn(?\DateTimeImmutable $date)=>$date?->setTimezone($jst)->format('Y-m-d\TH:i:s.uP');
+        $renewal=\Jmrc\Club\ClubIntakePolicy::startsAt($row,'renewal',$this->config);
         $time=$now->format('Y-m-d H:i:s.u');
         return ['year'=>$year,'source_mode'=>$row['source_mode'],'checked_at'=>$format($now),'period_state'=>$period,
             'intake_enabled'=>\Jmrc\Club\ClubIntakePolicy::enabled($this->config),
             'new_submission_open'=>(bool)$configured&&\Jmrc\Club\ClubIntakePolicy::open($row,$now,$this->config),
+            'renewal_submission_open'=>(bool)$configured&&\Jmrc\Club\ClubIntakePolicy::open($row,$now,$this->config,'renewal'),
+            'renewal_opens_at_jst'=>$format($renewal),
             'opens_at_jst'=>$format($dates['club_open_at']),'closes_at_exclusive_jst'=>$format($dates['club_close_at']),
             'last_submission_jst'=>$configured?$format($dates['club_close_at']->modify('-1 microsecond')):null,
             'enabled_fee_profiles'=>$this->scalar('SELECT COUNT(*) FROM portal_club_fee_profiles WHERE year=? AND enabled=1',[$year]),

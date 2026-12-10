@@ -41,6 +41,7 @@ def install(bundle:Path):
     for name in ['seed.php','guard.php','finance_help.php','manifest.json','reset.py']:shutil.copyfile(bundle/name,private/name)
     public=ROOT/'httpdocs'
     cfg={'club_intake_enabled':True,'profile_corrections_enabled':False,'bank_master_enabled':False,'temporary_intake_enabled':False,'staff_role_requests_enabled':False,'license_self_service_enabled':False,'license_export_enabled':False,'insurance_intents_enabled':False,'yucho_import_enabled':False,'data_key':data_key,'db':{'dsn':f'mysql:host=127.0.0.1;dbname={DB};charset=utf8mb4','user':USER,'password':dbpass},'session':{'save_path':str(private/'sessions'),'name':'JMRC_OPERATOR_LAB','lifetime':28800,'secure':True,'legacy_session_until':'2000-01-01T00:00:00Z'}}
+    cfg['club_renewal_open_at']={2027:'2000-01-01 00:00:00.000000'}  # 架空の操作練習だけで更新も試せる。本番日程には転用しない。
     # JSONからPHP配列へ変換し、設定の文字列をシェルへ埋め込まない。
     def phpconfig(data):return b'<?php\nreturn json_decode(base64_decode(\''+base64.b64encode(json.dumps(data).encode())+b'\'),true,512,JSON_THROW_ON_ERROR);\n'
     (private/'auth.config.php').write_bytes(phpconfig(cfg))
