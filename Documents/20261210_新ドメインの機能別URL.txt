@@ -1,0 +1,27 @@
+JMRC近畿 新ドメインの機能別URL
+
+ポータル共通入口 https://jmrc-kinki.com/manage/
+クラブ登録・再加入・年度更新 https://jmrc-kinki.com/manage/club-register.php
+クラブ会費・振込案内・入金状況 https://jmrc-kinki.com/manage/club-finance.php
+個人会員申請 https://jmrc-kinki.com/manage/memberships.php
+個人会費・入金状況 https://jmrc-kinki.com/manage/billing.php
+デジタル会員証 https://jmrc-kinki.com/manage/card.php
+会員資格のQR照会 https://jmrc-kinki.com/manage/card-check.php
+ライセンス情報 https://jmrc-kinki.com/manage/licenses.php
+スポーツ安全保険 https://jmrc-kinki.com/manage/insurance.php
+
+事務局・担当者向け
+運用開始前の確認 https://jmrc-kinki.com/manage/preparation.php
+クラブ管理 https://jmrc-kinki.com/manage/clubs.php
+入金先・決済URL設定 https://jmrc-kinki.com/manage/bank-settings.php
+銀行CSV取込 https://jmrc-kinki.com/manage/bank.php
+会計・予算の確認 https://jmrc-kinki.com/manage/accounting-review.php
+機能の操作確認 https://jmrc-kinki.com/manage/review.php
+
+オンラインエントリー・ダートトライアル https://jmrc-kinki.com/entry/
+練習会 https://jmrc-kinki.com/practice/
+新フォーラム https://jmrc-kinki.com/entry/forum_new/
+旧フォーラム https://jmrc-kinki.com/entry/forum/
+実況アナウンス資料 https://jmrc-kinki.com/announce.php
+
+個人会員の受付は保留中です。サインインと権限が必要な画面は、ポータル共通入口から開いてください。
