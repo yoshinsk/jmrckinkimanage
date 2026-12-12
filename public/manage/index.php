@@ -34,8 +34,8 @@ $groups = ['会員情報' => [
     ['title'=>'ライセンス情報','url'=>'licenses.php','description'=>'JAFライセンスの登録・更新を行います。','enabled'=>($config['license_self_service_enabled']??false)===true],
     ['title'=>'スポーツ安全保険','url'=>'insurance.php','description'=>'加入希望の申請と確認用Excelを扱います。','enabled'=>($config['insurance_intents_enabled']??false)===true],
 ], '会費・クラブ' => [
-    ['title'=>'クラブ登録の申請','url'=>'club-register.php','description'=>'新規・更新・再加入の入力項目と会費を確認します。受付は準備中です。','enabled'=>true],
-    ['title'=>'クラブ会費・承認','url'=>'club-finance.php','description'=>'照合済みクラブの請求・振込先・入金・年度承認を確認します。受付準備中は書込みを停止しています。','enabled'=>true],
+    ['title'=>'クラブ登録の申請','url'=>'club-register.php','description'=>'新規入会・再加入・更新の受付状況と会費を確認できます。','enabled'=>true],
+    ['title'=>'クラブ会費・承認','url'=>'club-finance.php','description'=>'事務局が請求を発行すると、振込先と金額を確認できます。入金や年度承認の状況もこちらで確認できます。','enabled'=>true],
     ['title'=>'会費・入金状況','url'=>'billing.php','description'=>'会費の請求・入金状況を確認します。','enabled'=>$portalReady],
 ], '事務局の設定' => []];
 if ($canForAnyClub('club.registration.write')) {
@@ -71,6 +71,12 @@ foreach ($groups as $items) {
     foreach ($items as $item) { if (!$item['enabled']) { $pending[] = $item; } }
 }
 $notice = $config['deployment_notice'] ?? null;
+// クラブ受付を有効にした後は、初回導入時の定型文だけを差し替える。臨時のお知らせは残す。
+if ($notice === '初回導入の確認中です。会員登録・保険・入金の受付は開始していません。'
+    && \Jmrc\Club\ClubIntakePolicy::enabled($config)) {
+    $notice = 'クラブを登録・更新する方は「会費・クラブ」の「クラブ登録の申請」を開いてください。'
+        . ($portalReady ? '' : '個人会員の申請はまだ受け付けていません。');
+}
 header('Content-Type: text/html; charset=utf-8');
 ?>
 <!doctype html>

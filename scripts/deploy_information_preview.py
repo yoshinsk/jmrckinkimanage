@@ -144,6 +144,9 @@ DOMAIN_BUILD_FILES=['src/Club/ClubIntakePolicy.php','src/Club/ClubIntakeService.
 PROFILES['domain-build-20261210']=(DOMAIN_BUILD_FILES,DOMAIN_BUILD_FILES)
 DOMAIN_SERVICES_FILES=['src/Mail/PortalMailer.php','public/manage/assets/announce-transfer.js','public/announce.php','public/entry/forum_new/api.php','public/entry/forum_new/index.php']
 PROFILES['domain-services-20261210']=(DOMAIN_SERVICES_FILES,DOMAIN_SERVICES_FILES[2:])
+# 新規・再加入の受付中に案内だけを差し替える。設定と申請・請求処理は配置しない。
+CLUB_NOTICE_FILES=['src/Club/ClubRegistrationData.php','public/manage/club-register.php','public/manage/index.php']
+PROFILES['club-notice-20261213']=(CLUB_NOTICE_FILES,CLUB_NOTICE_FILES)
 
 
 
@@ -236,6 +239,11 @@ class Release:
         require(all(state['flags'][k] is False for k in ['license_self_service_enabled',
                 'insurance_intents_enabled', 'yucho_import_enabled']), 'Held feature enabled')
         require(state['years'] == '2027\tshadow', 'Year source mode changed')
+        if self.profile=='club-notice-20261213':
+            require(state['flags']['club_intake_enabled'] is True, 'Club intake state changed')
+            require(all(state['flags'][k] is False for k in ['temporary_intake_enabled','staff_role_requests_enabled','license_export_enabled']), 'Held operation changed')
+            require(state['permission_roles'] in ['OFFICE','APPROVER\nCOMMITTEE\nFINANCE\nOFFICE'], 'Unexpected staff permissions')
+            return {'before':state,'files':{n:{'old_sha256':sha(self.target(n))} for n in self.order}}
         if self.profile in ['domain-build-20261210','domain-services-20261210']:
             require(all(state['flags'].get(k,False) is False for k in ['club_intake_enabled','temporary_intake_enabled','staff_role_requests_enabled','license_export_enabled']),'Intake or roles enabled')
             require(state['permission_roles'] in ['OFFICE','APPROVER\nCOMMITTEE\nFINANCE\nOFFICE'],'Unexpected staff permissions')

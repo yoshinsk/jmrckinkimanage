@@ -47,7 +47,20 @@ use Jmrc\Input\TextInput as TextInput;
     $post=static function(Browser $b,array $in)use($path):array{return $b->request($path.'?format=json',$in+['_csrf'=>identity($b)['csrf']]);};
     $get=static fn(Browser $b,int $id)=>$b->request($path.'?format=json&id='.$id);
     check('未認証はクラブ申請不可',$anon->request($path.'?format=json')['status']===401);
-    check('一般本人も事前代表権限なしで入力可能',$owner->request($path)['status']===200);
+    $formPage=$owner->request($path);
+    check('一般本人も事前代表権限なしで入力可能',$formPage['status']===200);
+    check('クラブ申請で旧日程や一律の保留案内を出さない',
+        !str_contains($formPage['body'],'クラブ受付は12月1日')&&!str_contains($formPage['body'],'受付開始は引き続き保留'));
+    check('マイページのクラブ登録に準備中の固定文を出さない',
+        !str_contains($owner->request('/manage/')['body'],'受付は準備中です。'));
+    // 登録方法に「再加入」という選択肢はない。候補を選んだときは実際の項目名で戻し方を示す。
+    try{
+        Registration::normalize(array_replace($input,['registration_kind'=>'new','candidate_ref'=>'roster2026:330028']));
+        check('更新候補と新規入会の同時指定を拒否',false);
+    }catch(\Jmrc\Auth\HttpFailure $e){
+        check('再加入のエラーで更新候補の解除と新規入会を案内',
+            $e->status===422&&str_contains($e->getMessage(),'候補を選ばず入力する')&&str_contains($e->getMessage(),'「新規入会」'));
+    }
     check('一般本人は事務局一覧不可',$owner->request($path.'?all=1')['status']===403);
     check('CSRFなしのクラブ申請を拒否',$owner->request($path,['action'=>'submit'])['status']===400);
     $before=(int)$db->query('SELECT COUNT(*) FROM portal_club_intakes')->fetchColumn();

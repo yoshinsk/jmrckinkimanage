@@ -46,8 +46,10 @@ if(isset($_GET['id'])){$record=$service->read($user['id'],$number($_GET,'id'));i
 $notice=null;
 if(!$json&&$record&&isset($_SESSION['club_intake_notice'])&&(int)$_SESSION['club_intake_notice']['id']===(int)$record['id']){$notice=$_SESSION['club_intake_notice'];unset($_SESSION['club_intake_notice']);}
 $years=$db->query('SELECT * FROM portal_years ORDER BY year DESC')->fetchAll();$year=(int)($values['year']??($years[0]['year']??2027));$selected=null;foreach($years as $y){if((int)$y['year']===$year){$selected=$y;}}
-$open=$selected&&ClubIntakePolicy::open($selected,new DateTimeImmutable('now',new DateTimeZone('UTC')),$config);
-$renewalOpen=$selected&&ClubIntakePolicy::open($selected,new DateTimeImmutable('now',new DateTimeZone('UTC')),$config,'renewal');
+// 受付状況と開始予定は同じ時刻で判定し、締切後に過去の開始予定を表示しない。
+$now=new DateTimeImmutable('now',new DateTimeZone('UTC'));
+$open=$selected&&ClubIntakePolicy::open($selected,$now,$config);
+$renewalOpen=$selected&&ClubIntakePolicy::open($selected,$now,$config,'renewal');
 $renewalStart=$selected?ClubIntakePolicy::startsAt($selected,'renewal',$config):null;
 $reviewOpen=$selected&&$closure->canEdit($selected);$reviewState=$selected?$closure->state($year):['closed'=>false,'closed_at'=>null,'pending_count'=>0];
 $listOffice=$staff&&($_GET['all']??'')==='1';
@@ -65,11 +67,22 @@ header('Content-Type: text/html; charset=utf-8');
 <body class="office-page"><a class="skip-link" href="#main">本文へ移動</a><header class="portal-header"><div class="portal-container portal-header-inner"><a class="portal-brand" href="/manage/">JMRC近畿ポータル</a><span class="account-email"><?=$e($user['email'])?></span></div></header>
 <main id="main" class="portal-container" tabindex="-1"><h1>クラブ登録の申請</h1>
 <?php if($notice):?><section class="office-panel" role="status" aria-labelledby="submitted-title"><h2 id="submitted-title"><?=$notice['action']==='submit'?'申請を提出しました。事務局の確認待ちです。':'訂正した申請を保存しました。事務局の確認待ちです。'?></h2><p>申請番号 <strong><?=$e($record['id'])?></strong> をメモしてください。次は事務局が内容を確認します。同じ申請を新しく作り直す必要はありません。請求・入金確認・年度承認はまだ完了していません。</p></section><?php endif;?>
-<p>事前の事務局確認や代表者権限がなくても申請する方式です。「更新」を選ぶと、提出後に事務局が既存クラブと照合します。候補を選ぶだけではクラブの操作権限は付きません。</p>
-<section class="office-panel" aria-labelledby="intake-period-title"><h2 id="intake-period-title">登録方法ごとの受付状況</h2><p>新規入会・再加入：<?=$open?'提出できます':'受付開始前・保留中、または締切後です'?>。</p><p>更新：<?=$renewalOpen?'提出できます':($renewalStart?'開始は'.$e($renewalStart->setTimezone(new DateTimeZone('Asia/Tokyo'))->format('Y年n月j日 H:i')).'（日本時間）です。受付設定が保留中、または締切後の場合は提出できません':'開始日時の設定待ちです')?>。</p><p>開始前の「更新」を新規入会に変えて提出しないでください。再加入は新規扱いです。提出後、事務局が前年度の登録履歴と照合します。</p></section>
-<p class="portal-notice">2027年度は公認団体・加盟団体・準加盟団体の正会員年会費が20,000円です。新規入会の入会金は10,000円、前年度登録のある更新は0円です。関連団体・企業の入会金免除は維持します。更新は3月31日までに年会費の満額入金確認が必要です。入会金免除の関連団体・企業を除き、期限を過ぎた未完了の更新には4月1日から入会金10,000円を追加します。期限内に満額確認した更新の入会金免除は、後日の入金訂正があっても維持します。特別団体（区分7）は加盟対象外、賛助登録団体の年会費は20,000円です。受付開始は引き続き保留しています。</p>
-<p class="portal-notice" role="status"><?=$open?'クラブ登録の受付中です。':'クラブ登録は受付開始前・準備中です。まだ申請を提出できません。料金と入力項目は確認できます。'?></p>
-<p>クラブ受付は12月1日、個人会員受付と正本切替は1月1日に同時実施する方針です。ここで個人会員受付や正本の設定は変更しません。</p>
+<section class="office-panel" aria-labelledby="intake-period-title">
+<h2 id="intake-period-title">登録方法ごとの受付状況</h2>
+<p>新規入会・再加入：<?=$open?'提出できます':'現在は提出できません'?>。</p>
+<?php if($renewalOpen):?>
+<p>更新：提出できます。</p>
+<?php elseif($open&&$renewalStart&&$now<$renewalStart):?>
+<p>更新：<?=$e($renewalStart->setTimezone(new DateTimeZone('Asia/Tokyo'))->format('Y年n月j日 H:i'))?>（日本時間）から受け付けます。更新する方は受付開始までお待ちください。「新規入会」で提出しないでください。</p>
+<?php else:?>
+<p>更新：現在は提出できません。</p>
+<?php endif;?>
+<?php if(!$open):?><p>会費と入力項目は確認できます。</p><?php endif;?>
+<p>申請前に事務局の確認を受ける必要はありません。クラブ代表者の権限がなくても申請できます。提出後に事務局が前年度の登録内容と照合します。</p>
+</section>
+<p class="portal-notice">2027年度は公認団体・加盟団体・準加盟団体の正会員年会費と賛助登録団体の年会費が20,000円です。特別団体（区分7）は加盟対象外です。</p>
+<p>新規入会・再加入の入会金は10,000円です。関連団体・企業は入会金が免除されます。</p>
+<p>更新の入会金は、3月31日までに年会費全額の入金確認が済むと0円です。確認後に入金記録を訂正しても入会金はかかりません。期限内に確認が済まなかった場合は、関連団体・企業を除き、4月1日から入会金10,000円を追加で請求します。</p>
 <p class="portal-notice">提出済み申請の訂正再申請：<?=$reviewState['closed']?'この年度は終了しました。再開方法は運営確認中です。':($reviewOpen?'事務局が年度全体を終了するまで可能です。新規提出の締切後も、差し戻された申請を訂正できます。':'準備中です。')?></p>
 <nav class="office-actions" aria-label="クラブ手続き"><a class="office-button secondary" href="/manage/club-register.php?reuse=entry">既存エントリーのクラブ情報を使う</a><a class="office-button secondary" href="/manage/club-finance.php">クラブ会費・承認状況</a></nav>
 <?php if($reuse):?><p class="portal-notice" role="status">このアカウントの既存クラブ情報を入力欄へ反映しました。JAF番号・区分・登録方法を確認し、空欄の追加項目を入力してください。既存の代表者連絡先：<?=$e($reuse['rep_contact_reference'])?>。申請や権限の付与はまだ行っていません。</p><?php elseif(($_GET['reuse']??'')==='entry'):?><p class="portal-notice" role="status">このアカウントに紐づく有効な旧クラブ情報はありません。新規入力できます。</p><?php endif;?>
@@ -83,7 +96,10 @@ header('Content-Type: text/html; charset=utf-8');
 <?php if($record):?><input type="hidden" name="id" value="<?=$e($record['id'])?>"><input type="hidden" name="row_version" value="<?=$e($record['row_version'])?>"><?php else:?><input type="hidden" name="request_key" value="<?=bin2hex(random_bytes(24))?>"><?php endif;?>
 <div class="office-field office-wide"><label for="club-candidate_ref">更新候補（未選択でも申請可能）</label><select id="club-candidate_ref" name="candidate_ref" aria-describedby="candidate-help"><option value="">候補を選ばず入力する</option><?php $found=false;foreach($candidates as $c):$selected=($values['candidate_ref']??'')===$c['ref'];$found=$found||$selected;?><option value="<?=$e($c['ref'])?>" data-name="<?=$e($c['name'])?>" data-short="<?=$e($c['short_name'])?>" data-jaf-number="<?=$e($c['candidate_jaf_number'])?>" data-jaf-kind="<?=$e($c['candidate_jaf_kind'])?>" data-candidate-help="<?=$e($c['candidate_hint'])?>" <?=$selected?'selected':''?>><?=$e($c['name'].' ／ '.$c['short_name'].' ／ '.$c['code'])?></option><?php endforeach;if(!$found&&!empty($values['candidate_ref'])):?><option value="<?=$e($values['candidate_ref'])?>" selected>提出時の更新候補 <?=$e($values['candidate_ref'])?></option><?php endif;?></select><p id="candidate-help" class="office-help" role="status">候補の番号・格式は入力補助です。区分6や格式を判別できない候補は、登録資料を確認して選択してください。JavaScriptを使わない場合は番号と格式を手入力できます。</p></div>
 <div class="office-field"><label for="club-year">登録年度</label><select id="club-year" name="year" required><?php foreach($years as $y):?><option value="<?=$e($y['year'])?>" <?=(int)$y['year']===$year?'selected':''?>><?=$e($y['year'])?>年度</option><?php endforeach;?></select></div>
-<p class="office-wide">更新は前年度登録があるクラブだけです。前年度登録がない再加入は新規扱いの入会金になります。旧台帳に名前があるだけでは更新と決めず、申請後に事務局が前年度の資料と登録方法を照合します。関連団体・企業の入会金免除は維持します。</p>
+<div class="office-wide">
+<p>初めて登録する場合や再加入の場合は、更新候補を「候補を選ばず入力する」のままにして、登録方法で「新規入会」を選んでください。</p>
+<p>前年度に登録したクラブは「更新」を選んでください。候補を選ぶだけではクラブの操作権限は付きません。</p>
+</div>
 <div class="office-field"><label for="club-registration_kind">登録方法</label><?php $select('registration_kind',ClubRegistrationData::REGISTRATION_CHOICES,($values['registration_kind']??'')==='rejoin'?'new':(string)($values['registration_kind']??''));?></div>
 <div class="office-field"><label for="club-jaf_number">JAF登録番号（5桁・必須）</label><input id="club-jaf_number" name="jaf_number" inputmode="numeric" maxlength="5" pattern="[0-9]{5}" required value="<?=$e($values['jaf_number']??'')?>"><p class="office-help">JAFの登録番号を入力してください。登録番号とJAF区分は、申請後に事務局が確認します。</p></div>
 <?php
