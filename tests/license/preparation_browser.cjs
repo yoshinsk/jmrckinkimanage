@@ -53,7 +53,8 @@ async function run(engine,name,device){
     check(prefix+' JavaScriptなしで年度を再確認',new URL(p.url()).searchParams.get('year')==='2027');
     const openingText=await p.locator('main').innerText();
     check(prefix+' 料金13区分を読取照合',opening.fee_readiness.items.length===13&&openingText.includes('料金表に不足や金額違いがないか'));
-    check(prefix+' 運営の回答先と開始判断を明示',openingText.includes('D05の問い合わせ先は回答済み')&&openingText.includes('D07の12/10回答')&&openingText.includes('12月15日00:00')&&openingText.includes('新規クラブも同日に受け付けるかは追加確認中')&&openingText.includes('N24')&&openingText.includes('2027年度への適用はD01で了承済み'));
+    check(prefix+' 運営の回答先と開始判断を明示',openingText.includes('D05の問い合わせ先は回答済み')&&openingText.includes('2026年12月10日に受付を開始')&&openingText.includes('12月15日00:00')&&!openingText.includes('追加確認中')&&!openingText.includes('受付開始は保留')&&openingText.includes('N24')&&openingText.includes('2027年度への適用はD01で了承済み'));
+    check(prefix+' 受付停止中は区分別に提出不可を表示',await p.locator('dt').filter({hasText:'の受付状況'}).evaluateAll(nodes=>nodes.length===2&&nodes.every(node=>node.nextElementSibling.textContent==='提出できません')));
     check(prefix+' A案の期限と既存受付の維持を明示',openingText.includes('開幕戦の申込開始日の前日23:59')&&openingText.includes('開催日の前日ではありません')&&openingText.includes('エントリー受付は止めず注意表示だけ'));
     check(prefix+' 担当者の人数と不足を確認',opening.staff_readiness.items.length===4&&openingText.includes('手続きを進められる担当者がいるか')&&openingText.includes('申請者本人以外の承認者がいない提出済み申請'));
     check(prefix+' 練習の担当順序を訂正',openingText.includes('クラブ役・事務局役・承認者役')&&!openingText.includes('財務役'));

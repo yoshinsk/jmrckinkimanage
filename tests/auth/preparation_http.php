@@ -17,6 +17,13 @@ $initial=$fingerprint();
 foreach (['overview','club','event','privacy','membership'] as $section) {
     check('運用準備の確認画面 '.$section,$office->request('/manage/preparation.php?section='.$section)['status']===200);
 }
+// 事務局の案内は、新規受付の開始後も一律の保留表示に戻さない。
+$openingPage=$office->request('/manage/preparation.php?section=club_opening&year=2027');
+check('新規・再加入と更新の受付状況を分けて表示',$openingPage['status']===200
+    &&str_contains($openingPage['body'],'新規入会・再加入の受付状況')
+    &&str_contains($openingPage['body'],'更新の受付状況')
+    &&!str_contains($openingPage['body'],'新規クラブも同日に受け付けるか')
+    &&!str_contains($openingPage['body'],'受付日程の適用と開始は保留'));
 check('確認画面のPOSTを拒否',$office->request('/manage/preparation.php',['action'=>'open'])['status']===405);
 check('範囲外の項目・配列入力を拒否',$office->request('/manage/preparation.php?section[]=overview')['status']===422);
 check('負数の確認対象を拒否',$office->request('/manage/preparation.php?section=privacy&id=-1')['status']===422);

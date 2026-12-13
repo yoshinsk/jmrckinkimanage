@@ -147,6 +147,8 @@ PROFILES['domain-services-20261210']=(DOMAIN_SERVICES_FILES,DOMAIN_SERVICES_FILE
 # 新規・再加入の受付中に案内だけを差し替える。設定と申請・請求処理は配置しない。
 CLUB_NOTICE_FILES=['src/Club/ClubRegistrationData.php','public/manage/club-register.php','public/manage/index.php']
 PROFILES['club-notice-20261213']=(CLUB_NOTICE_FILES,CLUB_NOTICE_FILES)
+# 事務局の案内だけを差し替える。受付設定と業務処理は変更しない。
+PROFILES['office-intake-notice-20261213']=(['public/manage/preparation.php'],['public/manage/preparation.php'])
 
 
 
@@ -239,7 +241,7 @@ class Release:
         require(all(state['flags'][k] is False for k in ['license_self_service_enabled',
                 'insurance_intents_enabled', 'yucho_import_enabled']), 'Held feature enabled')
         require(state['years'] == '2027\tshadow', 'Year source mode changed')
-        if self.profile=='club-notice-20261213':
+        if self.profile in ['club-notice-20261213','office-intake-notice-20261213']:
             require(state['flags']['club_intake_enabled'] is True, 'Club intake state changed')
             require(all(state['flags'][k] is False for k in ['temporary_intake_enabled','staff_role_requests_enabled','license_export_enabled']), 'Held operation changed')
             require(state['permission_roles'] in ['OFFICE','APPROVER\nCOMMITTEE\nFINANCE\nOFFICE'], 'Unexpected staff permissions')
