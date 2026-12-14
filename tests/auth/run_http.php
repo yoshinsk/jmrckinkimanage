@@ -85,8 +85,16 @@ $db = new PDO('mysql:host=db;dbname=jmrckinki_auth_lab;charset=utf8mb4','lab_fix
 $db->exec("SET time_zone='+00:00'");
 try {
     $fresh = new Browser();
-    check('manage未ログインはloginへ', $fresh->request('/manage/')['location']==='/manage/login.php');
-    check('manageから共通loginへ', $fresh->request('/manage/login.php')['location']==='/entry/login.php?app=manage&return_key=dashboard');
+    check('entry入口はポータルへ', $fresh->request('/entry/')['location']==='/manage/');
+    foreach (['/manage/', '/manage/login.php'] as $path) {
+        check($path.' はクエリ不要の共通ログインへ', $fresh->request($path)['location']==='/entry/login.php');
+    }
+    $form=$fresh->request('/entry/login.php');
+    check('サインイン前に競技会一覧へ進める',str_contains($form['body'],'href="/entry/index.php"'));
+    foreach (['/entry/index.php','/entry/?y=2027'] as $path) {
+        $list=$fresh->request($path);
+        check($path.' で公開一覧を維持', $list['status']===200 && str_contains($list['body'],'競技会'));
+    }
     check('未認証JSONは401', $fresh->request('/manage/identity.php')['status']===401);
     check('非公開コードはWebから取得不可', $fresh->request('/src/bootstrap.php')['status']===404);
     check('非公開設定はWebから取得不可', $fresh->request('/private/auth.config.php')['status']===404);
@@ -94,7 +102,9 @@ try {
         $browser = new Browser();
         $preToken = $browser->token(); $oldSid = $browser->cookies['PHPSESSID'];
         $result = $browser->login($id);
-        check("role{$id} 旧既定先を維持", $result['status']===303 && $result['location']===$destination);
+        check("role{$id} 通常サインインはポータル", $result['status']===303 && $result['location']==='/manage/');
+        check("role{$id} 認証済みの両入口はポータル", $browser->request('/entry/')['location']==='/manage/' && $browser->request('/entry/login.php')['location']==='/manage/');
+        check("role{$id} 一覧へ直接移動", str_contains($browser->request('/manage/')['body'],'class="entry-link" href="'.$destination.'"'));
         check("role{$id} セッションID更新", $oldSid!==$browser->cookies['PHPSESSID']);
         $entry = identity($browser,'entry'); $manage = identity($browser);
         check("role{$id} 両アプリで同じuid/rid", $entry['uid']===$id && $entry['rid']===$id && $entry===$manage && $entry['verified']===true);
@@ -102,6 +112,7 @@ try {
         check("role{$id} ログイン時CSRF更新", $manage['csrf']!==$preToken);
         $page = $browser->request($destination);
         check("role{$id} 既存競技会GET実コード", $page['status']===200 && str_contains($page['body'],'競技会'));
+        check("role{$id} 共通ヘッダーからポータルへ", str_contains($page['body'],'class="navbar-brand" href="/manage/">JMRC近畿WEB</a>'));
         $result = $browser->request('/entry/login.php?app=manage&return_key=dashboard');
         check("role{$id} ログイン済みmanage復帰",$result['status']===303 && $result['location']==='/manage/');
         check("role{$id} manage HTML表示",$browser->request('/manage/')['status']===200);

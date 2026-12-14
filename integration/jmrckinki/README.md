@@ -31,8 +31,9 @@
 - パスワードハッシュの指紋をサーバー側セッションに保存。既存reset_handler等が直接users.password_hashを変更しても次要求で全旧セッションが失効する。指紋やハッシュはレスポンス/監査へ出さない。
 - portal grantはDBに明示付与されたもののみ。旧JMRC_ADMIN/CLUBという理由でportal権限を増やさない。取消・期限・承認・対象クラブを毎要求で検査。
 - 未確定CSV権限は許可コードに含めていない。一般会員本人のログインと年度資格成立は別判定。
-- manage復帰は`app=manage&return_key=dashboard`のみ対応。未実装画面のreturn_keyは受け付けない。
-- app指定なしの旧ロール別既定先を維持。既存公開一覧が生成する`entrant/entries.php?action=create&event_id=N`も維持。他のquery付きnextは必要性を確認してから追加する。
+- 通常のサインイン後は全員が `/manage/` に進む。旧リンクの `app=manage&return_key=dashboard` も引き続き使用できる。未知の戻り先は拒否する。
+- 競技会の申込途中は従来の `entrant/entries.php?action=create&event_id=N` へ復帰する。マイページの「オンラインエントリーへ」は本人の役割に応じた競技会一覧を開く。
+- `integration/prepare_entry_navigation.py` は配置用コピーの `entry/index.php` と `entry/common/header.php` を加工する。`/entry/` はポータルへ案内し、公開一覧は `/entry/index.php` で提供する。
 - GET logoutは副作用なし。旧ナビのリンクは確認フォームとして利用可能。POST logoutは共通セッションを破棄し両アプリから失効。
 - 認証/認可DB障害は503。監査書込に失敗した新ログインも503とし認証を成立させない。ログアウト時は監査故障でもセッション破棄を行い、結果は503で通知。
 

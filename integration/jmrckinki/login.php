@@ -1,6 +1,6 @@
 <?php
 // Path: integration/jmrckinki/login.php → entry/login.php
-// 機能: 共通認証と許可済み戻り先を使うログイン。既存のレスポンシブなフォームとrole別既定先を維持する。
+// 機能: ポータルとエントリーの共通サインイン。競技会の申込途中は許可された画面へ戻す。
 declare(strict_types=1);
 require_once __DIR__ . '/common/csrf.php';
 
@@ -29,7 +29,7 @@ if (auth_user()) {
 }
 require_once __DIR__ . '/common/header.php';
 ?>
-<h1 class="h4 mb-3">サインイン</h1>
+<h1 class="h4 mb-3">JMRC近畿ポータルにサインイン</h1>
 <?php if ($error): ?><div class="alert alert-danger" role="alert"><?=h($error)?></div><?php endif; ?>
 <!-- 既存headerのBootstrapに合わせ、ラベル・入力欄を項目ごとに縦配置する。 -->
 <form method="post">
@@ -49,5 +49,8 @@ require_once __DIR__ . '/common/header.php';
 </form>
 <div class="mt-3">
   <a href="/entry/forgot.php">パスワードがわからない場合やパスワードの変更はこちら</a>
+</div>
+<div class="mt-3">
+  <a href="/entry/index.php">サインインせずに競技会一覧を見る</a>
 </div>
 <?php require_once __DIR__ . '/common/footer.php'; ?>

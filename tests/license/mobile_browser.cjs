@@ -12,7 +12,7 @@ async function makeContext(browser,device){const c=await browser.newContext({...
 /** 既存CSSで狭幅・横向き・PCを描画し、縦配置と認証エラーからの再入力を確認する。 */
 async function checkLoginLayout(context,name,device,uid){
     const page=await context.newPage();await page.goto('https://web/manage/login.php');
-    check(name+' manageから共通ログインへ',new URL(page.url()).pathname==='/entry/login.php' && new URL(page.url()).searchParams.get('app')==='manage');
+    check(name+' manageからクエリなしで共通ログインへ',page.url()==='https://web/entry/login.php');
     for(const width of [320,375,390,412,844,1280]){
         await page.setViewportSize({width,height:width===844?390:844});
         const layout=await page.evaluate(()=>{
@@ -28,7 +28,7 @@ async function checkLoginLayout(context,name,device,uid){
     await page.getByLabel('メールアドレス').fill(`u${uid}@example.invalid`);await page.getByLabel('パスワード').fill('incorrect-lab-password');
     const response=page.waitForResponse(r=>new URL(r.url()).pathname==='/entry/login.php' && r.request().method()==='POST');await page.getByRole('button',{name:'サインイン',exact:true}).tap();
     check(name+' 認証失敗は401とエラー案内',(await response).status()===401 && (await page.getByRole('alert').innerText()).includes('サインインに失敗しました'));
-    check(name+' 認証失敗後もmanageへの戻り先を保持',await page.locator('[name=app]').inputValue()==='manage' && await page.locator('[name=return_key]').inputValue()==='dashboard' && await page.getByLabel('パスワード').inputValue()==='');
+    check(name+' 認証失敗後もクエリ不要で再入力できる',page.url()==='https://web/entry/login.php' && await page.locator('[name=app],[name=return_key]').count()===0 && await page.getByLabel('パスワード').inputValue()==='');
     await page.screenshot({path:`/artifacts/${name}-login-error.png`,fullPage:true});await page.close();
 }
 async function login(context,id){const p=await context.newPage();await p.goto('https://web/entry/login.php?app=manage&return_key=dashboard');await p.getByLabel('メールアドレス').fill(`u${id}@example.invalid`);await p.getByLabel('パスワード').fill('lab-password-only');await Promise.all([p.waitForURL('https://web/manage/'),p.getByRole('button',{name:'サインイン',exact:true}).tap()]);return p;}

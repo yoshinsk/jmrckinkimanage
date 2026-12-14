@@ -6,7 +6,7 @@ require_once __DIR__ . '/_bootstrap.php';
 $auth = jmrc_auth();
 $identity = $auth->identity();
 if (!$identity) {
-    header('Location: /manage/login.php');
+    header('Location: /entry/login.php', true, 303);
     exit;
 }
 $config = jmrc_auth_config();
@@ -106,7 +106,7 @@ header('Content-Type: text/html; charset=utf-8');
   <?php endif; ?>
   <section class="entry-panel" aria-labelledby="entry-heading">
     <div><h2 id="entry-heading">オンラインエントリー</h2><p>競技会の確認・申込は、既存のエントリー画面から行えます。</p></div>
-    <a class="entry-link" href="/entry/login.php">オンラインエントリーへ</a>
+    <a class="entry-link" href="<?=$e(\Jmrc\Auth\SharedAuth::entryEventsPath($identity['role_id']))?>">オンラインエントリーへ</a>
   </section>
   <?php foreach ($groups as $heading => $items): $available = array_filter($items, static fn(array $item): bool => $item['enabled']); ?>
     <?php if ($available): ?>

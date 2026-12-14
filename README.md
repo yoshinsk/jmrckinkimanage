@@ -1,6 +1,14 @@
 # JMRC近畿 事務局ポータル
 
-JMRC近畿のクラブ登録、個人会員、所属承認、会員証、入金確認を、既存オンラインエントリーと共通のアカウントで扱うWebアプリケーションです。新しい本番入口は [jmrc-kinki.com/manage/](https://jmrc-kinki.com/manage/)、エントリーは `/entry/` です。旧ドメインの [gymkinki.com](https://gymkinki.com/) も稼働を維持しています。
+JMRC近畿のクラブ登録、個人会員、所属承認、会員証、入金確認を、オンラインエントリーと同じアカウントで利用できます。
+
+## ポータルと競技会の開き方
+
+[ポータル](https://jmrc-kinki.com/manage/)と[エントリー](https://jmrc-kinki.com/entry/)のどちらからサインインしても、マイページが開きます。競技会を申し込むときは「オンラインエントリーへ」を選んでください。エントリー画面の左上にある「JMRC近畿WEB」を押すと、マイページに戻ります。
+
+[競技会一覧](https://jmrc-kinki.com/entry/index.php)はサインインせずに閲覧できます。一覧から申込を始めた場合は、サインイン後にその競技会の申込画面に戻ります。
+
+[ドメインのトップページ](https://jmrc-kinki.com/)は[JMRC近畿の案内サイト](http://jmrc-kinki.net/)へ転送します。クラブや個人会員には [https://jmrc-kinki.com/manage/](https://jmrc-kinki.com/manage/) を案内してください。
 
 ## 2027年度のクラブ登録と更新
 

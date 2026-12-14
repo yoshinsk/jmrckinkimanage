@@ -19,6 +19,9 @@ JMRC近畿 新ドメインの機能別URL
 機能の操作確認 https://jmrc-kinki.com/manage/review.php
 
 オンラインエントリー・ダートトライアル https://jmrc-kinki.com/entry/
+サインイン後に「オンラインエントリーへ」を押してください。左上の「JMRC近畿WEB」でマイページに戻れます。
+競技会一覧（サインイン不要） https://jmrc-kinki.com/entry/index.php
+案内サイトへ転送 https://jmrc-kinki.com/
 練習会 https://jmrc-kinki.com/practice/
 新フォーラム https://jmrc-kinki.com/entry/forum_new/
 旧フォーラム https://jmrc-kinki.com/entry/forum/

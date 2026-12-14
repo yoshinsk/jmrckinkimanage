@@ -29,7 +29,10 @@ function request($host,$path,$method='GET',$body='',&$cookies=[],$extra=[]){
 }
 $phase=$argv[1];$new='jmrc-kinki.com';$old='gymkinki.com';$jar=[];$other=[];
 if($phase==='active'){
- $r=request($new,'/');need('新トップはポータルへ302',$r['status']===302&&$r['headers']['location']==='https://jmrc-kinki.com/manage/');
+ foreach(['/','/?source=test'] as $path){
+  $r=request($new,$path);need('トップだけを案内サイトへ302',$r['status']===302&&$r['headers']['location']==='http://jmrc-kinki.net/'&&$r['headers']['referrer-policy']==='no-referrer');
+ }
+ foreach(['/manage/','/entry/','/entry/login.php','/practice/'] as $path){need('アプリを転送しない '.$path,request($new,$path)['status']===200);}
  $r=request($new,'/','POST','unsubmitted=1');need('トップPOSTは再送・登録しない',$r['status']===405&&!isset($r['headers']['location']));
  $uri='/capture?name=%E2%85%A0+x&code=%EF%BC%A1';$r=request($new,$uri,'GET','',$jar,['X-Forwarded-For: 198.51.100.77','Forwarded: for=198.51.100.88']);
  need('URI・クエリーをそのまま保持',$r['status']===200&&$r['data']['uri']===$uri);

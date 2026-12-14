@@ -13,7 +13,9 @@ async function run(engine,name,device){
             const context=await browser.newContext({...devices[device],locale:'ja-JP',ignoreHTTPSErrors:true,javaScriptEnabled:!hold});
             await context.route('**/*',r=>r.request().url()==='https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css'?r.fulfill({path:__dirname+'/vendor/bootstrap-5.3.3.min.css',contentType:'text/css'}):new URL(r.request().url()).hostname==='web'?r.continue():r.abort());
             const page=await context.newPage(),prefix=`${name} ${hold?'保留':'通常'} ${role}`;
-            await page.goto('https://web/manage/');await page.getByLabel('メールアドレス').fill(`u${uid}@example.invalid`);await page.getByLabel('パスワード').fill('lab-password-only');
+            await page.goto(role==='club'?'https://web/entry/':'https://web/manage/');
+            check(prefix+' クエリ不要の共通入口',page.url()==='https://web/entry/login.php');
+            await page.getByLabel('メールアドレス').fill(`u${uid}@example.invalid`);await page.getByLabel('パスワード').fill('lab-password-only');
             await Promise.all([page.waitForURL('https://web/manage/'),page.getByRole('button',{name:'サインイン',exact:true}).tap()]);
             check(prefix+' 本人アカウントを表示',(await page.locator('.account-email').innerText())===`u${uid}@example.invalid`);
             for(const width of [320,375,390,412,844,1280]){
@@ -40,7 +42,8 @@ async function run(engine,name,device){
             // 本人のentry既定先へ移り、同じセッションで戻れることを確認する。
             await Promise.all([page.waitForURL(role==='club'?'https://web/entry/club/events.php':'https://web/entry/entrant/events.php'),page.getByRole('link',{name:'オンラインエントリーへ',exact:true}).tap()]);
             check(prefix+' 既存entryへタッチ移動',new URL(page.url()).pathname.endsWith('/events.php'));
-            await page.goto('https://web/manage/');await Promise.all([page.waitForURL('https://web/entry/login.php'),page.getByRole('button',{name:'サインアウト',exact:true}).tap()]);
+            await Promise.all([page.waitForURL('https://web/manage/'),page.getByRole('link',{name:'JMRC近畿WEB',exact:true}).tap()]);
+            await Promise.all([page.waitForURL('https://web/entry/login.php'),page.getByRole('button',{name:'サインアウト',exact:true}).tap()]);
             await page.goto('https://web/manage/');check(prefix+' 共通ログアウト後は再認証',new URL(page.url()).pathname==='/entry/login.php');
             await context.close();
         }

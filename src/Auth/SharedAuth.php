@@ -199,7 +199,13 @@ final class SharedAuth
         }
     }
 
-    /** app/keyはサーバー内の固定対応表のみ。entryのnextも外部/相対逸脱を拒否する。 */
+    /** マイページから競技会へ進むときだけ、既存エントリーの役割別一覧を使う。 */
+    public static function entryEventsPath(int $roleId): string
+    {
+        return self::ROLE_PATHS[$roleId] ?? throw new HttpFailure(403, 'Unknown entry role');
+    }
+
+    /** 共通の既定先はマイページ。申込途中の復帰先には既存の許可条件を適用する。 */
     public function afterLogin(mixed $app, mixed $key, mixed $next): string
     {
         $user = $this->requireIdentity();
@@ -219,7 +225,7 @@ final class SharedAuth
                 return '/entry/' . ltrim($next, '/');
             }
         }
-        return self::ROLE_PATHS[$user['role_id']];
+        return self::RETURNS['dashboard'];
     }
 
     /** 旧セッションIDを破棄し、認証/選択scope/CSRFをまとめて消す。 */
