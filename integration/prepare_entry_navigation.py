@@ -39,10 +39,21 @@ def transform_index(content):
     return content.replace(ENTRY_START, PORTAL_REDIRECT + ENTRY_START)
 
 
+def transform_club_registration(content):
+    """クラブ用アカウントの見出しだけを変更し、登録区分と送信処理を保持する。"""
+    old = '<h1 class="h4 mb-3">主催クラブ登録</h1>'.encode()
+    new = '<h1 class="h4 mb-3">クラブ登録</h1>'.encode()
+    if content.count(old) + content.count(new) != 1:
+        raise RuntimeError('Unexpected club registration heading')
+    return content.replace(old, new)
+
+
 def prepare(entry):
     header = Path(entry)/'common/header.php'
     index = Path(entry)/'index.php'
-    changes = {header:transform(header.read_bytes()), index:transform_index(index.read_bytes())}
+    club = Path(entry)/'clubregist.php'
+    changes = {header:transform(header.read_bytes()), index:transform_index(index.read_bytes()),
+               club:transform_club_registration(club.read_bytes())}
     changed = False
     for path, content in changes.items():
         if path.read_bytes() != content:

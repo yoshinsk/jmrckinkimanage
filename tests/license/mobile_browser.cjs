@@ -13,6 +13,9 @@ async function makeContext(browser,device){const c=await browser.newContext({...
 async function checkLoginLayout(context,name,device,uid){
     const page=await context.newPage();await page.goto('https://web/manage/login.php');
     check(name+' manageからクエリなしで共通ログインへ',page.url()==='https://web/entry/login.php');
+    const registration=page.getByRole('region',{name:'アカウントをお持ちでない方'});
+    const club=registration.getByRole('link',{name:'クラブ登録',exact:true});
+    check(name+' 個人とクラブの新規登録を区別',await club.getAttribute('href')==='/entry/clubregist.php' && await registration.getByRole('link',{name:'エントラント登録'}).getAttribute('href')==='/entry/regist.php');
     for(const width of [320,375,390,412,844,1280]){
         await page.setViewportSize({width,height:width===844?390:844});
         const layout=await page.evaluate(()=>{
@@ -21,6 +24,13 @@ async function checkLoginLayout(context,name,device,uid){
             return document.documentElement.scrollWidth<=innerWidth+1 && e.x>=0 && e.right<=innerWidth && p.y>=e.bottom+16 && b.y>=p.bottom+16 && Math.abs(e.width-form.width)<1 && Math.abs(p.width-e.width)<1 && parseFloat(getComputedStyle(email).fontSize)>=16 && getComputedStyle(button).backgroundColor==='rgb(13, 110, 253)';
         });
         check(name+' サインイン幅'+width+'pxの縦配置・入力幅・余白',layout);
+        check(name+' 幅'+width+'pxでクラブ登録を表示',await club.isVisible() && await club.evaluate(a=>a.getBoundingClientRect().right<=innerWidth+1));
+    }
+    for(const width of [1280,375]){
+        await page.setViewportSize({width,height:844});
+        await Promise.all([page.waitForURL('https://web/entry/clubregist.php'),width===375?club.tap():club.click()]);
+        check(name+' 幅'+width+'pxのクラブ登録の見出しと登録区分',await page.locator('h1').innerText()==='クラブ登録' && await page.locator('form[action="register_handler.php"] input[name=role]').inputValue()==='CLUB');
+        await page.goto('https://web/entry/login.php');
     }
     await page.setViewportSize(devices[device].viewport);await page.screenshot({path:`/artifacts/${name}-login.png`,fullPage:true});
     let submits=0;page.on('request',r=>{if(r.method()==='POST')submits++;});

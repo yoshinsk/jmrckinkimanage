@@ -1,6 +1,7 @@
 JMRC近畿 新ドメインの機能別URL
 
 ポータル共通入口 https://jmrc-kinki.com/manage/
+クラブ登録（アカウントの新規作成） https://jmrc-kinki.com/entry/clubregist.php
 クラブ登録・再加入・年度更新 https://jmrc-kinki.com/manage/club-register.php
 クラブ会費・振込案内・入金状況 https://jmrc-kinki.com/manage/club-finance.php
 個人会員申請 https://jmrc-kinki.com/manage/memberships.php

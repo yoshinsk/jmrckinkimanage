@@ -50,6 +50,14 @@ require_once __DIR__ . '/common/header.php';
 <div class="mt-3">
   <a href="/entry/forgot.php">パスワードがわからない場合やパスワードの変更はこちら</a>
 </div>
+<section class="mt-4 pt-3 border-top" aria-labelledby="registration-heading">
+  <h2 class="h5" id="registration-heading">アカウントをお持ちでない方</h2>
+  <div class="d-grid d-sm-flex gap-2">
+    <a class="btn btn-outline-primary py-2 px-4" href="/entry/regist.php">エントラント登録</a>
+    <a class="btn btn-outline-primary py-2 px-4" href="/entry/clubregist.php">クラブ登録</a>
+  </div>
+  <p class="mt-2 mb-0">クラブの年度登録・更新は、サインイン後に「会費・クラブ」から「クラブ登録の申請」を選んでください。</p>
+</section>
 <div class="mt-3">
   <a href="/entry/index.php">サインインせずに競技会一覧を見る</a>
 </div>

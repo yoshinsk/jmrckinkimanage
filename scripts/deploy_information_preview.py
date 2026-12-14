@@ -152,6 +152,8 @@ PROFILES['office-intake-notice-20261213']=(['public/manage/preparation.php'],['p
 PORTAL_ENTRANCE = ['src/Auth/SharedAuth.php','public/manage/index.php','public/manage/login.php',
                    'public/entry/login.php','public/entry/common/header.php','public/entry/index.php']
 PROFILES['portal-entrance-20261214']=(PORTAL_ENTRANCE,PORTAL_ENTRANCE)
+CLUB_ACCOUNT_LINK = ['public/entry/clubregist.php','public/entry/login.php']
+PROFILES['club-account-link-20261214']=(CLUB_ACCOUNT_LINK,CLUB_ACCOUNT_LINK)
 
 
 
@@ -244,7 +246,7 @@ class Release:
         require(all(state['flags'][k] is False for k in ['license_self_service_enabled',
                 'insurance_intents_enabled', 'yucho_import_enabled']), 'Held feature enabled')
         require(state['years'] == '2027\tshadow', 'Year source mode changed')
-        if self.profile in ['club-notice-20261213','office-intake-notice-20261213','portal-entrance-20261214']:
+        if self.profile in ['club-notice-20261213','office-intake-notice-20261213','portal-entrance-20261214','club-account-link-20261214']:
             require(state['flags']['club_intake_enabled'] is True, 'Club intake state changed')
             require(all(state['flags'][k] is False for k in ['temporary_intake_enabled','staff_role_requests_enabled','license_export_enabled']), 'Held operation changed')
             require(state['permission_roles'] in ['OFFICE','APPROVER\nCOMMITTEE\nFINANCE\nOFFICE'], 'Unexpected staff permissions')
