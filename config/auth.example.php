@@ -10,6 +10,7 @@ return [
     'temporary_intake_enabled' => getenv('JMRC_TEMPORARY_INTAKE') === '1', // L04: General開始とは別。未指定は停止。
     'profile_corrections_enabled' => getenv('JMRC_PROFILE_CORRECTIONS') === '1', // 事務局だけに許可。
     'bank_master_enabled' => getenv('JMRC_BANK_MASTER') === '1', // 事務局の専用権限でのみ変更。
+    'staff_invitations_enabled' => getenv('JMRC_STAFF_INVITATIONS') === '1', // 招待メールと本人登録。役職申請も有効なときだけ利用可。
     'staff_role_requests_enabled' => getenv('JMRC_STAFF_ROLE_REQUESTS') === '1', // 未指定は停止。運営者の開始判断とDB権限確認後だけ有効化。
     'yucho_import_enabled' => getenv('JMRC_YUCHO_IMPORT') === '1', // 実口座と用途別口座の対応確認後に有効化。
     'insurance_intents_enabled' => getenv('JMRC_INSURANCE_INTENTS') === '1', // 加入確定ではなく意思受付のみ。

@@ -57,14 +57,14 @@ if ($auth->can('profiles.correct')) {
     $groups['事務局の設定'][] = ['title'=>'予算・会計と追加資料の確認','url'=>'accounting-review.php','description'=>'年度予算・収支・残高・CSV・申請項目・通知文面を検証します。正式登録はしません。','enabled'=>true];
     $groups['事務局の設定'][] = ['title'=>'資料・日程・文面の下書き','url'=>'editor.php','description'=>'事務局だけでPDF・結果CSV・日程・メール文案を準備します。公開・送信は保留中です。','enabled'=>true];
     $groups['事務局の設定'][] = ['title'=>'運用開始前の確認','url'=>'preparation.php','description'=>'年度設定・クラブ請求・イベント接続・個人情報の保存先を読み取りで確認します。','enabled'=>true];
-    $groups['事務局の設定'][] = ['title'=>'役職の申請・承認','url'=>'staff-roles.php','description'=>'自分の役職と承認対象を確認します。受付停止中は変更できません。','enabled'=>true];
+    $groups['事務局の設定'][] = ['title'=>'ユーザー・権限管理','url'=>'staff-roles.php','description'=>'担当者を検索し、役職の登録・解除を申請、承認します。受付停止中は確認のみです。','enabled'=>true];
     $groups['事務局の設定'][] = ['title'=>'会員情報の訂正・削除候補','url'=>'profile-correct.php','description'=>'氏名・生年月日の訂正と、削除候補の確認を行います。','enabled'=>($config['profile_corrections_enabled']??false)===true];
     // 付与済みの事務局権限で架空画面を説明する。情報公開など新たな実業務権限は付与しない。
     $groups['事務局の設定'][] = ['title'=>'機能の操作確認','url'=>'review.php','description'=>'架空データで登録・会計・公開情報の流れを確認します。受付は開始しません。','enabled'=>true];
     $groups['事務局の設定'][] = ['title'=>'旧HPの情報ページを確認','url'=>'information-preview.php','description'=>'お知らせ・資料・カレンダー・関連リンクの引継ぎ案を確認します。一般公開前の試作です。','enabled'=>true];
 }
 if (!$auth->can('profiles.correct') && ($config['staff_role_requests_enabled']??false)===true) {
-    $groups['会員情報'][] = ['title'=>'役職の申請・承認','url'=>'staff-roles.php','description'=>'希望する役職を申請し、承認状況を確認します。','enabled'=>true];
+    $groups['会員情報'][] = ['title'=>'ユーザー・権限管理','url'=>'staff-roles.php','description'=>'希望する役職を申請し、承認状況を確認します。','enabled'=>true];
 }
 $pending = [];
 foreach ($groups as $items) {
@@ -104,10 +104,14 @@ header('Content-Type: text/html; charset=utf-8');
   <?php if (is_string($notice) && $notice !== ''): ?>
     <p class="portal-notice" role="status"><?=$e($notice)?></p>
   <?php endif; ?>
+  <?php if ($identity['role_id']!==4): ?>
   <section class="entry-panel" aria-labelledby="entry-heading">
     <div><h2 id="entry-heading">オンラインエントリー</h2><p>競技会の確認・申込は、既存のエントリー画面から行えます。</p></div>
     <a class="entry-link" href="<?=$e(\Jmrc\Auth\SharedAuth::entryEventsPath($identity['role_id']))?>">オンラインエントリーへ</a>
   </section>
+  <?php else: ?>
+  <p class="portal-notice">担当者用のアカウントです。「ユーザー・権限管理」で役職の承認状況を確認できます。</p>
+  <?php endif; ?>
   <?php foreach ($groups as $heading => $items): $available = array_filter($items, static fn(array $item): bool => $item['enabled']); ?>
     <?php if ($available): ?>
       <section class="menu-section" aria-label="<?=$e($heading)?>">

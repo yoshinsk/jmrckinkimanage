@@ -20,6 +20,13 @@ final class SharedAuth
     private const ROLE_PATHS = [1 => '/entry/admin/events.php', 2 => '/entry/club/events.php', 3 => '/entry/entrant/events.php'];
     private const RETURNS = ['dashboard' => '/manage/'];
 
+    /** 招待担当者がエントリー側の管理者・クラブ・エントラントに昇格しないよう、専用種別を照合する。 */
+    private function knownRole(int $id): bool
+    {
+        return isset(self::ROLE_PATHS[$id]) || ($id===4 && (bool)$this->db->query(
+            "SELECT id FROM roles WHERE id=4 AND name='PORTAL_STAFF'")->fetchColumn());
+    }
+
     public function __construct(private readonly PDO $db, private readonly array $session)
     {
         // 異なるbootstrapが開始済みなら混在させず停止する。保存先作成/権限変更は運用側で行う。
@@ -64,7 +71,7 @@ final class SharedAuth
         $hash = $user['password_hash'] ?? '$2y$10$92IXUNpkjO0rOQ5byMi.Ye4oKoEa3Ro9llC/.og/at2uheWG/igi';
         $valid = password_verify($password, $hash);
         if (!$valid || !$user || $user['status'] !== 'active' || (int)$user['email_verified'] !== 1
-            || !isset(self::ROLE_PATHS[(int)$user['role_id']])) {
+            || !$this->knownRole((int)$user['role_id'])) {
             $this->audit('AUTH_LOGIN_DENIED', $user ? (int)$user['id'] : null);
             $this->clear();
             return false;
@@ -103,7 +110,7 @@ final class SharedAuth
         if($user && !array_key_exists('portal',$_SESSION) && ($_SESSION['verified']??null)===true
             && ($_SESSION['rid']??null)===(int)$user['role_id'] && $user['status']==='active' && (int)$user['email_verified']===1
             && is_string($until) && preg_match('/^[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}Z$/D',$until)
-            && strcmp(gmdate('Y-m-d\\TH:i:s\\Z'),$until)<0 && isset(self::ROLE_PATHS[(int)$user['role_id']])){
+            && strcmp(gmdate('Y-m-d\\TH:i:s\\Z'),$until)<0 && $this->knownRole((int)$user['role_id'])){
             $this->audit('AUTH_SESSION_UPGRADED',(int)$user['id']);
             $_SESSION['portal']=['auth_version'=>(int)$user['auth_version'],'credential_stamp'=>hash('sha256',$user['password_hash'])];
         }
@@ -112,7 +119,7 @@ final class SharedAuth
         if (!$user || $user['status'] !== 'active' || (int)$user['email_verified'] !== 1
             || !is_int($version) || $version !== (int)$user['auth_version']
             || !is_string($stamp) || !hash_equals(hash('sha256', $user['password_hash']), $stamp)
-            || !isset(self::ROLE_PATHS[(int)$user['role_id']])) {
+            || !$this->knownRole((int)$user['role_id'])) {
             $this->clear();
             return null;
         }

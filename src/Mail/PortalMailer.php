@@ -14,7 +14,7 @@ final class PortalMailer
     /** 外部入力のURLをメール本文のリンクとして採用せず、既知のポータル経路だけを生成する。 */
     public static function link(string $page): string
     {
-        $pages = ['dashboard'=>'/manage/', 'club'=>'/manage/club-register.php', 'billing'=>'/manage/billing.php'];
+        $pages = ['staff_invite'=>'/manage/staff-invite.php', 'dashboard'=>'/manage/', 'club'=>'/manage/club-register.php', 'billing'=>'/manage/billing.php'];
         if (!isset($pages[$page])) { throw new \InvalidArgumentException('Unknown portal mail page'); }
         return self::ORIGIN.$pages[$page];
     }

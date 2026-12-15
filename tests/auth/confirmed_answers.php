@@ -116,6 +116,9 @@ try {
     check('役職HTTPは申請者による自己承認を拒否',$webApplicant->request('/manage/staff-roles.php',['_csrf'=>$webApplicant->token('/manage/staff-roles.php'),'action'=>'approve','grant'=>$waiting['id'],'version'=>1])['status']===403);
     check('役職HTTPは承認者による他者承認を保存',$webApprover->request('/manage/staff-roles.php',['_csrf'=>$webApprover->token('/manage/staff-roles.php'),'action'=>'approve','grant'=>$waiting['id'],'version'=>1])['status']===303);
     check('役職HTTPの承認再送は更新版衝突',$webApprover->request('/manage/staff-roles.php',['_csrf'=>$webApprover->token('/manage/staff-roles.php'),'action'=>'approve','grant'=>$waiting['id'],'version'=>1])['status']===409);
+    (static function() use ($db,$service,$denied,$webApprover,$approver,&$ids): void {
+        require '/srv/tests/staff_changes.php';
+    })();
     $db->exec("UPDATE portal_user_role_grants SET revoked_at=UTC_TIMESTAMP() WHERE user_id=90101 AND status='active'");
     $denied('承認者取消を次の操作に反映',fn()=>$service->approve(90101,$waiting['id'],1));
     foreach([90102,90104,90105] as $id) {
@@ -127,6 +130,7 @@ try {
 } finally {
     // 後続のスマートフォン試験へ権限変更を持ち越さない。対象はこの試験が作ったIDだけ。
     $set=implode(',',$ids);
+    $db->exec("DELETE FROM portal_staff_role_changes WHERE requested_by IN ($set);DELETE FROM portal_staff_invitations WHERE invited_by IN ($set)");
     $db->exec("DELETE FROM portal_audit_events WHERE actor_user_id IN ($set);DELETE FROM portal_user_role_grants WHERE user_id IN ($set);DELETE FROM portal_account_controls WHERE user_id IN ($set);DELETE FROM audit_logs WHERE user_id IN ($set);DELETE FROM users WHERE id IN ($set)");
     $db->exec('DELETE FROM portal_role_permissions');
     foreach($oldPermissions as $row) { $s=$db->prepare('INSERT INTO portal_role_permissions(role_id,permission_code,created_at) VALUES(?,?,?)');$s->execute(array_values($row)); }

@@ -91,6 +91,8 @@ def main():
     review_paths+=['tests/club/club_readiness_http.php']
     review_paths+=['tests/auth/review_members_xlsx.php']
     review_paths+=['design/phase2/021_club_identity.sql','scripts/ClubIdentityDatabase.php','scripts/club_identity_database.php','tests/club/identity_database.php','tests/club/club_identity_http.php']
+    review_paths+=['src/Auth/StaffInvitations.php','tests/auth/staff_browser.cjs','public/manage/staff-invite.php','public/manage/assets/staff-invite.js',
+                   'design/phase2/022_staff_role_changes.sql','design/phase2/023_staff_invitations.sql','tests/auth/staff_changes.php']
     review_inputs={name:hashlib.sha256((ROOT/name).read_bytes()).hexdigest() for name in review_paths}
     context = ROOT/'tmp'/('auth_lab_'+str(time.time_ns()))
     context.mkdir(parents=True)
@@ -119,7 +121,7 @@ def main():
         target=context/'src'/source.relative_to(ROOT/'src')
         target.parent.mkdir(parents=True,exist_ok=True)
         shutil.copyfile(source,target)
-    for name in ['run_http.php','seed.php','registration_http.php','dashboard_http.php','member_layout_http.php','review_http.php','review_members_xlsx.php','information_http.php','answer_rules.php','confirmed_answers.php','database_answers.php','preparation_http.php','editor_http.php','dirt_integration.php','followup_answers.php','materials_http.php','accounting_answers.php']:
+    for name in ['run_http.php','seed.php','registration_http.php','dashboard_http.php','member_layout_http.php','review_http.php','review_members_xlsx.php','information_http.php','answer_rules.php','confirmed_answers.php','staff_changes.php','database_answers.php','preparation_http.php','editor_http.php','dirt_integration.php','followup_answers.php','materials_http.php','accounting_answers.php']:
         shutil.copyfile(ROOT/'tests/auth'/name,context/'tests'/name)
     shutil.copyfile(ROOT/'design/phase2/staff_permissions.sql',context/'tests/staff_permissions.sql')
     shutil.copyfile(ROOT/'design/phase2/011_license_declarations.sql',context/'tests/011_license_declarations.sql')
@@ -160,7 +162,14 @@ def main():
     shutil.copyfile(ROOT/'tests/auth/identity.php',context/'site/entry/identity.php')
     shutil.copyfile(ROOT/'tests/auth/identity.php',context/'site/manage/identity.php')
     shutil.copyfile(ROOT/'tests/auth/permission.php',context/'site/manage/permission.php')
-    (context/'site/entry/common/mailer.php').write_text("<?php // 隔離検証専用。外部へメールを送らない。\nfunction send_mail(...$args): bool { return true; }\n",encoding='utf-8')
+    (context/'site/entry/common/mailer.php').write_text("""<?php
+// 隔離コンテナ専用の受信箱。外部へ送信せず、招待だけ架空の宛先と差出人を確認する。
+function send_mail(...$args): bool {
+    if (($args[1]??'')!=='JMRC近畿ポータルの担当者登録') { return true; }
+    if ($args[0]!=='new-staff@example.invalid' || $args[3]['from_email']!=='portal@jmrc-kinki.com') { return false; }
+    return file_put_contents('/tmp/lab-staff-message',$args[2],LOCK_EX)!==false;
+}
+""",encoding='utf-8')
     shutil.copyfile(ROOT/'tests/auth/legacy.config.php',context/'site/entry/common/config.php')
     for name in ['auth.config.php','nginx.conf','Dockerfile.php','Dockerfile.nginx']:
         shutil.copyfile(ROOT/'tests/auth'/name,context/name)
@@ -248,6 +257,12 @@ def main():
         db_sql("GRANT INSERT ON jmrckinki_auth_lab.portal_bank_master_changes TO 'auth_runtime'@'%';")
         db_sql("GRANT UPDATE(last_name,first_name,birthday,row_version) ON jmrckinki_auth_lab.portal_profiles TO 'auth_runtime'@'%';")
         db_sql("GRANT INSERT ON jmrckinki_auth_lab.portal_profile_changes TO 'auth_runtime'@'%';")
+        db_sql((ROOT/'design/phase2/023_staff_invitations.sql').read_text(encoding='utf-8'))
+        db_sql("GRANT INSERT,UPDATE ON jmrckinki_auth_lab.portal_staff_invitations TO 'auth_runtime'@'%';"
+               "GRANT INSERT (role_id,email,email_verified,password_hash) ON jmrckinki_auth_lab.users TO 'auth_runtime'@'%';"
+               "GRANT INSERT (user_id) ON jmrckinki_auth_lab.portal_account_controls TO 'auth_runtime'@'%';")
+        db_sql((ROOT/'design/phase2/022_staff_role_changes.sql').read_text(encoding='utf-8'))
+        db_sql("GRANT INSERT,UPDATE ON jmrckinki_auth_lab.portal_staff_role_changes TO 'auth_runtime'@'%';")
         db_sql("GRANT INSERT,UPDATE ON jmrckinki_auth_lab.portal_user_role_grants TO 'auth_runtime'@'%';")
         for table in ['users','entrants','jmrc_annual_memberships','email_verifications','portal_account_controls']:
             db_sql(f"GRANT INSERT,UPDATE,DELETE ON jmrckinki_auth_lab.{table} TO 'auth_runtime'@'%';")
@@ -296,6 +311,10 @@ def main():
         split=json.loads(docker('exec',NAMES[1],'php','/srv/tests/club_split_http.php',timeout=60).stdout)
         report['club_split_validation']=split
         report['cases'].extend(split['cases'])
+        staff=json.loads(docker('run','--rm','-i','--init','--network',NETWORK,'--label',LABEL,'--memory','1024m',
+            '--shm-size','512m','jmrc-license-browser:20261028','node','-',data=(ROOT/'tests/auth/staff_browser.cjs').read_bytes(),timeout=90).stdout)
+        report['staff_browser_validation']=staff
+        print('Staff mobile PASS',len(staff['cases']),flush=True)
         migration=runpy.run_path(str(ROOT/'tests/migration/domain_checks.py'))['validate'](docker,NAMES,db_sql)
         report['domain_migration_validation']=migration
         report['editor_database_validation']=editor_release
