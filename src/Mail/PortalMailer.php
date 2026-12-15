@@ -7,6 +7,7 @@ namespace Jmrc\Mail;
 final class PortalMailer
 {
     public const FROM = 'portal@jmrc-kinki.com';
+    private const STAFF_FROM = 'system@jmrc-kinki.com';
     public const ORIGIN = 'https://jmrc-kinki.com';
 
     public function __construct(private readonly \Closure $transport, private readonly bool $enabled = false) {}
@@ -22,12 +23,24 @@ final class PortalMailer
     /** 既存のsend_mail関数を呼ぶ側から注入する。戻り値不明・失敗時は自動で再送しない。 */
     public function send(string $to, string $subject, string $body): void
     {
+        $this->deliver(self::FROM,$to,$subject,$body);
+    }
+
+    /** 招待の差出人と返信先だけを専用アドレスにする。画面からの指定は受け付けない。 */
+    public function sendStaffInvitation(string $to, string $body): void
+    {
+        $this->deliver(self::STAFF_FROM,$to,'JMRC近畿ポータルの担当者登録',$body);
+    }
+
+    /** 全通知で宛先の検査と送信失敗時の処理を共通にする。 */
+    private function deliver(string $from, string $to, string $subject, string $body): void
+    {
         if (!$this->enabled) { throw new \RuntimeException('Portal mail delivery is held'); }
         if (!filter_var($to, FILTER_VALIDATE_EMAIL) || preg_match('/[\r\n]/', $to.$subject) || trim($subject)==='' || trim($body)==='') {
             throw new \InvalidArgumentException('Invalid portal message');
         }
-        $options = ['from_email'=>self::FROM, 'from_name'=>'JMRC近畿ポータル',
-            'reply_to_email'=>self::FROM, 'reply_to_name'=>'JMRC近畿ポータル'];
+        $options = ['from_email'=>$from, 'from_name'=>'JMRC近畿ポータル',
+            'reply_to_email'=>$from, 'reply_to_name'=>'JMRC近畿ポータル'];
         if (($this->transport)($to, $subject, $body, $options) !== true) {
             throw new \RuntimeException('Delivery unconfirmed; check receipt before retrying');
         }

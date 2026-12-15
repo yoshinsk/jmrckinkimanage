@@ -163,6 +163,9 @@ PROFILES['staff-management-20261215']=(STAFF_MANAGEMENT_FILES,[
     'src/Mail/PortalMailer.php','src/Auth/StaffRoleService.php','src/Auth/SharedAuth.php',
     'public/manage/staff-roles.php','public/manage/index.php',
 ])
+# 送信処理を先に配置し、招待の呼び出し元を後から切り替える。
+INVITE_SENDER_FILES = ['src/Mail/PortalMailer.php','src/Auth/StaffInvitations.php']
+PROFILES['invite-sender-20261215']=(INVITE_SENDER_FILES,INVITE_SENDER_FILES)
 CLUB_ACCOUNT_LINK = ['public/entry/clubregist.php','public/entry/login.php']
 PROFILES['club-account-link-20261214']=(CLUB_ACCOUNT_LINK,CLUB_ACCOUNT_LINK)
 
@@ -243,7 +246,7 @@ class Release:
                    'portal_memberships', 'portal_invoices', 'portal_payments']}
         flags_code = "<?php $c=require '"+str(self.private/'auth.config.php')+"';$o=[];foreach(" \
             "['temporary_intake_enabled','profile_corrections_enabled','bank_master_enabled','license_self_service_enabled'," \
-            "'insurance_intents_enabled','yucho_import_enabled','staff_role_requests_enabled','club_intake_enabled','license_export_enabled'] as $k)$o[$k]=$c[$k]??false;echo json_encode($o);"
+            "'insurance_intents_enabled','yucho_import_enabled','staff_role_requests_enabled','staff_invitations_enabled','club_intake_enabled','license_export_enabled'] as $k)$o[$k]=$c[$k]??false;echo json_encode($o);"
         flags = json.loads(subprocess.run([PHP], input=flags_code.encode(), capture_output=True, check=True).stdout)
         return {'release_root': str(self.source), 'protected_files': {str(p): sha(p) for p in sorted(paths)},
                 'business_checksums': checks, 'counts': counts, 'flags': flags,
@@ -257,6 +260,12 @@ class Release:
         require(all(state['flags'][k] is False for k in ['license_self_service_enabled',
                 'insurance_intents_enabled', 'yucho_import_enabled']), 'Held feature enabled')
         require(state['years'] == '2027\tshadow', 'Year source mode changed')
+        if self.profile == 'invite-sender-20261215':
+            require(all(state['flags'][k] is True for k in ['club_intake_enabled','staff_role_requests_enabled',
+                    'staff_invitations_enabled']), 'Club or staff settings changed')
+            require(not state['flags']['temporary_intake_enabled'] and not state['flags']['license_export_enabled'],
+                    'Held operation changed')
+            return {'before':state,'files':{n:{'old_sha256':sha(self.target(n))} for n in self.order}}
         if self.profile in ['club-notice-20261213','office-intake-notice-20261213','portal-entrance-20261214','club-account-link-20261214','jaf-confirm-20261215','staff-management-20261215']:
             require(state['flags']['club_intake_enabled'] is True, 'Club intake state changed')
             require(all(state['flags'][k] is False for k in ['temporary_intake_enabled','staff_role_requests_enabled','license_export_enabled']), 'Held operation changed')

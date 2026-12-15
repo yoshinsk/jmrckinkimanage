@@ -166,7 +166,8 @@ def main():
 // 隔離コンテナ専用の受信箱。外部へ送信せず、招待だけ架空の宛先と差出人を確認する。
 function send_mail(...$args): bool {
     if (($args[1]??'')!=='JMRC近畿ポータルの担当者登録') { return true; }
-    if ($args[0]!=='new-staff@example.invalid' || $args[3]['from_email']!=='portal@jmrc-kinki.com') { return false; }
+    if ($args[0]!=='new-staff@example.invalid' || $args[3]['from_email']!=='system@jmrc-kinki.com'
+        || $args[3]['reply_to_email']!=='system@jmrc-kinki.com') { return false; }
     return file_put_contents('/tmp/lab-staff-message',$args[2],LOCK_EX)!==false;
 }
 """,encoding='utf-8')

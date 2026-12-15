@@ -17,9 +17,10 @@ class LabRelease(deploy.Release):
         return {'release_root': str(self.source), 'protected_files': {'config': deploy.sha(self.private/'auth.config.php')},
                 'business_checksums': 'fixture', 'counts': {'users': 1},
                 'flags': {'license_self_service_enabled': False, 'insurance_intents_enabled': False,
-                          'yucho_import_enabled': False, 'staff_role_requests_enabled': False,
+                          'yucho_import_enabled': False, 'staff_role_requests_enabled':self.profile=='invite-sender-20261215',
+                          'staff_invitations_enabled':self.profile=='invite-sender-20261215',
                           'temporary_intake_enabled':False, 'license_export_enabled':False,
-                          'club_intake_enabled':self.profile=='staff-management-20261215'}, 'years': '2027\tshadow', 'permission_roles': 'OFFICE'}
+                          'club_intake_enabled':self.profile in ['staff-management-20261215','invite-sender-20261215']}, 'years': '2027\tshadow', 'permission_roles': 'OFFICE'}
 
     def cache(self):
         if getattr(self, 'fail_cache_once', False):
@@ -574,6 +575,16 @@ class ReleaseTest(unittest.TestCase):
             payload['files'][name]['new_sha256'] = deploy.sha(path)
         (self.stage/'payload.json').write_text(json.dumps(payload))
         return update, payload
+
+    def test_invite_sender_roundtrip(self):
+        # 既存の送信機能や設定を巻き戻さず、招待関連の2ファイルだけを復元する。
+        update,payload=self.confirmed_stage('invite-sender-20261215')
+        self.assertEqual(update.order,['src/Mail/PortalMailer.php','src/Auth/StaffInvitations.php'])
+        prior={n:deploy.sha(update.target(n)) for n in update.order}
+        backup=Path(update.apply(self.stage)['backup'])
+        update.restore(backup,json.loads((backup/'manifest.json').read_text()))
+        self.assertEqual(prior,{n:deploy.sha(update.target(n)) for n in prior})
+        self.assertEqual(update.snapshot(),payload['before'])
 
     def test_staff_management_roundtrip(self):
         # 実ファイルを対象に、追加した3ファイルと置換した5ファイルを原状復帰する。

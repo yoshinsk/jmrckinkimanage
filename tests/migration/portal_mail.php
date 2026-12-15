@@ -14,6 +14,13 @@ $reject(static fn()=>PortalMailer::link('https://invalid.example/'));
 $reject(static fn()=>$mail->send("fixture@example.test\r\nBcc:bad@example.test",'確認','本文'));
 $reject(static fn()=>$mail->send('fixture@example.test',"確認\r\nBcc:bad@example.test",'本文'));
 $test(count($calls)===1);
+// 招待だけを専用アドレスにし、送信停止中の扱いと通常通知の設定を維持する。
+$reject(static fn()=>(new PortalMailer($transport))->sendStaffInvitation('fixture@example.test','招待'));
+$mail->sendStaffInvitation('fixture@example.test','招待');
+$test(count($calls)===2);
+$test($calls[1][1]==='JMRC近畿ポータルの担当者登録');
+$test($calls[1][3]['from_email']==='system@jmrc-kinki.com');
+$test($calls[1][3]['reply_to_email']==='system@jmrc-kinki.com');
 $failedCalls=0;$failed=new PortalMailer(static function()use(&$failedCalls):bool{$failedCalls++;return false;},true);$reject(static fn()=>$failed->send('fixture@example.test','確認','本文'));
 $test($failedCalls===1);
 echo json_encode(['status'=>'PASS','cases'=>$cases,'emails_sent'=>0],JSON_THROW_ON_ERROR)."\n";

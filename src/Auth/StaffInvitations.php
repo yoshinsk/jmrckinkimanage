@@ -36,7 +36,7 @@ trait StaffInvitations
         try {
             // URLのフラグメントを使用してアクセスログやRefererに招待値を残さない。
             $url=PortalMailer::link('staff_invite').'#'.$token;
-            $mailer->send($email,'JMRC近畿ポータルの担当者登録',StaffRolePolicy::LABELS[$code]."の担当者として招待されました。\n"
+            $mailer->sendStaffInvitation($email,StaffRolePolicy::LABELS[$code]."の担当者として招待されました。\n"
                 ."24時間以内に次のリンクを開き、ご自身でパスワードを設定してください。\n".$url
                 ."\n\n登録後、別の担当者が承認すると役職を利用できます。心当たりがない場合は操作しないでください。");
             $sent=true;
