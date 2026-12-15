@@ -154,6 +154,15 @@ PORTAL_ENTRANCE = ['src/Auth/SharedAuth.php','public/manage/index.php','public/m
 PROFILES['portal-entrance-20261214']=(PORTAL_ENTRANCE,PORTAL_ENTRANCE)
 JAF_CONFIRM_FILES = ['public/manage/assets/club-intake.js','public/manage/club-register.php']
 PROFILES['jaf-confirm-20261215']=(JAF_CONFIRM_FILES,JAF_CONFIRM_FILES)
+# 招待用の依存コードを先に用意し、役職を変更する設定の切替はこの配置には含めない。
+STAFF_MANAGEMENT_FILES = [
+    'src/Mail/PortalMailer.php','src/Auth/StaffInvitations.php','src/Auth/StaffRoleService.php','src/Auth/SharedAuth.php',
+    'public/manage/assets/staff-invite.js','public/manage/staff-invite.php','public/manage/staff-roles.php','public/manage/index.php',
+]
+PROFILES['staff-management-20261215']=(STAFF_MANAGEMENT_FILES,[
+    'src/Mail/PortalMailer.php','src/Auth/StaffRoleService.php','src/Auth/SharedAuth.php',
+    'public/manage/staff-roles.php','public/manage/index.php',
+])
 CLUB_ACCOUNT_LINK = ['public/entry/clubregist.php','public/entry/login.php']
 PROFILES['club-account-link-20261214']=(CLUB_ACCOUNT_LINK,CLUB_ACCOUNT_LINK)
 
@@ -248,7 +257,7 @@ class Release:
         require(all(state['flags'][k] is False for k in ['license_self_service_enabled',
                 'insurance_intents_enabled', 'yucho_import_enabled']), 'Held feature enabled')
         require(state['years'] == '2027\tshadow', 'Year source mode changed')
-        if self.profile in ['club-notice-20261213','office-intake-notice-20261213','portal-entrance-20261214','club-account-link-20261214','jaf-confirm-20261215']:
+        if self.profile in ['club-notice-20261213','office-intake-notice-20261213','portal-entrance-20261214','club-account-link-20261214','jaf-confirm-20261215','staff-management-20261215']:
             require(state['flags']['club_intake_enabled'] is True, 'Club intake state changed')
             require(all(state['flags'][k] is False for k in ['temporary_intake_enabled','staff_role_requests_enabled','license_export_enabled']), 'Held operation changed')
             require(state['permission_roles'] in ['OFFICE','APPROVER\nCOMMITTEE\nFINANCE\nOFFICE'], 'Unexpected staff permissions')

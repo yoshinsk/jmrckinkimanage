@@ -1,0 +1,38 @@
+{
+  "profile": "staff-management-20261215",
+  "source": "9353b8cc05b1e6294e4dd4254e8bb008dd0abf79",
+  "sha256": {
+    "src/Mail/PortalMailer.php": {
+      "before": "88900f7ff5d24e5485d04650275481f5d0cf50788952002e81072c06764c4385",
+      "after": "6840ad915473b8d5dce4956ce03e6a1fd67fac5f1ac8a2df4266af6b693a2d62"
+    },
+    "src/Auth/StaffInvitations.php": {
+      "before": null,
+      "after": "588f1fa4df27584d3a789e6d209715669d3abc79a5705aba147ace5b624a67a1"
+    },
+    "src/Auth/StaffRoleService.php": {
+      "before": "208a3ac133d66ebd75a2e3af3ead6aef97a2e9b4517fb96efa184689c6260108",
+      "after": "f61472db4dfbc645cc736b9a73b30df6f8a9e12f987556ccff0c7355ae25d5ea"
+    },
+    "src/Auth/SharedAuth.php": {
+      "before": "8da83d3482101817d2294261b21534db88c616c0b620c9a12ebbe0802ad77409",
+      "after": "82de01fb7a5c4ad4a04f020a1baf636c44d4577729b7105485c88133e6b9d7c0"
+    },
+    "public/manage/assets/staff-invite.js": {
+      "before": null,
+      "after": "ab9fd199af19e8950987cc93ceef967b4d90e8dad6850fdeff4c09e5e218ca79"
+    },
+    "public/manage/staff-invite.php": {
+      "before": null,
+      "after": "d1f0fb1de96fd507bf3060166ca92c3964bbf732e3af3a3c490c21b2d51a20eb"
+    },
+    "public/manage/staff-roles.php": {
+      "before": "2980b6110c0b996a7ec614f05ab93b75d8f0c1e14d24b39d857d5130c17ec1ac",
+      "after": "1445774246ca02cf7b2b7469a8b8dae147bc188f32eb1dbc31b05ade5be63693"
+    },
+    "public/manage/index.php": {
+      "before": "6d2e15402474c559d374026d3a8ce241063ccf1f01293972e4e44f70ec2e23fc",
+      "after": "216313f6b1bd17ba1c4ef7403e52092e9040ba97d3e70ec4e152d7036cfed262"
+    }
+  }
+}

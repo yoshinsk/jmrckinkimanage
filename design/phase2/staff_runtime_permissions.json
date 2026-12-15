@@ -1,0 +1,20 @@
+{
+  "users": {
+    "INSERT": "role_id,email,email_verified,password_hash"
+  },
+  "portal_account_controls": {
+    "INSERT": "user_id"
+  },
+  "portal_user_role_grants": {
+    "INSERT": "user_id,role_id,scope_type,status,valid_from,valid_until,granted_by,approved_by",
+    "UPDATE": "status,valid_from,valid_until,granted_by,approved_by,bootstrap_approval_ref,revoked_by,revoked_at,row_version"
+  },
+  "portal_staff_role_changes": {
+    "INSERT": "subject_id,role_id,operation,requested_by,requested_at,reason,term_until,grant_id,grant_version,previous_grant",
+    "UPDATE": "status,decided_by,decided_at,grant_id"
+  },
+  "portal_staff_invitations": {
+    "INSERT": "email,role_code,invited_by,reason,term_until,token_hash,created_at,expires_at,status",
+    "UPDATE": "status,accepted_by,resolved_at"
+  }
+}

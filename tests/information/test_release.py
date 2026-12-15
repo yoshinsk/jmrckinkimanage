@@ -17,7 +17,9 @@ class LabRelease(deploy.Release):
         return {'release_root': str(self.source), 'protected_files': {'config': deploy.sha(self.private/'auth.config.php')},
                 'business_checksums': 'fixture', 'counts': {'users': 1},
                 'flags': {'license_self_service_enabled': False, 'insurance_intents_enabled': False,
-                          'yucho_import_enabled': False}, 'years': '2027\tshadow', 'permission_roles': 'OFFICE'}
+                          'yucho_import_enabled': False, 'staff_role_requests_enabled': False,
+                          'temporary_intake_enabled':False, 'license_export_enabled':False,
+                          'club_intake_enabled':self.profile=='staff-management-20261215'}, 'years': '2027\tshadow', 'permission_roles': 'OFFICE'}
 
     def cache(self):
         if getattr(self, 'fail_cache_once', False):
@@ -572,6 +574,23 @@ class ReleaseTest(unittest.TestCase):
             payload['files'][name]['new_sha256'] = deploy.sha(path)
         (self.stage/'payload.json').write_text(json.dumps(payload))
         return update, payload
+
+    def test_staff_management_roundtrip(self):
+        # 実ファイルを対象に、追加した3ファイルと置換した5ファイルを原状復帰する。
+        update,payload=self.confirmed_stage('staff-management-20261215')
+        prior={n:deploy.sha(update.target(n)) for n in update.order}
+        self.assertEqual(len(prior),8)
+        self.assertEqual(sum(v is None for v in prior.values()),3)
+        self.assertFalse(any(n.startswith('public/entry/') for n in prior))
+        for name in update.order:
+            target=self.stage/name
+            target.write_bytes((Path(__file__).resolve().parents[2]/name).read_bytes())
+            payload['files'][name]['new_sha256']=deploy.sha(target)
+        (self.stage/'payload.json').write_text(json.dumps(payload))
+        backup=Path(update.apply(self.stage)['backup'])
+        update.restore(backup,json.loads((backup/'manifest.json').read_text()))
+        self.assertEqual(prior,{n:deploy.sha(update.target(n)) for n in prior})
+        self.assertEqual(update.snapshot(),payload['before'])
 
     def test_domain_build_roundtrip_keeps_settings_and_other_code(self):
         update,_=self.confirmed_stage('domain-build-20261210');original={n:deploy.sha(update.target(n)) for n in update.order}

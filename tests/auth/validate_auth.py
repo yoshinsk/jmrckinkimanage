@@ -92,7 +92,7 @@ def main():
     review_paths+=['tests/auth/review_members_xlsx.php']
     review_paths+=['design/phase2/021_club_identity.sql','scripts/ClubIdentityDatabase.php','scripts/club_identity_database.php','tests/club/identity_database.php','tests/club/club_identity_http.php']
     review_paths+=['src/Auth/StaffInvitations.php','tests/auth/staff_browser.cjs','public/manage/staff-invite.php','public/manage/assets/staff-invite.js',
-                   'design/phase2/022_staff_role_changes.sql','design/phase2/023_staff_invitations.sql','tests/auth/staff_changes.php']
+                   'design/phase2/staff_runtime_permissions.json','design/phase2/022_staff_role_changes.sql','design/phase2/023_staff_invitations.sql','tests/auth/staff_changes.php']
     review_inputs={name:hashlib.sha256((ROOT/name).read_bytes()).hexdigest() for name in review_paths}
     context = ROOT/'tmp'/('auth_lab_'+str(time.time_ns()))
     context.mkdir(parents=True)
@@ -257,13 +257,13 @@ function send_mail(...$args): bool {
         db_sql("GRANT INSERT ON jmrckinki_auth_lab.portal_bank_master_changes TO 'auth_runtime'@'%';")
         db_sql("GRANT UPDATE(last_name,first_name,birthday,row_version) ON jmrckinki_auth_lab.portal_profiles TO 'auth_runtime'@'%';")
         db_sql("GRANT INSERT ON jmrckinki_auth_lab.portal_profile_changes TO 'auth_runtime'@'%';")
-        db_sql((ROOT/'design/phase2/023_staff_invitations.sql').read_text(encoding='utf-8'))
-        db_sql("GRANT INSERT,UPDATE ON jmrckinki_auth_lab.portal_staff_invitations TO 'auth_runtime'@'%';"
-               "GRANT INSERT (role_id,email,email_verified,password_hash) ON jmrckinki_auth_lab.users TO 'auth_runtime'@'%';"
-               "GRANT INSERT (user_id) ON jmrckinki_auth_lab.portal_account_controls TO 'auth_runtime'@'%';")
-        db_sql((ROOT/'design/phase2/022_staff_role_changes.sql').read_text(encoding='utf-8'))
-        db_sql("GRANT INSERT,UPDATE ON jmrckinki_auth_lab.portal_staff_role_changes TO 'auth_runtime'@'%';")
-        db_sql("GRANT INSERT,UPDATE ON jmrckinki_auth_lab.portal_user_role_grants TO 'auth_runtime'@'%';")
+        # 役職と招待は本番と同じ追加列に限定する。旧エントリー専用の書込権限は別に与える。
+        for script in ['022_staff_role_changes.sql','023_staff_invitations.sql']:
+            db_sql((ROOT/'design/phase2'/script).read_text(encoding='utf-8'))
+        staff_rights=json.loads((ROOT/'design/phase2/staff_runtime_permissions.json').read_text(encoding='utf-8'))
+        for table,rights in staff_rights.items():
+            for privilege,columns in rights.items():
+                db_sql(f"GRANT {privilege} ({columns}) ON jmrckinki_auth_lab.{table} TO 'auth_runtime'@'%';")
         for table in ['users','entrants','jmrc_annual_memberships','email_verifications','portal_account_controls']:
             db_sql(f"GRANT INSERT,UPDATE,DELETE ON jmrckinki_auth_lab.{table} TO 'auth_runtime'@'%';")
         for name,alias,image in [(NAMES[1],'app','jmrc-auth-php:20261027'),(NAMES[0],'web','jmrc-auth-nginx:20261027')]:
