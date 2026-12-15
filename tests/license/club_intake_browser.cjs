@@ -68,7 +68,7 @@ async function run(engine,name,device){
    if(!live&&a.role==='entrant'){
     await p.goto(origin+base);await p.locator('#club-year').selectOption('2027');await p.locator('#club-registration_kind').selectOption('new');
     await p.locator('#club-jaf_number').fill(js?'９９９８１':'99982');await p.locator('#club-same_contact').selectOption('1');
-    for(const e of await p.locator('#club-intake-form input[required]').all()){
+    for(const e of await p.locator('#club-intake-form input[required]:not([type=checkbox])').all()){
      const key=await e.getAttribute('name');if(key==='jaf_number')continue;
      await e.fill(key.endsWith('email')?'club@example.invalid':key.includes('postcode')?'0000000':key.includes('phone')||key.includes('mobile')?'0000000000':'架空クラブⅢ');
     }
@@ -79,6 +79,18 @@ async function run(engine,name,device){
     // 他試験の未来年度もあるため、選んだ年度の料金確認でサーバーの受付表示を更新する。
     await Promise.all([p.waitForNavigation(),p.getByRole('button',{name:'会費だけ確認する',exact:true}).tap()]);
     check(prefix+' 2027年度は特別団体を選択不可',await p.locator('#club-jaf_kind option[value=special_org]').isDisabled());
+    const box=p.locator('[name=jaf_confirmed]'),send=p.locator('button[value=submit]');
+    check(prefix+' 事務局によるJAF登録確認の案内', (await p.locator('#jaf-help').innerText()).includes('事務局がJAF'));
+    if(js){
+     check(prefix+' JAF確認前は提出不可',await send.isDisabled());
+     await box.check();check(prefix+' JAF確認後は提出可能',await send.isEnabled());
+     await box.uncheck();check(prefix+' チェックを外すと再び提出不可',await send.isDisabled());
+     await p.locator('#club-jaf_kind').selectOption('business');
+     check(prefix+' 関連団体・企業にはクラブの確認を求めない',await box.isHidden()&&await send.isEnabled());
+     await p.locator('#club-jaf_kind').selectOption('organization');
+     check(prefix+' 区分を戻すと確認が必要',await send.isDisabled());
+    }
+    await box.check();
     assert.deepEqual(await p.locator('#club-intake-form :invalid').evaluateAll(es=>es.map(e=>({name:e.name,message:e.validationMessage}))),[],'正式入力のブラウザー制約');
     await Promise.all([p.waitForNavigation(),p.getByRole('button',{name:'申請を提出する',exact:true}).tap()]);
     check(prefix+' 正式入力の保存と再表示',await p.locator('#club-jaf_number').inputValue()===(js?'99981':'99982'));

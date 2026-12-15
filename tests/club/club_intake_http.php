@@ -66,6 +66,11 @@ use Jmrc\Input\TextInput as TextInput;
     $before=(int)$db->query('SELECT COUNT(*) FROM portal_club_intakes')->fetchColumn();
     try{(new Intake($db,array_replace($cfg,['club_intake_enabled'=>false])))->submit(1,2027,$input,bin2hex(random_bytes(24)));check('受付保留は直接呼出しも拒否',false);}catch(\Jmrc\Auth\HttpFailure $e){check('受付保留は直接呼出しも拒否',$e->status===503&&(int)$db->query('SELECT COUNT(*) FROM portal_club_intakes')->fetchColumn()===$before);}
     $key=bin2hex(random_bytes(24));$form=$input+['action'=>'submit','year'=>'２０２７','request_key'=>$key];
+    foreach([[],['jaf_confirmed'=>'0'],['jaf_confirmed'=>['1']]] as $bad){
+        check('JAF未確認や不正形式の提出は保存しない '.count($bad).gettype($bad['jaf_confirmed']??null),
+            $post($owner,$form+$bad)['status']===422&&(int)$db->query('SELECT COUNT(*) FROM portal_club_intakes')->fetchColumn()===$before);
+    }
+    $form['jaf_confirmed']='1';
     $response=$post($owner,$form);check('shadowでもクラブ申請を提出できる',$response['status']===200);
     $r=json_decode($response['body'],true,512,JSON_THROW_ON_ERROR);$id=(int)$r['id'];
     check('事前照合なしで正式入力を保存',$r['review_state']==='submitted'&&$r['club_year_id']===null&&$r['data']['club_name']==='架空ABC Ⅲ'&&$r['data']['club_short']==='ABCⅢ'&&$r['data']['company']===''&&$r['data']['contact_email']==='club@example.invalid');

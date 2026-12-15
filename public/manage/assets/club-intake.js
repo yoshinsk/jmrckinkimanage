@@ -1,5 +1,5 @@
 // Path: public/manage/assets/club-intake.js
-// 機能: 更新候補の入力補助と代表者兼連絡先の省略。候補選択による認可や事務局確認は行わない。
+// 機能: 提出前のJAF登録確認、更新候補の入力補助と代表者兼連絡先の省略。候補選択による認可や事務局確認は行わない。
 'use strict';
 (() => {
   const candidate=document.querySelector('#club-candidate_ref');
@@ -18,6 +18,29 @@
   same?.addEventListener('change',copyState);if(same)copyState();
   // 組み合わせの必須判定は送信時だけ示す。JavaScriptなしでもサーバーで同じ条件を検証する。
   const form=document.querySelector('#club-intake-form'),phone=document.querySelector('#club-rep_phone'),mobile=document.querySelector('#club-rep_mobile');
+  const confirmed=form?.querySelector('[name=jaf_confirmed]');
+  const submit=form?.querySelector('button[value=submit]');
+  const kind=document.querySelector('#club-jaf_kind');
+  if(confirmed && submit && kind){
+    // 受付停止中のボタンはチェックを入れても有効にしない。会費の確認は常に独立させる。
+    const closed=submit.disabled;
+    const sync=()=>{
+      const required=kind.value!=='business';
+      document.querySelector('#jaf-check').hidden=!required;
+      confirmed.disabled=!required;
+      confirmed.required=required;
+      submit.disabled=closed || (required && !confirmed.checked);
+    };
+    confirmed.addEventListener('change',sync);
+    // 候補や年度を変えた場合、別のクラブ・年度に対するチェックを引き継がない。
+    for(const field of [candidate,kind,form.elements.year,form.elements.jaf_number,form.elements.registration_kind]){
+      field?.addEventListener('input',()=>{confirmed.checked=false;sync();});
+    }
+    candidate?.addEventListener('change',sync);
+    window.addEventListener('pageshow',sync);
+    form.addEventListener('reset',()=>queueMicrotask(sync));
+    sync();
+  }
   if(form&&phone&&mobile){
     for(const input of [phone,mobile])input.addEventListener('input',()=>{phone.setCustomValidity('');phone.removeAttribute('aria-invalid');});
     form.addEventListener('submit',event=>{

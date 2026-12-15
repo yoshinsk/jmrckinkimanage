@@ -30,7 +30,7 @@ function check(name,ok){assert.ok(ok,name);cases.push({case:name,result:'PASS'})
    check(key+'は未提出の新規入力例',await p.locator('#club-jaf_number').inputValue()===number&&await p.locator('#club-registration_kind').inputValue()==='new'&&await p.locator('#club-candidate_ref').inputValue()==='');
    check(key+'のローマ数字を保持',(await p.locator('#club-club_short').inputValue()).includes(key==='B'?'Ⅲ':'Ⅰ'));
    const mine=await (await c.request.get(origin+'/manage/club-register.php?format=json')).json();check(key+'の準備だけでは申請を増やさない',JSON.stringify(mine.applications)===JSON.stringify(before.applications));
-   await click('申請を提出する');ids[key]=Number(new URL(p.url()).searchParams.get('id'));check(key+'の提出',ids[key]>0&&(await read(ids[key])).review_state==='submitted');
+   await p.locator('[name=jaf_confirmed]').check();await click('申請を提出する');ids[key]=Number(new URL(p.url()).searchParams.get('id'));check(key+'の提出',ids[key]>0&&(await read(ids[key])).review_state==='submitted');
   }
   await login('other');check('他のクラブ役は申請を読めない',(await c.request.get(origin+'/manage/club-register.php?format=json&id='+ids.A)).status()===403);
   await login('finance');await p.goto(guide);check('財務役に申請準備ボタンを出さない',await p.locator('form[action="/manage/club-register.php"]').count()===0);

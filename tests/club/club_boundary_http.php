@@ -13,7 +13,7 @@ declare(strict_types=1);
     $owner=new Browser();$owner->login(1);$office=new Browser();$office->login(7);$other=new Browser();$other->login(2);$finance=new Browser();$finance->login(13);$anon=new Browser();
     $in=array_fill_keys(array_keys(\Jmrc\Club\ClubRegistrationData::LABELS),'架空C7');
     $in=array_replace($in,['club_name'=>'架空境界C7Ⅲ','club_short'=>'C7Ⅲ','jaf_number'=>'99888','registration_kind'=>'new','jaf_kind'=>'organization','membership_kind'=>'regular','region'=>'27','company'=>'','same_contact'=>'1','club_postcode'=>'0000000','rep_postcode'=>'0000000','rep_email'=>'c7@example.invalid','candidate_ref'=>'']);
-    $submit=static fn(array $extra=[])=>$owner->request($path,array_replace($in,['action'=>'submit','year'=>'2027','request_key'=>bin2hex(random_bytes(24)),'_csrf'=>identity($owner)['csrf']],$extra));
+    $submit=static fn(array $extra=[])=>$owner->request($path,array_replace($in,['action'=>'submit','jaf_confirmed'=>'1','year'=>'2027','request_key'=>bin2hex(random_bytes(24)),'_csrf'=>identity($owner)['csrf']],$extra));
     $reject=static function(string $name,int $expected,callable $request)use($fingerprint):void{
         $before=$fingerprint();$r=$request();check($name,$r['status']===$expected);check($name.' 業務表不変',$before===$fingerprint());
     };
@@ -24,7 +24,7 @@ declare(strict_types=1);
         $window('UTC_TIMESTAMP(6)+INTERVAL 1 DAY','UTC_TIMESTAMP(6)+INTERVAL 2 DAY');
         check('C7 開始前の画面は新規提出不可',json_decode($owner->request($path)['body'],true)['open']===false);
         $reject('C7 開始前のPOSTを拒否',422,fn()=>$submit());
-        $reject('C7 URLの時計指定で開始前を迂回しない',422,fn()=>$owner->request($path.'&now=2099-01-01T00:00:00Z',array_replace($in,['action'=>'submit','year'=>2027,'request_key'=>bin2hex(random_bytes(24)),'_csrf'=>identity($owner)['csrf']])));
+        $reject('C7 URLの時計指定で開始前を迂回しない',422,fn()=>$owner->request($path.'&now=2099-01-01T00:00:00Z',array_replace($in,['action'=>'submit','jaf_confirmed'=>'1','year'=>2027,'request_key'=>bin2hex(random_bytes(24)),'_csrf'=>identity($owner)['csrf']])));
         foreach([['NULL','UTC_TIMESTAMP(6)+INTERVAL 1 DAY'],['UTC_TIMESTAMP(6)-INTERVAL 1 DAY','NULL']] as $i=>[$from,$to]){
             $before=$fingerprint();$denied=false;
             try{$window($from,$to);}catch(PDOException $e){$denied=(int)$e->errorInfo[1]===1048;}

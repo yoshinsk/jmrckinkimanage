@@ -23,7 +23,7 @@ try{
     $owner=new Browser();$owner->login(1);$office=new Browser();$office->login(7);
     $in=array_fill_keys(array_keys(\Jmrc\Club\ClubRegistrationData::LABELS),'架空分離試験');
     $in=array_replace($in,['club_name'=>'架空分離Ⅲ','club_short'=>'SPLITⅢ','jaf_number'=>'99781','registration_kind'=>'new','jaf_kind'=>'organization','membership_kind'=>'regular','region'=>'27','company'=>'','same_contact'=>'1','club_postcode'=>'0000000','rep_postcode'=>'0000000','rep_email'=>'split@example.invalid','candidate_ref'=>'']);
-    $path='/manage/club-register.php?format=json';$post=static fn(array $extra=[])=>$owner->request($path,array_replace($in,['action'=>'submit','year'=>'2027','request_key'=>bin2hex(random_bytes(24)),'_csrf'=>identity($owner)['csrf']],$extra));
+    $path='/manage/club-register.php?format=json';$post=static fn(array $extra=[])=>$owner->request($path,array_replace($in,['action'=>'submit','jaf_confirmed'=>'1','year'=>'2027','request_key'=>bin2hex(random_bytes(24)),'_csrf'=>identity($owner)['csrf']],$extra));
     // 回帰試験は複数年度を作るため、既存申請の年度で2027年度を明示して表示を確認する。
     $new=$post();$r=json_decode($new['body'],true,512,JSON_THROW_ON_ERROR);$id=(int)$r['id'];
     $page=json_decode($owner->request($path.'&id='.$id)['body'],true,512,JSON_THROW_ON_ERROR);

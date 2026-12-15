@@ -18,7 +18,13 @@ $text=static function(array $in,string $key,string $default=''):string{$v=$in[$k
 if($_SERVER['REQUEST_METHOD']==='POST'){
     $auth->verifyCsrf($_POST['_csrf']??null);$action=$text($_POST,'action');$out=null;
     if($action==='quote'){$values=$_POST;$quote=ClubRegistrationData::quote($db,$number($_POST,'year'),$text($_POST,'jaf_kind'),$text($_POST,'membership_kind'),$text($_POST,'registration_kind'));}
-    elseif($action==='submit'){$out=$service->submit($user['id'],$number($_POST,'year'),$_POST,$text($_POST,'request_key'));}
+    elseif($action==='submit'){
+        // 初回提出でのみ本人の確認を求める。関連団体・企業にはクラブの登録完了を求めない。
+        if($text($_POST,'jaf_kind')!=='business' && ($_POST['jaf_confirmed']??null)!=='1'){
+            throw new HttpFailure(422,'JAFでクラブの登録または更新を済ませ、確認欄にチェックを入れてください。');
+        }
+        $out=$service->submit($user['id'],$number($_POST,'year'),$_POST,$text($_POST,'request_key'));
+    }
     elseif($action==='update'){$out=$service->update($user['id'],$number($_POST,'id'),$number($_POST,'row_version'),$_POST);}
     elseif($action==='return'){$out=$service->returnForCorrection($user['id'],$number($_POST,'id'),$number($_POST,'row_version'),$text($_POST,'reason'));}
     elseif(in_array($action,['close_review','reopen_review'],true)){
@@ -63,7 +69,7 @@ $select=static function(string $key,array $options,string $current)use($e,$year)
 $hidden=static function(string $action)use($csrf,$e,$record):void{echo '<input type="hidden" name="_csrf" value="'.$csrf.'"><input type="hidden" name="action" value="'.$e($action).'">';if($record){echo '<input type="hidden" name="id" value="'.$e($record['id']).'"><input type="hidden" name="row_version" value="'.$e($record['row_version']).'">';}};
 header('Content-Type: text/html; charset=utf-8');
 ?>
-<!doctype html><html lang="ja"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>クラブ登録の申請</title><script src="/manage/assets/input-normalization.js" defer></script><script src="/manage/assets/club-intake.js" defer></script><link rel="stylesheet" href="/manage/assets/dashboard.css"><link rel="stylesheet" href="/manage/assets/office.css"></head>
+<!doctype html><html lang="ja"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>クラブ登録の申請</title><script src="/manage/assets/input-normalization.js" defer></script><script src="/manage/assets/club-intake.js?v=20261215" defer></script><link rel="stylesheet" href="/manage/assets/dashboard.css"><link rel="stylesheet" href="/manage/assets/office.css"></head>
 <body class="office-page"><a class="skip-link" href="#main">本文へ移動</a><header class="portal-header"><div class="portal-container portal-header-inner"><a class="portal-brand" href="/manage/">JMRC近畿ポータル</a><span class="account-email"><?=$e($user['email'])?></span></div></header>
 <main id="main" class="portal-container" tabindex="-1"><h1>クラブ登録の申請</h1>
 <?php if($notice):?><section class="office-panel" role="status" aria-labelledby="submitted-title"><h2 id="submitted-title"><?=$notice['action']==='submit'?'申請を提出しました。事務局の確認待ちです。':'訂正した申請を保存しました。事務局の確認待ちです。'?></h2><p>申請番号 <strong><?=$e($record['id'])?></strong> をメモしてください。次は事務局が内容を確認します。同じ申請を新しく作り直す必要はありません。請求・入金確認・年度承認はまだ完了していません。</p></section><?php endif;?>
@@ -113,10 +119,17 @@ foreach($groups as $group=>$labels):?><fieldset><legend><?=$e($group)?></legend>
 <?php if($key==='region'):?><div class="office-field"><label for="club-region_other"><?= $e(\Jmrc\Club\ClubContact::OTHER_LABEL)?></label><input id="club-region_other" name="region_other" value="<?=$e($values['region_other']??'')?>" maxlength="255"><p class="office-help">近畿6支部以外の所属先です。「他地区」を選んだ場合に入力してください。所在地だけで正会員・賛助を自動決定しません。</p></div><?php endif;?>
 <?php endforeach;?></div></fieldset><?php endforeach;?>
 <div class="office-field office-wide"><label for="club-bank_details">クラブの口座情報（任意）</label><p id="club-bank-help" class="office-help">返金等への対応に使うクラブ名義の口座を記入する任意欄です。未入力でも申請できます。会費の振込先は、請求後の「振込先・入金・承認状況」で確認します。</p><textarea id="club-bank_details" name="bank_details" maxlength="2000" aria-describedby="club-bank-help"><?=$e($values['bank_details']??'')?></textarea></div>
+<?php if(!$record):?>
+<div class="office-field office-wide" id="jaf-check">
+<label><input type="checkbox" name="jaf_confirmed" value="1" aria-describedby="jaf-help">JAFでクラブの登録または更新を済ませました</label>
+<p id="jaf-help" class="office-help">チェックを入れると申請を提出できます。提出後、事務局がJAFの登録状況を確認すると受付が完了します。年度登録の完了には、入金確認と承認も必要です。</p>
+<noscript>関連団体・企業はチェック不要です。</noscript>
+</div>
+<?php endif;?>
 <div class="office-submit"><button class="office-button secondary" name="action" value="quote" formnovalidate>会費だけ確認する</button><button class="office-button" name="action" value="<?=$record?'update':'submit'?>" <?=!($record?$reviewOpen:$open)||($record&&$record['review_state']==='linked')?'disabled':''?>><?=$record?($record['review_state']==='returned'?'訂正して再申請する':'申請内容を訂正する'):'申請を提出する'?></button></div></form></section>
 <?php if($office&&$record&&in_array($record['review_state'],['submitted','renewal_review'],true)):?><section class="office-panel"><h2>申請の差し戻し</h2><p>番号や区分が誤っている場合は、理由を記載して差し戻します。申請者が訂正して再申請するまで、年度登録へ接続できません。</p><form method="post" class="office-form" aria-label="申請の差し戻し"><?php $hidden('return');?><div class="office-field office-wide"><label for="return-reason">訂正してほしい項目と理由</label><textarea id="return-reason" name="reason" required maxlength="2000"></textarea></div><div class="office-submit"><button class="office-button secondary" <?=$reviewOpen?'':'disabled'?>>理由を添えて差し戻す</button></div></form></section><?php endif;?>
 <?php if($office&&$record&&$record['review_state']!=='linked'):?><section class="office-panel"><h2>提出後の事務局照合</h2><p>更新・再加入は旧台帳または2026年度名簿の候補を選択します。名簿にだけあるクラブは、事務局が番号・申請者を照合した後にポータルへ接続します。旧台帳は変更しません。新規の5桁コードは採番方法を自動推測せず、事務局で確定した値を指定します。これは入金後の年度承認とは別の、登録情報の接続です。</p>
-<form method="post" class="office-form"><?php $hidden('link');?><div class="office-field office-wide"><label for="target-ref">照合した既存クラブ（新規は未選択）</label><select id="target-ref" name="target_ref"><option value="">新規クラブ</option><?php foreach($candidates as $c):?><option value="<?=$e($c['ref'])?>" <?=($record['data']['candidate_ref']??'')===$c['ref']?'selected':''?>><?=$e($c['name'].' ／ '.$c['short_name'].' ／ '.$c['code'])?></option><?php endforeach;?></select></div><div class="office-field"><label for="fixed-code">確定した固定5桁コード（新規・旧台帳から初回接続の場合）</label><input id="fixed-code" name="fixed_code" inputmode="numeric" maxlength="5"></div><div class="office-field office-wide"><label><input type="checkbox" name="checked" value="1" required>申請者・クラブ・区分・登録履歴・コードを照合しました</label></div><div class="office-submit"><button class="office-button" <?=$reviewOpen?'':'disabled'?>>照合結果を年度登録へ接続する</button></div></form></section><?php endif;?>
+<form method="post" class="office-form"><?php $hidden('link');?><div class="office-field office-wide"><label for="target-ref">照合した既存クラブ（新規は未選択）</label><select id="target-ref" name="target_ref"><option value="">新規クラブ</option><?php foreach($candidates as $c):?><option value="<?=$e($c['ref'])?>" <?=($record['data']['candidate_ref']??'')===$c['ref']?'selected':''?>><?=$e($c['name'].' ／ '.$c['short_name'].' ／ '.$c['code'])?></option><?php endforeach;?></select></div><div class="office-field"><label for="fixed-code">確定した固定5桁コード（新規・旧台帳から初回接続の場合）</label><input id="fixed-code" name="fixed_code" inputmode="numeric" maxlength="5"></div><div class="office-field office-wide"><label><input type="checkbox" name="checked" value="1" required>申請者・クラブ・区分・登録履歴・コードを照合しました<?php if(($record['data']['jaf_kind']??'')!=='business'):?>。JAFの登録・更新が完了していることも確認しました<?php endif;?></label></div><div class="office-submit"><button class="office-button" <?=$reviewOpen?'':'disabled'?>>照合結果を年度登録へ接続する</button></div></form></section><?php endif;?>
 <section class="office-panel"><h2 id="club-list-title"><?=$listOffice?'事務局の申請一覧':'自分の申請一覧'?></h2><?php if($staff):?><p><a href="?all=1#club-list-title">事務局：提出済み申請を確認する</a></p><?php endif;?>
 <search><form method="get" action="/manage/club-register.php#club-list-title" class="office-form" aria-labelledby="club-list-title">
 <?php if($listOffice):?><input type="hidden" name="all" value="1"><?php endif;?>
