@@ -166,6 +166,27 @@ PROFILES['staff-management-20261215']=(STAFF_MANAGEMENT_FILES,[
 # 送信処理を先に配置し、招待の呼び出し元を後から切り替える。
 INVITE_SENDER_FILES = ['src/Mail/PortalMailer.php','src/Auth/StaffInvitations.php']
 PROFILES['invite-sender-20261215']=(INVITE_SENDER_FILES,INVITE_SENDER_FILES)
+# 操作説明は共通のCSS・JSと関数を先に配置し、復元時は利用画面から戻す。
+OPERATION_HELP_FILES = [
+    'public/manage/assets/operation-help.css',
+    'public/manage/assets/operation-help.js',
+    'public/manage/_office-layout.php',
+    'public/manage/information-preview.php',
+    'public/manage/_accounting-workflow.php',
+    'public/manage/accounting-review.php',
+    'public/manage/review.php',
+    'public/manage/bank.php',
+    'public/manage/card-check.php',
+    'public/manage/card.php',
+    'public/manage/club-register.php',
+    'public/manage/clubs.php',
+    'public/manage/index.php',
+    'public/manage/insurance.php',
+    'public/manage/staff-invite.php',
+    'public/manage/temporary-approve.php',
+    'src/Content/information-template.php',
+]
+PROFILES['operation-help-20261215'] = (OPERATION_HELP_FILES, OPERATION_HELP_FILES[2:])
 CLUB_ACCOUNT_LINK = ['public/entry/clubregist.php','public/entry/login.php']
 PROFILES['club-account-link-20261214']=(CLUB_ACCOUNT_LINK,CLUB_ACCOUNT_LINK)
 
@@ -260,7 +281,7 @@ class Release:
         require(all(state['flags'][k] is False for k in ['license_self_service_enabled',
                 'insurance_intents_enabled', 'yucho_import_enabled']), 'Held feature enabled')
         require(state['years'] == '2027\tshadow', 'Year source mode changed')
-        if self.profile == 'invite-sender-20261215':
+        if self.profile in ['invite-sender-20261215', 'operation-help-20261215']:
             require(all(state['flags'][k] is True for k in ['club_intake_enabled','staff_role_requests_enabled',
                     'staff_invitations_enabled']), 'Club or staff settings changed')
             require(not state['flags']['temporary_intake_enabled'] and not state['flags']['license_export_enabled'],
@@ -367,7 +388,8 @@ class Release:
                 self.replace(backup/'original'/name, name, manifest['files'][name]['metadata'])
             else:
                 self.target(name).unlink(missing_ok=True)
-            if name == 'src/bootstrap.php':
+            # 旧画面をキャッシュに反映してから共通関数を戻す。
+            if name == 'src/bootstrap.php' or (self.profile == 'operation-help-20261215' and name == 'public/manage/information-preview.php'):
                 self.cache()
         content = self.source/'src/Content'
         for relative in reversed(manifest.get('created_directories', [])):
@@ -433,6 +455,9 @@ class Release:
                 self.replace(stage/name, name)
                 # 新しいマイページが参照する共通認証のメソッドを先に反映する。
                 if name == 'src/bootstrap.php' or (self.profile=='portal-entrance-20261214' and name=='src/Auth/SharedAuth.php'):
+                    self.cache()
+                # 呼び出し元を切り替える前に、共通関数をFPMから読み直せるようにする。
+                if self.profile == 'operation-help-20261215' and name == 'public/manage/_office-layout.php':
                     self.cache()
             self.cache()
             require(all(sha(self.target(n)) == expected['files'][n]['new_sha256'] for n in self.order), 'Deployed source mismatch')

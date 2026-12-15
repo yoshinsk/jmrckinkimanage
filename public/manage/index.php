@@ -86,7 +86,7 @@ header('Content-Type: text/html; charset=utf-8');
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>マイページ | JMRC近畿ポータル</title><script src="/manage/assets/input-normalization.js" defer></script>
   <link rel="stylesheet" href="/manage/assets/dashboard.css?v=20261030">
-</head>
+<link rel="stylesheet" href="/manage/assets/operation-help.css"><script src="/manage/assets/operation-help.js" defer></script></head>
 <body>
 <a class="skip-link" href="#main">本文へ移動</a>
 <header class="portal-header">

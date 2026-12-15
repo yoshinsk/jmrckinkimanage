@@ -3,6 +3,7 @@
 // 機能: 事務局専用の旧HP情報ページ試作。閲覧だけを許可し、公開・受付・業務DBの変更は行わない。
 declare(strict_types=1);
 require_once __DIR__.'/_bootstrap.php';
+require_once __DIR__.'/_office-layout.php';
 $auth = jmrc_auth();
 $auth->requireIdentity();
 $auth->requirePermission('profiles.correct');

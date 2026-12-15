@@ -43,5 +43,5 @@ unset($_SESSION['staff_invite_done']);
 <input type="password" autocomplete="new-password" name="<?=$name?>" id="<?=$name?>" minlength="12" maxlength="72" required></div>
 <?php endforeach; ?>
 <div class="office-submit"><button class="office-button" disabled>パスワードを設定して役職を申請する</button></div>
-</form><script src="/manage/assets/staff-invite.js" defer></script>
+</form><script src="/manage/assets/staff-invite.js" defer></script><link rel="stylesheet" href="/manage/assets/operation-help.css"><script src="/manage/assets/operation-help.js" defer></script>
 <?php endif; ?></main></body></html>

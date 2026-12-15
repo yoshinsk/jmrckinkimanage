@@ -1,0 +1,76 @@
+/* Path: public/manage/assets/operation-help.css
+   機能: 項目の右側に説明ボタンの場所を確保し、本文の折り返しと印刷に対応する。 */
+.operation-pair {
+  display: inline-flex;
+  box-sizing: border-box;
+  align-items: center;
+  gap: .25rem;
+  max-width: 100%;
+  min-width: 0;
+  vertical-align: middle;
+}
+.operation-pair > :first-child { min-width: 0; max-width: 100%; overflow-wrap: anywhere; }
+.operation-field { width: 100%; }
+.operation-field > :first-child:not([type=checkbox]) { flex: 1 1 auto; }
+.operation-menu { height: 100%; }
+button.operation-help {
+  display: inline-grid;
+  place-items: center;
+  flex: 0 0 2.75rem;
+  width: 2.75rem;
+  height: 2.75rem;
+  min-height: 2.75rem;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+  background: radial-gradient(circle, #e9f3fe 0 39%, #7da6ca 40% 42%, transparent 43%);
+  color: #104b80;
+  font: bold 1rem/1 sans-serif;
+  cursor: help;
+}
+button.operation-help:hover, button.operation-help[aria-expanded=true] {
+  background: radial-gradient(circle, #145993 0 45%, transparent 46%);
+  color: #fff;
+}
+button.operation-help:focus-visible { outline: 3px solid #b95d00; outline-offset: -3px; }
+.operation-tip {
+  position: fixed;
+  z-index: 10000;
+  box-sizing: border-box;
+  width: max-content;
+  max-inline-size: min(22rem, calc(100vw - 24px));
+  max-height: 45vh;
+  overflow: auto;
+  background: #142f48;
+  color: #fff;
+  padding: .75rem 1rem;
+  box-shadow: 0 .25rem .85rem #132e4733;
+  border-radius: .5rem;
+  font: 1rem/1.6 system-ui, sans-serif;
+  overflow-wrap: anywhere;
+  text-align: left;
+}
+.operation-tip[hidden] { display: none; }
+@media (max-width: 42rem) {
+  .office-submit > .operation-pair, .office-actions > .operation-pair, .office-bottom > .operation-pair { width: 100%; }
+  .operation-pair > .office-button { flex: 1 1 auto; }
+}
+@media print {
+  .operation-help, .operation-tip { display: none !important; }
+  .operation-pair { display: contents; }
+}
+
+/* スクリプト禁止の確認画面では、タップで開き、外側のタップやEscで閉じる。 */
+.operation-pair > .operation-tip[popover] {
+  inset: auto 0 1rem;
+  margin: auto;
+  max-width: calc(100vw - 24px);
+  border: 0;
+}
+@media (hover: hover) {
+  .operation-pair:hover > .operation-tip[popover]:not(:popover-open),
+  .operation-pair:has(:focus-visible) > .operation-tip[popover]:not(:popover-open) {
+    display: block;
+  }
+}

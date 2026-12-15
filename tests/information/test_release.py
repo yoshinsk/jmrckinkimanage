@@ -17,10 +17,10 @@ class LabRelease(deploy.Release):
         return {'release_root': str(self.source), 'protected_files': {'config': deploy.sha(self.private/'auth.config.php')},
                 'business_checksums': 'fixture', 'counts': {'users': 1},
                 'flags': {'license_self_service_enabled': False, 'insurance_intents_enabled': False,
-                          'yucho_import_enabled': False, 'staff_role_requests_enabled':self.profile=='invite-sender-20261215',
-                          'staff_invitations_enabled':self.profile=='invite-sender-20261215',
+                          'yucho_import_enabled': False, 'staff_role_requests_enabled':self.profile in ['invite-sender-20261215','operation-help-20261215'],
+                          'staff_invitations_enabled':self.profile in ['invite-sender-20261215','operation-help-20261215'],
                           'temporary_intake_enabled':False, 'license_export_enabled':False,
-                          'club_intake_enabled':self.profile in ['staff-management-20261215','invite-sender-20261215']}, 'years': '2027\tshadow', 'permission_roles': 'OFFICE'}
+                          'club_intake_enabled':self.profile in ['staff-management-20261215','invite-sender-20261215','operation-help-20261215']}, 'years': '2027\tshadow', 'permission_roles': 'OFFICE'}
 
     def cache(self):
         if getattr(self, 'fail_cache_once', False):
@@ -575,6 +575,34 @@ class ReleaseTest(unittest.TestCase):
             payload['files'][name]['new_sha256'] = deploy.sha(path)
         (self.stage/'payload.json').write_text(json.dumps(payload))
         return update, payload
+
+    def test_operation_help_roundtrip(self):
+        # 実際の画面を配置し、15ファイルの復元と新しいCSS・JSだけの撤去を確認する。
+        update,payload=self.confirmed_stage('operation-help-20261215')
+        prior={n:deploy.sha(update.target(n)) for n in update.order}
+        self.assertEqual(len(prior),17)
+        self.assertEqual([n for n,v in prior.items() if v is None],
+                         ['public/manage/assets/operation-help.css','public/manage/assets/operation-help.js'])
+        self.assertTrue(all(n.startswith('public/manage/') or n=='src/Content/information-template.php' for n in prior))
+        for name in update.order:
+            target=self.stage/name
+            target.write_bytes((Path(__file__).resolve().parents[2]/name).read_bytes())
+            payload['files'][name]['new_sha256']=deploy.sha(target)
+        (self.stage/'payload.json').write_text(json.dumps(payload))
+        backup=Path(update.apply(self.stage)['backup'])
+        update.restore(backup,json.loads((backup/'manifest.json').read_text()))
+        self.assertEqual(prior,{n:deploy.sha(update.target(n)) for n in prior})
+        self.assertEqual(update.snapshot(),payload['before'])
+
+    def test_operation_help_cache_failure_restores_sources(self):
+        # 共通関数の配置直後に失敗しても、後続画面を含め配置前の状態に戻す。
+        update,payload=self.confirmed_stage('operation-help-20261215')
+        update.fail_cache_once=True
+        with self.assertRaisesRegex(RuntimeError,'Synthetic cache failure'):
+            update.apply(self.stage)
+        for name,spec in payload['files'].items():
+            self.assertEqual(deploy.sha(update.target(name)),spec['old_sha256'])
+        self.assertEqual(update.snapshot(),payload['before'])
 
     def test_invite_sender_roundtrip(self):
         # 既存の送信機能や設定を巻き戻さず、招待関連の2ファイルだけを復元する。
