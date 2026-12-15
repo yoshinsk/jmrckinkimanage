@@ -48,12 +48,33 @@ def transform_club_registration(content):
     return content.replace(old, new)
 
 
+HELP_ASSETS = b'''<link rel="stylesheet" href="/manage/assets/operation-help.css">
+<script src="/manage/assets/operation-help.js?v=entry-20261215" defer></script>
+'''
+
+
+def registration_help(content):
+    """登録画面の見出しの前にだけ説明の読み込みを追加し、フォームと送信先を保持する。"""
+    marker = b'<h1 class="h4 mb-3">'
+    if content.count(marker) != 1 or content.count(b'form class="needs-validate" action="register_handler.php"') != 1:
+        raise RuntimeError('Unexpected registration form')
+    if HELP_ASSETS + marker in content:
+        return content
+    if b'operation-help.' in content:
+        raise RuntimeError('Unexpected registration help')
+    return content.replace(marker, HELP_ASSETS + marker)
+
+
 def prepare(entry):
     header = Path(entry)/'common/header.php'
     index = Path(entry)/'index.php'
     club = Path(entry)/'clubregist.php'
     changes = {header:transform(header.read_bytes()), index:transform_index(index.read_bytes()),
-               club:transform_club_registration(club.read_bytes())}
+               club:registration_help(transform_club_registration(club.read_bytes()))}
+    # 一覧とクラブ登録だけを検査する旧来の隔離コピーにも対応する。
+    entrant = Path(entry)/'regist.php'
+    if entrant.exists():
+        changes[entrant] = registration_help(entrant.read_bytes())
     changed = False
     for path, content in changes.items():
         if path.read_bytes() != content:

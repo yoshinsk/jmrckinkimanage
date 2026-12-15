@@ -14,13 +14,14 @@ import deploy_information_preview as deploy
 class LabRelease(deploy.Release):
     """ファイル操作は実行し、DB集計とFPM呼出しだけを架空状態へ置換する。"""
     def snapshot(self):
+        staff_enabled = self.profile in ['invite-sender-20261215','operation-help-20261215','entry-help-20261215']
         return {'release_root': str(self.source), 'protected_files': {'config': deploy.sha(self.private/'auth.config.php')},
                 'business_checksums': 'fixture', 'counts': {'users': 1},
                 'flags': {'license_self_service_enabled': False, 'insurance_intents_enabled': False,
-                          'yucho_import_enabled': False, 'staff_role_requests_enabled':self.profile in ['invite-sender-20261215','operation-help-20261215'],
-                          'staff_invitations_enabled':self.profile in ['invite-sender-20261215','operation-help-20261215'],
+                          'yucho_import_enabled': False, 'staff_role_requests_enabled':staff_enabled,
+                          'staff_invitations_enabled':staff_enabled,
                           'temporary_intake_enabled':False, 'license_export_enabled':False,
-                          'club_intake_enabled':self.profile in ['staff-management-20261215','invite-sender-20261215','operation-help-20261215']}, 'years': '2027\tshadow', 'permission_roles': 'OFFICE'}
+                          'club_intake_enabled':staff_enabled or self.profile=='staff-management-20261215'}, 'years': '2027\tshadow', 'permission_roles': 'OFFICE'}
 
     def cache(self):
         if getattr(self, 'fail_cache_once', False):
@@ -575,6 +576,20 @@ class ReleaseTest(unittest.TestCase):
             payload['files'][name]['new_sha256'] = deploy.sha(path)
         (self.stage/'payload.json').write_text(json.dumps(payload))
         return update, payload
+
+    def test_entry_help_roundtrip(self):
+        # エントリー送信処理には触れず、既存の共通JSと入口の3画面を元に戻せる。
+        update,payload=self.confirmed_stage('entry-help-20261215')
+        self.assertEqual(update.order,['public/manage/assets/operation-help.js','public/entry/login.php',
+                                       'public/entry/clubregist.php','public/entry/regist.php'])
+        self.assertEqual(update.existing,update.order)
+        with self.assertRaisesRegex(RuntimeError,'allowlist'):
+            update.target('public/entry/register_handler.php')
+        backup=Path(update.apply(self.stage)['backup'])
+        update.restore(backup,json.loads((backup/'manifest.json').read_text()))
+        for name,spec in payload['files'].items():
+            self.assertEqual(deploy.sha(update.target(name)),spec['old_sha256'])
+        self.assertEqual(update.snapshot(),payload['before'])
 
     def test_operation_help_roundtrip(self):
         # 実際の画面を配置し、15ファイルの復元と新しいCSS・JSだけの撤去を確認する。

@@ -3,6 +3,71 @@
 'use strict';
 (() => {
   const page = location.pathname.split('/').pop().replace(/\.php$/, '') || 'index';
+  // 共通サインインとアカウント登録だけで使用する。年度登録の同名項目とは説明を分ける。
+  const entry = location.pathname.startsWith('/entry/') && ['login','clubregist','regist'].includes(page);
+  function entryDescriptions() {
+    if (page === 'login') return {
+      email: 'オンラインエントリーで使っているメールアドレスを入力してください。',
+      password: '登録済みのパスワードを入力してください。忘れた場合は、下のリンクから再設定できます。',
+      submit: 'マイページを開きます。競技会の申し込み中にサインインした場合は、申し込み画面に戻ります。',
+      '/entry/forgot.php': '登録したメールアドレスで、パスワードを再設定する手続きを始めます。',
+      '/entry/regist.php': '競技会に申し込む方のアカウントを作ります。すでに登録した方は、そのままサインインできます。',
+      '/entry/clubregist.php': 'クラブ用のアカウントを作ります。年度登録や更新は、サインイン後に「クラブ登録の申請」から行います。',
+      '/entry/index.php': 'サインインせずに競技会の日程や受付期間を確認できます。'
+    };
+    return {
+      name_full: 'クラブの正式名称を省略せずに入力してください。',
+      name_short: 'クラブで使っている正式な略称を入力してください。',
+      code: 'クラブに割り当てられたコードを半角の英字と数字で入力してください。先頭の0も残してください。',
+      rep_last: '代表者が山田太郎さんなら「山田」と入力してください。',
+      rep_first: '代表者が山田太郎さんなら「太郎」と入力してください。',
+      rep_contact: '代表者に連絡が取れる電話番号などを入力してください。',
+      bank_name: 'クラブが送金を受ける口座の金融機関名を入力してください。',
+      bank_branch: '通帳や銀行アプリに記載されている支店名を入力してください。',
+      bank_type: '通帳や銀行アプリで口座の種類を確認し、「普通」か「当座」を選んでください。',
+      bank_account: '口座番号を半角で入力してください。先頭の0も残してください。',
+      bank_account_holder: '銀行に届け出た口座名義を、通帳や銀行アプリの表記に合わせて入力してください。',
+      email: page === 'clubregist'
+        ? 'クラブの認証メールを受け取れるアドレスを入力してください。初回のサインインにも使います。'
+        : '本人が認証メールを受け取れるアドレスを入力してください。サインインにも使います。',
+      password: 'サインインに使うパスワードを決めてください。文字数などの条件は確認用の欄の下にあります。',
+      password_confirm: '入力間違いを防ぐため、上の欄と同じパスワードをもう一度入力してください。',
+      togglePassword: 'チェックすると、両方の欄に入力したパスワードが見えます。確認後はチェックを外してください。',
+      postcode: '郵便番号を7桁の数字で入力してください。ハイフンは不要です。',
+      address: '住所が自動で入った場合も、番地や建物名、部屋番号まで確認して補ってください。',
+      phone: page === 'clubregist' ? 'クラブに連絡が取れる電話番号を入力してください。' : '市外局番から、または携帯番号の先頭から入力してください。',
+      last_name: '運転免許証に記載された名字を入力してください。',
+      first_name: '運転免許証に記載された下の名前を入力してください。',
+      last_kana: '名字の読み方をカタカナで入力してください。',
+      first_kana: '下の名前の読み方をカタカナで入力してください。',
+      entry_name: 'エントリー名を登録している方だけ入力してください。車両名はここには入力しません。',
+      contact_mobile: '大会当日にも本人と連絡が取れる携帯電話などの番号を入力してください。',
+      gender: '該当する項目を一つ選んでください。',
+      birthday: '生年月日を選んでください。日付が自動で入ったときは、ご自身の生年月日に直してください。',
+      license_no: '運転免許証に記載された12桁の番号を半角で入力してください。JAFライセンス番号は別の欄に入力します。',
+      license_expiry: '運転免許証に記載された有効期限の最終日を選んでください。',
+      jaf_license_no: 'JAFライセンスをお持ちの方は、記載された12桁の番号を半角で入力できます。空欄でも登録できます。',
+      jaf_license_type: 'JAFライセンスに記載された種別を選んでください。この欄は省略できます。',
+      jaf_membership_auto_debit: 'JAFの会費を自動振替で支払う手続きが済んでいれば「登録済」を選んでください。',
+      club_abbrev: '所属クラブの略称を入力し、候補からご自身のクラブを選んでください。',
+      club_code: '略称を選ぶとクラブコードが入ります。所属クラブのコードと合っているか確認してください。',
+      personal_membership: 'JMRC近畿の個人会員としての登録状況を選んでください。「今回入会」を選ぶと、下に入会の確認欄が出ます。',
+      jmrc_join_member: '入会を希望する場合にチェックします。所属クラブの略称とコード、見舞金受取人の情報が必要です。',
+      jmrc_mutual_aid: '近畿ジムカーナ部会の救済基金への加入状況や希望に合わせて、一つ選んでください。',
+      beneficiary_name: '見舞金を受け取る方の名字と名前を入力してください。',
+      beneficiary_relation: 'ご本人から見た受取人との関係を「父」「母」「配偶者」などと入力してください。',
+      beneficiary_postcode: '見舞金を受け取る方の郵便番号を7桁の数字で入力してください。',
+      beneficiary_address: '見舞金を受け取る方の住所を、番地や部屋番号まで入力してください。',
+      beneficiary_phone: '見舞金を受け取る方に連絡が取れる電話番号を入力してください。',
+      smsc_number: 'SMSCまたはMCOMの会員番号を入力した場合は、会員有効年も選んでください。',
+      smsc_expiry: '会員証に記載された有効期限の年を選んでください。',
+      school_name: '在学中の学校名を入力した場合は、卒業見込年も選んでください。',
+      graduation_year: '今の学校を卒業する予定の年を選んでください。',
+      agree_privacy: '「個人情報の取扱い」を開いて内容を読み、同意する場合はチェックしてください。',
+      submit: '入力内容を送信します。届いた認証メールのリンクを開いて、アカウントの登録を完了してください。'
+    };
+  }
+  const entryText = entry ? entryDescriptions() : null;
   // 同じ項目名でも画面ごとに処理が違う。画面別の説明を共通の説明より優先する。
   const fields = {
     year: '手続きの対象となる年度を選んでください。',
@@ -353,8 +418,24 @@
     clearTimeout(timer);
     timer = setTimeout(close, 180);
   }
+  // 入力欄は移動させない。入力エラーの表示やクラブ候補の位置を保ち、説明ボタンはラベルの横に置く。
+  function entryLabel(control, index) {
+    if (!control.matches('input,select')) return control;
+    if (control.labels.length) return control.labels[0];
+    let label = control.previousElementSibling;
+    if (!label?.matches('label.form-label')) {
+      // 口座の各欄は入力例しかないので、入力後も項目名を確認できるようにする。
+      label = document.createElement('label');
+      label.className = 'form-label';
+      label.textContent = control.placeholder.split('（')[0];
+      control.before(label);
+    }
+    if (!control.id) control.id = 'entry-field-' + index;
+    label.htmlFor = control.id;
+    return label;
+  }
   function attach(control, index) {
-    const text = description(control);
+    const text = entry ? entryText[control.getAttribute('href') || control.name || control.id || control.type] : description(control);
     if (!text || typeof text !== 'string') return;
     const tip = document.createElement('div');
     tip.className = 'operation-tip';
@@ -367,12 +448,13 @@
     control.setAttribute('aria-describedby', old ? old + ' ' + tip.id : tip.id);
 
     // ラベルの中に別のボタンを入れず、説明を開いても送信やチェックが起きないようにする。
-    const anchor = control.closest('label') || control.closest('.license-choice')
+    const anchor = entry ? entryLabel(control, index) : control.closest('label') || control.closest('.license-choice')
       || (control.type === 'checkbox' && control.labels?.[0]) || control;
     const pair = anchor.parentElement.classList.contains('operation-pair') ? anchor.parentElement : document.createElement('span');
     pair.className = 'operation-pair';
     if (anchor.classList.contains('office-wide')) pair.classList.add('office-wide');
-    if (control.matches('input,select,textarea,.menu-link') && !(control.type === 'checkbox' && !anchor.contains(control))) pair.classList.add('operation-field');
+    if (!entry && control.matches('input,select,textarea,.menu-link') && !(control.type === 'checkbox' && !anchor.contains(control))) pair.classList.add('operation-field');
+    if (entry && control.matches('a.btn')) control.classList.add('flex-fill');
     if (control.matches('.menu-link')) pair.classList.add('operation-menu');
     const trigger = document.createElement('button');
     trigger.type = 'button';
@@ -388,24 +470,29 @@
     }
     pair.append(trigger);
     const item = {anchor, trigger, tip};
-    pair.addEventListener('pointerenter', e => {
+    function enter(e) {
       if (e.pointerType !== 'mouse' || active?.pinned) return;
       clearTimeout(timer);
       timer = setTimeout(() => show(item), 300);
-    });
-    pair.addEventListener('pointerleave', e => {
+    }
+    function exit(e) {
       if (e.pointerType !== 'mouse') return;
       if (!active?.pinned) clearTimeout(timer);
       leave(item);
-    });
+    }
+    // エントリーでは入力欄とラベルが別々のため、どちらでも説明を開けるようにする。
+    for (const target of pair.contains(control) ? [pair] : [pair, control]) {
+      target.addEventListener('pointerenter', enter);
+      target.addEventListener('pointerleave', exit);
+      target.addEventListener('focusin', e => {
+        if (keyboard && (e.target === control || e.target === trigger)) show(item);
+      });
+      target.addEventListener('focusout', e => {
+        if (!pair.contains(e.relatedTarget) && active === item) close();
+      });
+    }
     tip.addEventListener('pointerenter', () => clearTimeout(timer));
     tip.addEventListener('pointerleave', () => leave(item));
-    pair.addEventListener('focusin', e => {
-      if (keyboard && (e.target === control || e.target === trigger)) show(item);
-    });
-    pair.addEventListener('focusout', e => {
-      if (!pair.contains(e.relatedTarget) && active === item) close();
-    });
     trigger.addEventListener('click', () => {
       if (active === item && item.pinned) close();
       else show(item, true);
@@ -425,5 +512,8 @@
   window.addEventListener('resize', position);
   window.addEventListener('scroll', position, true);
   window.visualViewport?.addEventListener('resize', position);
-  document.querySelectorAll('input:not([type=hidden]),select,textarea,button,a.office-button,a.menu-link,a.entry-link,a[href*="staff-roles.php"],a[href^="?view="]').forEach(attach);
+  const selector = entry
+    ? '.container.py-4 :is(form input:not([type=hidden]),form select,form button.btn,a[href^="/entry/"])'
+    : 'input:not([type=hidden]),select,textarea,button,a.office-button,a.menu-link,a.entry-link,a[href*="staff-roles.php"],a[href^="?view="]';
+  document.querySelectorAll(selector).forEach(attach);
 })();

@@ -29,6 +29,8 @@ if (auth_user()) {
 }
 require_once __DIR__ . '/common/header.php';
 ?>
+<link rel="stylesheet" href="/manage/assets/operation-help.css">
+<script src="/manage/assets/operation-help.js?v=entry-20261215" defer></script>
 <h1 class="h4 mb-3">JMRC近畿ポータルにサインイン</h1>
 <?php if ($error): ?><div class="alert alert-danger" role="alert"><?=h($error)?></div><?php endif; ?>
 <!-- 既存headerのBootstrapに合わせ、ラベル・入力欄を項目ごとに縦配置する。 -->

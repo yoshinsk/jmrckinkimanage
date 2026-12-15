@@ -25,6 +25,18 @@ class NavigationTest(unittest.TestCase):
         self.assertEqual(nav.transform_club_registration(after),after)
         with self.assertRaises(RuntimeError):nav.transform_club_registration(b'<h1>unknown</h1>')
 
+    def test_registration_help_preserves_form_and_handlers(self):
+        # 登録区分やAPIを含む既存フォーム全体をバイト単位で比較する。
+        for name in ['clubregist.php','regist.php']:
+            before=(ROOT.parent/'jmrckinki/httpdocs/entry'/name).read_bytes()
+            after=nav.registration_help(before)
+            self.assertEqual(after.count(nav.HELP_ASSETS),1)
+            self.assertEqual(after.replace(nav.HELP_ASSETS,b''),before)
+            self.assertEqual(nav.registration_help(after),after)
+            with self.assertRaises(RuntimeError):
+                nav.registration_help(after.replace(b'register_handler.php',b'changed.php'))
+        self.assertIn(nav.HELP_ASSETS,(ROOT/'integration/jmrckinki/login.php').read_bytes().replace(b'\r\n',b'\n'))
+
     def test_public_list_is_preserved(self):
         before=(ROOT.parent/'jmrckinki/httpdocs/entry/index.php').read_bytes()
         after=nav.transform_index(before)

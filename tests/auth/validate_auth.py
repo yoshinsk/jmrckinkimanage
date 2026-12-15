@@ -20,6 +20,7 @@ NAMES = ['jmrc-auth-web-20261027', 'jmrc-auth-app-20261027', 'jmrc-auth-db-20261
 BROWSER = 'jmrc-license-browser-20261028'
 DB_IMAGE = 'mariadb:10.5.29@sha256:a530aeeefd82f4fa5150f391b6c75462140904780338766f6b03acecb1cca3ce'
 SOURCE_FILES = ['index.php','clubregist.php','common/mailer.php','common/entry_readiness.php','common/dirt_trial_fees.php','common/header.php','common/footer.php','common/functions.php','common/db.php','assets/app.css','assets/validation.js',
+                'regist.php','assets/regist.js','assets/suggest.js',
                 'register_handler.php','verify.php','reset_handler.php','admin/events.php','club/events.php','entrant/events.php','entrant/entries.php','admin/entry_payment_check.php']
 
 
@@ -93,6 +94,7 @@ def main():
     review_paths+=['design/phase2/021_club_identity.sql','scripts/ClubIdentityDatabase.php','scripts/club_identity_database.php','tests/club/identity_database.php','tests/club/club_identity_http.php']
     review_paths+=['src/Auth/StaffInvitations.php','tests/auth/staff_browser.cjs','public/manage/staff-invite.php','public/manage/assets/staff-invite.js',
                    'design/phase2/staff_runtime_permissions.json','design/phase2/022_staff_role_changes.sql','design/phase2/023_staff_invitations.sql','tests/auth/staff_changes.php']
+    review_paths+=['tests/auth/entry_help.cjs','public/manage/assets/operation-help.js','public/manage/assets/operation-help.css']
     review_inputs={name:hashlib.sha256((ROOT/name).read_bytes()).hexdigest() for name in review_paths}
     context = ROOT/'tmp'/('auth_lab_'+str(time.time_ns()))
     context.mkdir(parents=True)
@@ -316,6 +318,10 @@ function send_mail(...$args): bool {
             '--shm-size','512m','jmrc-license-browser:20261028','node','-',data=(ROOT/'tests/auth/staff_browser.cjs').read_bytes(),timeout=90).stdout)
         report['staff_browser_validation']=staff
         print('Staff mobile PASS',len(staff['cases']),flush=True)
+        entry_help=json.loads(docker('run','--rm','-i','--init','--network',NETWORK,'--label',LABEL,'--memory','1024m',
+            '--shm-size','512m','jmrc-license-browser:20261028','node','-',data=(ROOT/'tests/auth/entry_help.cjs').read_bytes(),timeout=120).stdout)
+        report['entry_help_validation']=entry_help
+        print('Entry help PASS',entry_help,flush=True)
         migration=runpy.run_path(str(ROOT/'tests/migration/domain_checks.py'))['validate'](docker,NAMES,db_sql)
         report['domain_migration_validation']=migration
         report['editor_database_validation']=editor_release
