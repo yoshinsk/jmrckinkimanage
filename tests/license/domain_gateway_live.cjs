@@ -25,7 +25,7 @@ const check=(name,value)=>{assert.ok(value,name);cases.push({case:name,result:'P
     await page.getByLabel('メールアドレス').fill(account.email);await page.getByLabel('パスワード').fill(account.password);
     await Promise.all([page.waitForURL('https://jmrc-kinki.com/manage/'),page.getByRole('button',{name:'サインイン',exact:true}).tap()]);
     check(prefix+' 既存アカウントで同じ本人のマイページ',await page.locator('.account-email').innerText()===account.email);
-    check(prefix+' 旧ホームページへの案内',await page.getByRole('link',{name:'JMRC近畿ホームページ',exact:true}).getAttribute('href')==='https://gymkinki.wixsite.com/mysite');
+    check(prefix+' 旧ホームページへの案内',await page.getByRole('link',{name:'JMRC近畿ホームページ',exact:true}).getAttribute('href')==='http://jmrc-kinki.net/');
     check(prefix+' スマートフォンで横はみ出しなし',await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1));
     const cookie=(await context.cookies('https://jmrc-kinki.com')).find(c=>c.name==='PHPSESSID');check(prefix+' Secure・HttpOnly・ホスト限定Cookie',cookie&&cookie.secure&&cookie.httpOnly&&cookie.domain==='jmrc-kinki.com');
     const flags=await context.request.get('https://jmrc-kinki.com/manage/club-register.php?format=json');check(prefix+' クラブの両受付は保留',flags.status()===200&&Object.values((await flags.json()).open_by_kind).every(v=>v===false));

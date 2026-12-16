@@ -17,7 +17,13 @@ if($_SERVER['REQUEST_METHOD']==='POST'){
     if(!$id || !is_string($_POST['action']??null)){throw new \Jmrc\Auth\HttpFailure(422,'返金と操作を選んでください。');}
     $view=$service->act($actor,$id,$_POST['action'],$_POST);
     if(!$view){
-        $_SESSION['refund_notice']=$_POST['action']==='request'?'代表者のマイページに確認依頼を表示しました。':'返金用口座を保存しました。次は事務局が確認します。';
+        $_SESSION['refund_notice']=match($_POST['action']){
+            'match'=>'返金先を指定しました。次にクラブ名と代表者を確認してください。',
+            'verify'=>'この返金の代表者を登録しました。次に口座の確認を依頼してください。',
+            'request','retry'=>'代表者のマイページに確認依頼を表示しました。代表者の確認をお待ちください。',
+            'paid'=>'返金済みと記録し、口座の表示を終了しました。',
+            'confirm'=>'返金用口座を保存しました。次は事務局が確認します。',
+        };
         header('Location: /manage/club-refund.php',true,303);
         exit;
     }
@@ -41,29 +47,54 @@ $csrf=$auth->csrfToken();
     $request=$row['request'];
     $show=$view && $view['row']['refund']===$row['refund'];
 ?>
-<section class="office-panel"><h2><?=$e($row['name'])?>（<?=$e($row['year'])?>年度）</h2>
-<p>返金番号 <?=$e($row['refund'])?></p>
-<?php if(!$row['valid']):?><p>代表者を特定できないか、依頼時と担当が変わっています。代表者の登録を確認してください。</p>
-<?php else:?>
+<section class="office-panel">
+<h2><?=$row['unmatched']?'返金先の照合が必要です':$e($row['name']).'（'.$e($row['year']).'年度）'?></h2>
+<p>返金番号 <?=$e($row['refund'])?>　返金額 <?=number_format((int)$row['amount_yen'])?>円</p>
+<?php if($listing['office']):?>
+<p>返金対象の入金番号 <?=$e($row['payment_id'])?>　入金額 <?=number_format((int)$row['received'])?>円</p>
+<?php endif;?>
 <form class="office-form" method="post" autocomplete="off">
 <input type="hidden" name="_csrf" value="<?=$e($csrf)?>"><input type="hidden" name="refund" value="<?=$e($row['refund'])?>">
-<?php if(!$request):?>
+<?php if($row['unmatched']):?>
+<p>二重振込の場合は、銀行の明細とクラブの申請書、請求書、1回目の入金を照合します。振込人の名前だけでは決めず、記録が合わなければクラブに確認してください。</p>
+<label class="office-field">申請番号<input name="application" inputmode="numeric" required></label>
+<label class="office-field">請求番号<input name="invoice" maxlength="40" required></label>
+<label class="office-field">1回目の入金番号<input name="original" inputmode="numeric" required></label>
+<label class="office-field">照合した根拠（口座番号は書かないでください）<textarea name="basis" required maxlength="300" placeholder="例　12月16日と17日の明細を照合し、クラブにも二重振込を確認"></textarea></label>
+<label><input type="checkbox" name="checked" value="1" required>振込明細と申請・請求・入金の記録が一致しました</label>
+<button class="office-button" name="action" value="match">照合したクラブを返金先に指定する</button>
+<?php elseif($row['can_verify']):?>
+<p>申請書と本人のアカウントを照合します。代理で申請した人の連絡先は使わないでください。本人と確認できない場合は、ここで止めてください。</p>
+<label class="office-field">申請書の代表者氏名<input name="rep_name" required maxlength="128"></label>
+<label class="office-field">代表者本人の登録メールアドレス<input type="email" name="email" required maxlength="190"></label>
+<label><input type="checkbox" name="checked" value="1" required>申請書に記載された代表者本人と確認しました</label>
+<button class="office-button" name="action" value="verify">この返金の代表者として登録する</button>
+<?php elseif(!$row['valid']):?><p>代表者が変わったか、確認できません。口座を依頼する前に代表者の登録をご確認ください。</p>
+<?php elseif(!$request):?>
 <p>代表者のマイページに確認依頼を表示します。メールは送信しません。</p>
 <button class="office-button" name="action" value="request">代表者に口座の確認を依頼する</button>
 <?php else:?>
 <p>依頼日時 <?= $e((new DateTimeImmutable($request['requested_at'],new DateTimeZone('UTC')))->setTimezone(new DateTimeZone('Asia/Tokyo'))->format('Y年n月j日 H:i')) ?>（日本時間）</p>
 <?php if($request['confirmed_at']):?><p>代表者が口座を確認しました。</p>
 <?php if($show):?><div class="office-field office-wide"><p style="overflow-wrap:anywhere"><?=nl2br($e($view['account']))?></p><a href="/manage/club-refund.php">口座を閉じる</a></div>
+<?php if($listing['office'] && $row['refund_status']==='approved'):?>
+<input type="hidden" name="version" value="<?=$e($request['confirmed_at'])?>">
+<p>銀行での振込結果を確認してから選んでください。振込が完了すると、事務局と代表者の両方に口座が表示されなくなります。</p>
+<label><input type="checkbox" name="checked" value="1" required>銀行で今回の振込結果を確認しました</label>
+<button class="office-button" name="action" value="retry">振込失敗。代表者に口座の再確認を依頼する</button>
+<button class="office-button" name="action" value="paid">振込完了。返金済みと記録する</button>
+<?php elseif($listing['office']):?><p>返金の承認を待っています。承認後に振込結果を記録できます。</p><?php endif;?>
 <?php else:?><button class="office-button" name="action" value="view">確認済みの口座を見る</button><?php endif;?>
 <?php elseif(!$row['owner']):?><p>代表者の確認を待っています。</p>
 <?php elseif(!$show):?><button class="office-button" name="action" value="view">返金先を入力・確認する</button>
 <?php else:?>
 <div class="office-field office-wide"><label for="account">クラブ名義の返金先</label>
 <p id="help">金融機関名、支店名、口座の種類、口座番号、名義を入力してください。登録済みの内容が表示された場合は、今も使えるか確認してください。</p>
+<input type="hidden" name="version" value="<?=$e($request['requested_at'])?>">
 <textarea id="account" name="account" rows="6" required maxlength="1000" aria-describedby="help"><?=$e($view['account'])?></textarea>
 <label><input type="checkbox" name="checked" value="1" required>口座の内容を確認しました</label>
 <p>保存後は事務局が確認します。訂正が必要なときは事務局にご連絡ください。</p></div>
 <button class="office-button" name="action" value="confirm">この口座で確定する</button>
 <?php endif;endif;?>
-</form><?php endif;?></section>
+</form></section>
 <?php endforeach;?></main></body></html>

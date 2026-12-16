@@ -12,7 +12,8 @@ class NavigationTest(unittest.TestCase):
         self.assertEqual(after.count(nav.BRAND),1)
         restored=after.replace(nav.BRAND,nav.OLD_BRAND)
         for old,new in nav.LINKS.items():restored=restored.replace(b'href="'+new.encode()+b'"',b'href="'+old.encode()+b'"')
-        self.assertEqual(restored,before);self.assertEqual(nav.transform(after),after);self.assertEqual(source.read_bytes(),before)
+        self.assertEqual(after.count(nav.REGISTRATION_LINK),1)
+        self.assertEqual(restored,before.replace(nav.MOBILE_REGISTRATION,b''));self.assertEqual(nav.transform(after),after);self.assertEqual(source.read_bytes(),before)
         self.assertNotEqual(after,before)
     def test_unknown_header_structure_is_rejected(self):
         with self.assertRaises(RuntimeError):nav.transform(b'<?php // changed navigation')

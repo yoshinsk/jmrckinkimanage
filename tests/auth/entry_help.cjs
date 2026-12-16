@@ -10,7 +10,7 @@ async function verify(engine, device) {
   try {
     const context = await browser.newContext({...devices[device], ignoreHTTPSErrors:true, locale:'ja-JP'});
     const errors = [], counts = {};
-    // 外部通信と送信を遮断する。エラー表示用のBootstrapは通信不要の代替に限定する。
+    // 外部通信と送信を遮断する。メニューの開閉には本番と同じBootstrapをローカルから返す。
     await context.route('**/*', route => {
       const req = route.request(), url = new URL(req.url());
       if (req.method() !== 'GET') {
@@ -20,7 +20,7 @@ async function verify(engine, device) {
       if (url.href === 'https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css')
         return route.fulfill({path:'/lab/vendor/bootstrap-5.3.3.min.css',contentType:'text/css'});
       if (url.href === 'https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js')
-        return route.fulfill({contentType:'text/javascript',body:'window.bootstrap={Tooltip:class {static getInstance(){return null}}}'});
+        return route.fulfill({contentType:'text/javascript',path:'/lab/vendor/bootstrap-5.3.3.bundle.min.js'});
       return url.origin === origin ? route.continue() : route.abort();
     });
     const page = await context.newPage();
@@ -29,6 +29,19 @@ async function verify(engine, device) {
     for (const name of ['login','clubregist','regist']) {
       const response = await page.goto(origin+'/entry/'+name+'.php');
       assert.equal(response.status(),200,name);
+      // 小画面のメニューを実際に開き、本文の登録案内とは独立に数える。
+      const toggle=page.locator('.navbar-toggler'),nav=page.locator('#mainNav');
+      await toggle.tap();
+      await page.locator('#mainNav.show').waitFor();
+      const registration=nav.getByRole('link',{name:'エントラント登録',exact:true});
+      assert.equal(await registration.count(),1,name);
+      assert.equal(await registration.getAttribute('href'),'/entry/regist.php');
+      assert(await nav.locator('a[href="/practice/"]').first().isVisible());
+      assert(await nav.getByRole('link',{name:'サインイン',exact:true}).isVisible());
+      assert(await page.evaluate(()=>document.documentElement.scrollWidth<=window.innerWidth));
+      await toggle.tap();
+      await nav.waitFor({state:'hidden'});
+      if(name==='login')assert(await page.locator('.container.py-4 a[href="/entry/regist.php"]').isVisible());
       const form = page.locator('.container.py-4 form');
       assert.equal(await form.getAttribute('method'),'post');
       if (name !== 'login') {

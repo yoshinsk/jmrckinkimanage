@@ -17,6 +17,18 @@ if (in_array($_SERVER['REQUEST_METHOD'], ['GET', 'HEAD'], true)
 """.encode()
 
 
+# スマートフォン専用欄には練習会とフォーラムだけを残す。登録はサインインの下の共通リンクを使う。
+MOBILE_REGISTRATION = '''          <?php if (!$loggedIn): ?>
+            <!-- エントラント登録（未ログイン時） -->
+            <a href="<?=h($BASE)?>regist.php" class="btn btn-warning fw-bold text-start shadow-sm py-2">
+              <i class="bi bi-person-plus-fill me-1"></i> エントラント登録
+            </a>
+          <?php endif; ?>
+
+'''.encode()
+REGISTRATION_LINK = b'href="<?=h($BASE)?>regist.php"'
+
+
 def transform(content):
     """想定したPC/スマートフォン2箇所以外の変更や、不完全な先行編集を受け入れない。"""
     result=content
@@ -27,6 +39,12 @@ def transform(content):
         result=result.replace(old,new)
     if result.count(OLD_BRAND) + result.count(BRAND) != 1:
         raise RuntimeError('Unexpected entry brand')
+    # 未知のメニュー構造や共通リンクの欠落は、重複解消に見せかけて配信しない。
+    if result.count(MOBILE_REGISTRATION) > 1:
+        raise RuntimeError('Unexpected mobile registration block')
+    result=result.replace(MOBILE_REGISTRATION,b'')
+    if result.count(REGISTRATION_LINK)!=1 or b"nav_active(['regist.php','/regist.php'])" not in result:
+        raise RuntimeError('Expected a single shared registration link')
     return result.replace(OLD_BRAND, BRAND)
 
 

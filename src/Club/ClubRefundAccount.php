@@ -1,6 +1,6 @@
 <?php
 // Path: src/Club/ClubRefundAccount.php
-// 機能: N54・N55。返金対象と代表権を再照合し、事務局の依頼、本人の口座確認、事務局の閲覧を分離する。
+// 機能: N54～N58。返金対象と代表権を再照合し、事務局の依頼、本人の口座確認、事務局の閲覧を分離する。
 declare(strict_types=1);
 namespace Jmrc\Club;
 
@@ -35,45 +35,135 @@ final class ClubRefundAccount
             .($lock?' FOR UPDATE':''),$club===null?[]:[$club])->fetchAll(PDO::FETCH_KEY_PAIR);
     }
 
-    /** 返金の元入金が一つのクラブ年度にだけ充当されている場合に限定。取消済みの充当は使わない。 */
+    /** 未充当の振込は、事務局が指定した申請・請求と元の入金を毎回照合する。 */
+    private function matchInvoice(array $f,array $input,string $lock): ?array
+    {
+        $row=$this->query("SELECT cy.id,cy.club_id,cy.year,cy.name_full,cy.rep_name,cy.application_id,i.id invoice_id
+            FROM portal_invoices i JOIN portal_club_years cy ON cy.id=i.payer_club_year_id AND cy.application_id=i.application_id
+            JOIN portal_invoice_lines l ON l.invoice_id=i.id AND l.club_year_id=cy.id AND l.purpose_code='club_fee'
+            JOIN portal_allocations a ON a.invoice_line_id=l.id AND a.reverses_id IS NULL
+            JOIN portal_payments p ON p.id=a.payment_id AND p.status='confirmed' AND p.account_id=i.account_id
+            LEFT JOIN portal_allocations rev ON rev.reverses_id=a.id
+            WHERE i.status NOT IN ('draft','cancelled') AND rev.id IS NULL AND p.id<>? AND i.account_id=?
+            AND i.invoice_no=? AND cy.application_id=? AND p.id=? LIMIT 1".$lock,
+            [$f['payment_id'],$f['account_id'],$input['invoice'],$input['application'],$input['original']])->fetch(PDO::FETCH_ASSOC);
+        return $row?:null;
+    }
+
+    /** 一つの入金に異なるクラブや個人会費が混じるときは手動指定も禁止する。 */
     private function target(int $refund,bool $lock): ?array
     {
-        $rows=$this->query("SELECT cy.id,cy.club_id,cy.name_full,cy.year,i.payer_club_year_id,l.purpose_code,i.status
+        $suffix=$lock?' FOR UPDATE':'';
+        $f=$this->query("SELECT f.id refund,f.status refund_status,f.payment_id,f.amount_yen,p.account_id,
+            p.received_at,p.amount_yen received,b.purpose_code bank_purpose
             FROM portal_refunds f JOIN portal_payments p ON p.id=f.payment_id AND p.status='confirmed'
-            JOIN portal_allocations a ON a.payment_id=p.id AND a.reverses_id IS NULL
-            LEFT JOIN portal_allocations rev ON rev.reverses_id=a.id
-            JOIN portal_invoice_lines l ON l.id=a.invoice_line_id
-            JOIN portal_invoices i ON i.id=l.invoice_id
+            JOIN portal_bank_accounts b ON b.id=p.account_id
+            WHERE f.id=? AND f.status IN ('requested','approved') AND f.paid_at IS NULL AND f.amount_yen<=p.amount_yen".$suffix,
+            [$refund])->fetch(PDO::FETCH_ASSOC);
+        if(!$f){return null;}
+        $rows=$this->query("SELECT cy.id,cy.club_id,cy.name_full,cy.rep_name,cy.application_id,cy.year,
+            i.id invoice_id,i.payer_club_year_id,l.purpose_code,i.status
+            FROM portal_allocations a LEFT JOIN portal_allocations rev ON rev.reverses_id=a.id
+            JOIN portal_invoice_lines l ON l.id=a.invoice_line_id JOIN portal_invoices i ON i.id=l.invoice_id
             LEFT JOIN portal_club_years cy ON cy.id=l.club_year_id
-            WHERE f.id=? AND f.status IN ('requested','approved') AND f.paid_at IS NULL AND rev.id IS NULL"
-            .($lock?' FOR UPDATE':''),[$refund])->fetchAll(PDO::FETCH_ASSOC);
-        if(!$rows){return null;}
+            WHERE a.payment_id=? AND a.reverses_id IS NULL AND rev.id IS NULL".$suffix,[$f['payment_id']])->fetchAll(PDO::FETCH_ASSOC);
+        $proof=$this->query("SELECT * FROM portal_club_refund_reviews WHERE refund_id=? AND step='match'".$suffix,[$refund])->fetch(PDO::FETCH_ASSOC);
+        if($proof){
+            if($rows || $proof['payment_id']!==$f['payment_id']){return null;}
+            $saved=(new SecretBox($this->key))->open($proof['basis_cipher'],'jmrc:club-refund:match:'.$refund);
+            $cy=$this->matchInvoice($f,json_decode($saved,true,512,JSON_THROW_ON_ERROR),$suffix);
+            return $cy && $cy['id']===$proof['club_year_id'] && $cy['invoice_id']===$proof['invoice_id'] ? $cy+$f : null;
+        }
+        if(!$rows){return $f['bank_purpose']==='club_fee' ? $f : null;}
         foreach($rows as $row){
             if(!$row['id'] || $row['id']!==$rows[0]['id'] || $row['id']!==$row['payer_club_year_id']
                 || $row['purpose_code']!=='club_fee' || $row['status']==='cancelled'){return null;}
         }
-        return $rows[0];
+        return $rows[0]+$f;
     }
 
-    /** 一覧に暗号文・平文を含めない。担当交代時は前の代表者の依頼を引き継がない。 */
+    /** 申請書の代表者メールと照合する。連絡先・代理申請者のIDは本人確認に流用しない。 */
+    private function representative(array $cy,string $email,string $lock): int
+    {
+        $intake=$this->query("SELECT id,payload_cipher FROM portal_club_intakes WHERE club_year_id=?
+            AND application_id=? AND review_state='linked'".$lock,[$cy['id'],$cy['application_id']])->fetch(PDO::FETCH_ASSOC);
+        if(!$intake){return 0;}
+        $data=(new SecretBox($this->key))->open($intake['payload_cipher'],'jmrc:club-intake:v1:'.$intake['id']);
+        $registered=json_decode($data,true,512,JSON_THROW_ON_ERROR)['rep_email']??'';
+        if(strcasecmp($registered,$email)!==0){return 0;}
+        $users=$this->query("SELECT u.id FROM users u JOIN portal_account_controls c ON c.user_id=u.id
+            WHERE u.email=? AND u.email_verified=1 AND c.status='active'".$lock,[$email])->fetchAll(PDO::FETCH_COLUMN);
+        return count($users)===1?(int)$users[0]:0;
+    }
+
+    /** 権限、手続きの段階、本人確認を再判定し、口座の内容は取得しない。 */
     private function item(int $actor,int $refund,bool $office,bool $lock): ?array
     {
         $cy=$this->target($refund,$lock);
         if(!$cy){return null;}
+        $suffix=$lock?' FOR UPDATE':'';
+        $request=$this->query('SELECT club_year_id,representative_id,grant_id,requested_at,confirmed_at
+            FROM portal_club_refund_accounts WHERE refund_id=?'.$suffix,[$refund])->fetch(PDO::FETCH_ASSOC);
+        if(!isset($cy['id'])){
+            return $office && !$request ? $cy+['unmatched'=>true,'valid'=>false,'request'=>null] : null;
+        }
         $reps=$this->roles((int)$cy['club_id'],$lock);
         $grant=count($reps)===1?(int)array_key_first($reps):0;
         $rep=(int)($reps[$grant]??0);
-        $request=$this->query('SELECT club_year_id,representative_id,grant_id,requested_at,confirmed_at
-            FROM portal_club_refund_accounts WHERE refund_id=?'.($lock?' FOR UPDATE':''),[$refund])->fetch(PDO::FETCH_ASSOC);
-        $valid=$grant && (!$request || ((int)$request['club_year_id']===(int)$cy['id']
+        $proof=$this->query("SELECT * FROM portal_club_refund_reviews WHERE refund_id=? AND step='verify'".$suffix,[$refund])->fetch(PDO::FETCH_ASSOC);
+        if($proof){
+            // この返金だけの登録。既存の代表権の追加・変更があれば再利用しない。
+            $email=(new SecretBox($this->key))->open($proof['basis_cipher'],'jmrc:club-refund:verify:'.$refund);
+            $rep=!$reps && $proof['club_year_id']===$cy['id'] && $proof['payment_id']===$cy['payment_id']
+                && $this->representative($cy,$email,$suffix)===(int)$proof['representative_id']?(int)$proof['representative_id']:0;
+        }
+        $valid=$rep && (!$request || ((int)$request['club_year_id']===(int)$cy['id']
             && (int)$request['representative_id']===$rep && (int)$request['grant_id']===$grant));
         $owner=$valid && $request && $rep===$actor;
         if(!$office && !$owner){return null;}
-        return ['refund'=>$refund,'year_id'=>(int)$cy['id'],'name'=>$cy['name_full'],'year'=>$cy['year'],
-            'grant'=>$grant,'rep'=>$rep,'valid'=>$valid,'request'=>$request,'office'=>$office,'owner'=>$owner];
+        return $cy+['year_id'=>(int)$cy['id'],'name'=>$cy['name_full'],'unmatched'=>false,
+            'can_verify'=>!$request && !$reps && !$proof,'grant'=>$grant,'rep'=>$rep,'valid'=>$valid,
+            'request'=>$request,'office'=>$office,'owner'=>$owner];
     }
 
-    /** 完了・却下後は入力欄も閲覧操作も出さない。返金そのものは一切変更しない。 */
+    /** 根拠は返金番号と用途に結び付けて暗号化し、確認者・時刻とともに追記する。 */
+    private function record(array $row,int $actor,string $step,?string $basis=null):void
+    {
+        $cipher=$basis===null?null:(new SecretBox($this->key))->seal($basis,'jmrc:club-refund:'.$step.':'.$row['refund']);
+        $this->query("INSERT INTO portal_club_refund_reviews
+            (refund_id,step,payment_id,club_year_id,invoice_id,representative_id,actor_id,basis_cipher,occurred_at)
+            VALUES(?,?,?,?,?,?,?,?,UTC_TIMESTAMP(6))",[$row['refund'],$step,$row['payment_id'],$row['id'],
+                $row['invoice_id'],$row['rep']??null,$actor,$cipher]);
+    }
+
+    /** 照合と本人確認は別々に確定し、いずれも依頼を自動送信しない。 */
+    private function verify(array $row,int $actor,string $action,array $input):void
+    {
+        if(($input['checked']??null)!=='1'){throw new HttpFailure(422,'照合が終わったらチェックを入れてください。');}
+        if($action==='match' && $row['unmatched']){
+            $values=[];
+            foreach(['invoice','application','original','basis'] as $key){
+                $value=$input[$key]??null;
+                if(!is_string($value) || trim($value)==='' || strlen($value)>1200
+                    || (in_array($key,['application','original'],true) && !preg_match('/^[1-9][0-9]{0,17}$/D',$value))){
+                    throw new HttpFailure(422,'申請番号、請求番号、元の入金番号、照合した根拠を確認してください。');
+                }
+                $values[$key]=trim($value);
+            }
+            $cy=$this->matchInvoice($row,$values,' FOR UPDATE');
+            if(!$cy){throw new HttpFailure(422,'記録が一致しません。クラブへ確認してください。');}
+            $this->record($row+$cy,$actor,'match',json_encode($values,JSON_THROW_ON_ERROR));
+        }elseif($action==='verify' && !empty($row['can_verify'])){
+            $email=$input['email']??null;
+            if(!is_string($email) || !filter_var($email,FILTER_VALIDATE_EMAIL) || ($input['rep_name']??null)!==$row['rep_name']
+                || !($row['rep']=$this->representative($row,$email,' FOR UPDATE')) || $row['rep']===$actor){
+                throw new HttpFailure(422,'代表者の氏名と本人の登録メールを確認してください。本人と確認できるまで依頼はできません。');
+            }
+            $this->record($row,$actor,'verify',$email);
+        }else{throw new HttpFailure(403,'この返金先は指定できません。');}
+    }
+
+    /** 完了・却下後は入力欄も閲覧操作も出さない。事務局には未照合の返金も表示する。 */
     public function listing(int $actor):array
     {
         $office=in_array($actor,array_map('intval',$this->roles()),true);
@@ -95,14 +185,35 @@ final class ClubRefundAccount
         try{
             $office=in_array($actor,array_map('intval',$this->roles(null,true)),true);
             $row=$this->item($actor,$refund,$office,true);
-            if(!$row || !$row['valid']){throw new HttpFailure(403,'この返金の担当者と現在の手続き状況を確認してください。');}
-            $request=$row['request'];
             $result=null;
-            if($action==='request' && $office && !$request){
+            $request=$row['request']??null;
+            if(!$row){throw new HttpFailure(403,'この返金の担当者と現在の状況を確認してください。');}
+            if($office && in_array($action,['verify','match'],true)){
+                $this->verify($row,$actor,$action,$input);
+                $event='CLUB_REFUND_'.strtoupper($action);
+            }elseif(!$row['valid']){
+                throw new HttpFailure(403,'事務局で代表者と振込明細を確認してください。');
+            }elseif($office && $action==='request' && !$request){
                 $this->query('INSERT INTO portal_club_refund_accounts
                     (refund_id,club_year_id,representative_id,grant_id,requested_by,requested_at)
-                    VALUES(?,?,?,?,?,UTC_TIMESTAMP(6))',[$refund,$row['year_id'],$row['rep'],$row['grant'],$actor]);
+                    VALUES(?,?,?,?,?,UTC_TIMESTAMP(6))',[$refund,$row['year_id'],$row['rep'],$row['grant']?:null,$actor]);
                 $event='CLUB_REFUND_REQUEST';
+            }elseif($office && $request && $request['confirmed_at'] && $row['refund_status']==='approved'
+                && in_array($action,['paid','retry'],true)){
+                // 事務局が確認した口座の版だけを対象にする。重複送信や再依頼前の画面からの操作を防ぐ。
+                if(($input['version']??null)!==$request['confirmed_at'] || ($input['checked']??null)!=='1'){
+                    throw new HttpFailure(422,'最新の口座を開き、振込結果を確認してください。');
+                }
+                $this->record($row,$actor,$action);
+                if($action==='paid'){
+                    $this->query("UPDATE portal_refunds SET status='paid',paid_at=UTC_TIMESTAMP(6),row_version=row_version+1
+                        WHERE id=? AND status='approved' AND paid_at IS NULL",[$refund]);
+                    $event='CLUB_REFUND_PAID';
+                }else{
+                    $this->query('UPDATE portal_club_refund_accounts SET requested_by=?,requested_at=UTC_TIMESTAMP(6),
+                        confirmed_at=NULL,account_cipher=NULL WHERE refund_id=?',[$actor,$refund]);
+                    $event='CLUB_REFUND_RETRY';
+                }
             }elseif($request && $action==='view' && ($row['owner'] || ($office && $request['confirmed_at']))){
                 $box=new SecretBox($this->key);
                 // 旧口座は当該年度に登録済みのものだけ。代表者が確認するまで事務局には表示しない。
@@ -114,7 +225,7 @@ final class ClubRefundAccount
                 $event='CLUB_REFUND_VIEW';
             }elseif($action==='confirm' && $row['owner'] && !$request['confirmed_at']){
                 $account=$input['account']??null;
-                if(!is_string($account) || trim($account)==='' || strlen($account)>4000
+                if(($input['version']??null)!==$request['requested_at'] || !is_string($account) || trim($account)==='' || strlen($account)>4000
                     || preg_match('/[\x00-\x08\x0b\x0c\x0e-\x1f\x7f]/',$account) || ($input['checked']??null)!=='1'){
                     throw new HttpFailure(422,'口座を入力し、内容を確認してチェックを入れてください。');
                 }
@@ -133,6 +244,6 @@ final class ClubRefundAccount
     /** 他の返金や年度への暗号文の付け替えを拒否する。 */
     private function context(array $row):string
     {
-        return 'jmrc:club-refund:v1:'.$row['refund'].':'.$row['year_id'].':'.$row['grant'];
+        return 'jmrc:club-refund:v1:'.$row['refund'].':'.$row['year_id'].':'.($row['grant']?:'rep-'.$row['rep']);
     }
 }

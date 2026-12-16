@@ -17,9 +17,10 @@ check('未認証のポータルには事務局の宛先を出さない', $guest[
 foreach ([$dOffice,$dClub,$dAdmin] as $i=>$browser) {
     $dashboard = $browser->request('/manage/')['body'];
     check('認証後のポータル専用窓口と受付方法 '.$i, str_contains($dashboard,'href="#portal-contact"')
+        && str_contains($dashboard,'href="http://jmrc-kinki.net/">JMRC近畿ホームページ</a>')
         && str_contains($dashboard,'id="portal-contact"') && str_contains($dashboard,'メールは24時間')
         && str_contains($dashboard,'電話でのお問い合わせは受け付けていません')
-        && str_contains($dashboard,'mailto:kke.pero2.my@gmail.com?subject='.rawurlencode('JMRC近畿ポータルへのお問い合わせ').'"'));
+        && str_contains($dashboard,'mailto:support@jmrc-kinki.com?subject='.rawurlencode('JMRC近畿ポータルへのお問い合わせ').'"'));
     check('エントリーからマイページへ戻る手順 '.$i, str_contains($dashboard,'左上にある「JMRC近畿WEB」'));
 }
 $html = $dOffice->request('/manage/')['body'];

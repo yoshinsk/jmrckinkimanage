@@ -43,7 +43,7 @@ require_once dirname($authBootstrap).'/Club/ClubRefundAccount.php';
 $refunds=(new \Jmrc\Club\ClubRefundAccount($db,$config['data_key']??null))->listing($identity['id']);
 if ($refunds['office'] || $refunds['items']) {
     $groups['会費・クラブ'][] = ['title'=>'クラブの返金用口座','url'=>'club-refund.php',
-        'description'=>$refunds['office']?'代表者に口座の確認を依頼し、確認済みの返金先を見られます。':'事務局から届いた依頼を開き、返金先の口座を確認してください。','enabled'=>true];
+        'description'=>$refunds['office']?'返金先を照合し、代表者に口座の確認を依頼します。振込が済んだら結果を記録します。':'事務局から届いた依頼を開き、返金先の口座を確認してください。','enabled'=>true];
 }
 if ($canForAnyClub('club.registration.write')) {
     $groups['会費・クラブ'][] = ['title'=>'正会員クラブの年度登録','url'=>'clubs.php','description'=>'担当クラブの年度登録・年会費を確認します。','enabled'=>$portalReady];
@@ -157,11 +157,11 @@ header('Content-Type: text/html; charset=utf-8');
       </div>
       <div class="account-email">
         <p>下のアドレスを押すとメール作成画面が開きます。開かない場合は宛先をコピーしてください。</p>
-        <a class="contact-link" href="mailto:kke.pero2.my@gmail.com?subject=<?=rawurlencode('JMRC近畿ポータルへのお問い合わせ')?>">kke.pero2.my@gmail.com</a>
+        <a class="contact-link" href="mailto:support@jmrc-kinki.com?subject=<?=rawurlencode('JMRC近畿ポータルへのお問い合わせ')?>">support@jmrc-kinki.com</a>
       </div>
     </div>
   </section>
 </main>
-<footer class="portal-footer"><div class="portal-container"><p><a href="https://gymkinki.wixsite.com/mysite">JMRC近畿ホームページ</a></p><small>&copy; <?=gmdate('Y')?> JMRC近畿ポータル</small></div></footer>
+<footer class="portal-footer"><div class="portal-container"><p><a href="http://jmrc-kinki.net/">JMRC近畿ホームページ</a></p><small>&copy; <?=gmdate('Y')?> JMRC近畿ポータル</small></div></footer>
 </body>
 </html>
