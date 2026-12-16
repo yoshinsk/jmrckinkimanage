@@ -12,6 +12,16 @@ $dAdmin = new Browser(); $dAdmin->login(1);
 $dInvalid = new Browser(); $dInvalid->login(8);
 $counts = static fn(): array => $db->query('SELECT (SELECT COUNT(*) FROM portal_applications), (SELECT COUNT(*) FROM portal_invoices), (SELECT COUNT(*) FROM portal_payments)')->fetch(PDO::FETCH_NUM);
 $beforeDashboard = $counts();
+$guest = (new Browser())->request('/manage/');
+check('未認証のポータルには事務局の宛先を出さない', $guest['status']===303 && !str_contains($guest['body'],'mailto:'));
+foreach ([$dOffice,$dClub,$dAdmin] as $i=>$browser) {
+    $dashboard = $browser->request('/manage/')['body'];
+    check('認証後のポータル専用窓口と受付方法 '.$i, str_contains($dashboard,'href="#portal-contact"')
+        && str_contains($dashboard,'id="portal-contact"') && str_contains($dashboard,'メールは24時間')
+        && str_contains($dashboard,'電話でのお問い合わせは受け付けていません')
+        && str_contains($dashboard,'mailto:kke.pero2.my@gmail.com?subject='.rawurlencode('JMRC近畿ポータルへのお問い合わせ').'"'));
+    check('エントリーからマイページへ戻る手順 '.$i, str_contains($dashboard,'左上にある「JMRC近畿WEB」'));
+}
 $html = $dOffice->request('/manage/')['body'];
 check('マイページの事務局専用メニュー', dashboardLink($html,'bank-settings.php') && dashboardLink($html,'profile-correct.php'));
 check('マイページの事務局クラブ登録と会計', dashboardLink($html,'clubs.php') && dashboardLink($html,'bank.php'));

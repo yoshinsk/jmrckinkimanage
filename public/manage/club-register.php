@@ -85,6 +85,7 @@ header('Content-Type: text/html; charset=utf-8');
 <?php endif;?>
 <?php if(!$open):?><p>会費と入力項目は確認できます。</p><?php endif;?>
 <p>申請前に事務局の確認を受ける必要はありません。クラブ代表者の権限がなくても申請できます。提出後に事務局が前年度の登録内容と照合します。</p>
+<p>オンラインエントリーの個人用アカウントでも、新規入会や更新を申請できます。クラブ用のアカウントを別に作る必要はありません。</p>
 </section>
 <p class="portal-notice">2027年度は公認団体・加盟団体・準加盟団体の正会員年会費と賛助登録団体の年会費が20,000円です。特別団体（区分7）は加盟対象外です。</p>
 <p>新規入会・再加入の入会金は10,000円です。関連団体・企業は入会金が免除されます。</p>
@@ -107,7 +108,7 @@ header('Content-Type: text/html; charset=utf-8');
 <p>前年度に登録したクラブは「更新」を選んでください。候補を選ぶだけではクラブの操作権限は付きません。</p>
 </div>
 <div class="office-field"><label for="club-registration_kind">登録方法</label><?php $select('registration_kind',ClubRegistrationData::REGISTRATION_CHOICES,($values['registration_kind']??'')==='rejoin'?'new':(string)($values['registration_kind']??''));?></div>
-<div class="office-field"><label for="club-jaf_number">JAF登録番号（5桁・必須）</label><input id="club-jaf_number" name="jaf_number" inputmode="numeric" maxlength="5" pattern="[0-9]{5}" required value="<?=$e($values['jaf_number']??'')?>"><p class="office-help">JAFの登録番号を入力してください。登録番号とJAF区分は、申請後に事務局が確認します。</p></div>
+<div class="office-field"><label for="club-jaf_number">JAF登録番号（5桁）</label><input id="club-jaf_number" name="jaf_number" inputmode="numeric" maxlength="5" pattern="[0-9]{5}" required aria-describedby="jaf-number-help" value="<?=$e($values['jaf_number']??'')?>"><p id="jaf-number-help" class="office-help">必須です。先頭の0も含めて5桁で入力してください。区分を表す数字は付けません。同じ番号の別クラブがある場合は事務局が確認します。番号がない場合は、<a href="/manage/#portal-contact">事務局へお問い合わせください</a>。</p></div>
 <?php
 // 表示用にまとめる。LABELSと暗号保存する項目順は変更せず、過去申請の再送判定を保持する。
 $groups=['クラブの情報'=>[],'代表者の情報'=>[],'連絡先の情報'=>[]];
@@ -122,7 +123,7 @@ foreach($groups as $group=>$labels):?><fieldset><legend><?=$e($group)?></legend>
 <?php if(!$record):?>
 <div class="office-field office-wide" id="jaf-check">
 <label><input type="checkbox" name="jaf_confirmed" value="1" aria-describedby="jaf-help">JAFでクラブの登録または更新を済ませました</label>
-<p id="jaf-help" class="office-help">チェックを入れると申請を提出できます。提出後、事務局がJAFの登録状況を確認すると受付が完了します。年度登録の完了には、入金確認と承認も必要です。</p>
+<p id="jaf-help" class="office-help">クラブはチェックを入れると申請を提出できます。提出後、事務局がJAFの登録状況を確認すると受付が完了します。賛助の関連団体・企業はチェック不要です。年度登録の完了には、入金確認と承認も必要です。</p>
 <noscript>関連団体・企業はチェック不要です。</noscript>
 </div>
 <?php endif;?>

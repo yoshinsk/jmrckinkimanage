@@ -85,7 +85,7 @@ header('Content-Type: text/html; charset=utf-8');
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>マイページ | JMRC近畿ポータル</title><script src="/manage/assets/input-normalization.js" defer></script>
-  <link rel="stylesheet" href="/manage/assets/dashboard.css?v=20261030">
+  <link rel="stylesheet" href="/manage/assets/dashboard.css?v=20261216">
 <link rel="stylesheet" href="/manage/assets/operation-help.css"><script src="/manage/assets/operation-help.js" defer></script></head>
 <body>
 <a class="skip-link" href="#main">本文へ移動</a>
@@ -100,13 +100,17 @@ header('Content-Type: text/html; charset=utf-8');
 </header>
 <main id="main" class="portal-container" tabindex="-1">
   <h1>マイページ</h1>
-  <p class="account"><span>サインイン中</span><span class="account-email"><?=$e($identity['email'])?></span></p>
+  <p class="account"><span>サインイン中</span><span class="account-email"><?=$e($identity['email'])?></span>
+    <a class="contact-link" href="#portal-contact">ポータルのお問い合わせ</a>
+  </p>
   <?php if (is_string($notice) && $notice !== ''): ?>
     <p class="portal-notice" role="status"><?=$e($notice)?></p>
   <?php endif; ?>
   <?php if ($identity['role_id']!==4): ?>
   <section class="entry-panel" aria-labelledby="entry-heading">
-    <div><h2 id="entry-heading">オンラインエントリー</h2><p>競技会の確認・申込は、既存のエントリー画面から行えます。</p></div>
+    <div><h2 id="entry-heading">オンラインエントリー</h2><p>競技会の確認・申込は、既存のエントリー画面から行えます。</p>
+      <p>マイページに戻るには、エントリー画面の左上にある「JMRC近畿WEB」を押してください。</p>
+    </div>
     <a class="entry-link" href="<?=$e(\Jmrc\Auth\SharedAuth::entryEventsPath($identity['role_id']))?>">オンラインエントリーへ</a>
   </section>
   <?php else: ?>
@@ -135,6 +139,21 @@ header('Content-Type: text/html; charset=utf-8');
       </ul>
     </details>
   <?php endif; ?>
+  <?php // D05-1の利用者向け窓口は認証後だけに表示する。本人情報はメールに転記しない。 ?>
+  <section class="menu-section" id="portal-contact" aria-labelledby="contact-heading" tabindex="-1">
+    <h2 id="contact-heading">ポータルのお問い合わせ</h2>
+    <div class="entry-panel">
+      <div>
+        <p>クラブ登録や会費など、ポータルのご質問にはJMRC近畿事務局の抱（かかえ）が回答します。</p>
+        <p>メールは24時間受け付けています。電話でのお問い合わせは受け付けていません。すでに担当者とつながっている方は、メッセンジャーやLINEも使えます。</p>
+        <p>画面名と、どの操作で困ったかをお知らせください。パスワードや口座番号は書かないでください。</p>
+      </div>
+      <div class="account-email">
+        <p>下のアドレスを押すとメール作成画面が開きます。開かない場合は宛先をコピーしてください。</p>
+        <a class="contact-link" href="mailto:kke.pero2.my@gmail.com?subject=<?=rawurlencode('JMRC近畿ポータルへのお問い合わせ')?>">kke.pero2.my@gmail.com</a>
+      </div>
+    </div>
+  </section>
 </main>
 <footer class="portal-footer"><div class="portal-container"><p><a href="https://gymkinki.wixsite.com/mysite">JMRC近畿ホームページ</a></p><small>&copy; <?=gmdate('Y')?> JMRC近畿ポータル</small></div></footer>
 </body>

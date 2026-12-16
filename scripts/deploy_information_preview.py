@@ -191,6 +191,10 @@ PROFILES['operation-help-20261215'] = (OPERATION_HELP_FILES, OPERATION_HELP_FILE
 ENTRY_HELP_FILES = ['public/manage/assets/operation-help.js', 'public/entry/login.php',
                     'public/entry/clubregist.php', 'public/entry/regist.php']
 PROFILES['entry-help-20261215'] = (ENTRY_HELP_FILES, ENTRY_HELP_FILES)
+# 12月16日は認証後の案内だけを対象とし、既存エントリーと受付設定に触れない。
+PORTAL_CONTACT_FILES = ['public/manage/assets/dashboard.css', 'public/manage/index.php',
+                        'public/manage/club-register.php', 'public/manage/memberships.php']
+PROFILES['portal-contact-20261216'] = (PORTAL_CONTACT_FILES, PORTAL_CONTACT_FILES)
 CLUB_ACCOUNT_LINK = ['public/entry/clubregist.php','public/entry/login.php']
 PROFILES['club-account-link-20261214']=(CLUB_ACCOUNT_LINK,CLUB_ACCOUNT_LINK)
 
@@ -285,7 +289,7 @@ class Release:
         require(all(state['flags'][k] is False for k in ['license_self_service_enabled',
                 'insurance_intents_enabled', 'yucho_import_enabled']), 'Held feature enabled')
         require(state['years'] == '2027\tshadow', 'Year source mode changed')
-        if self.profile in ['invite-sender-20261215', 'operation-help-20261215', 'entry-help-20261215']:
+        if self.profile in ['invite-sender-20261215', 'operation-help-20261215', 'entry-help-20261215', 'portal-contact-20261216']:
             require(all(state['flags'][k] is True for k in ['club_intake_enabled','staff_role_requests_enabled',
                     'staff_invitations_enabled']), 'Club or staff settings changed')
             require(not state['flags']['temporary_intake_enabled'] and not state['flags']['license_export_enabled'],

@@ -27,6 +27,14 @@ async function verify(engine,device) {
     await p.getByLabel('メールアドレス').fill('u7@example.invalid');
     await p.getByLabel('パスワード').fill('lab-password-only');
     await Promise.all([p.waitForURL(origin+'/manage/'),p.getByRole('button',{name:'サインイン',exact:true}).tap()]);
+    // 連絡先へはページ内移動だけ。メールアプリを起動せず、宛先と件名を検査する。
+    await p.locator('a[href="#portal-contact"]').tap();
+    const contact=p.locator('#portal-contact');
+    const mail=contact.locator('a[href^="mailto:"]');
+    const recipient=new URL(await mail.getAttribute('href'));
+    check('事務局の問い合わせ先と件名',p.url().endsWith('#portal-contact') && recipient.pathname===await mail.innerText()
+      && recipient.searchParams.get('subject')==='JMRC近畿ポータルへのお問い合わせ' && !recipient.searchParams.has('body'));
+    check('連絡先のタップ領域と横幅',await fits() && await mail.evaluate(a=>a.getBoundingClientRect().height>=44));
     await p.locator('a[href="/manage/staff-roles.php"]').tap();
     await p.getByRole('heading',{name:'ユーザー・権限管理',exact:true}).waitFor();
     check('管理画面の横幅',await fits());

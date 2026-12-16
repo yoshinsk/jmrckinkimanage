@@ -21,6 +21,9 @@ p { margin-top: 0; }
 .account { display: flex; flex-wrap: wrap; gap: .25rem .75rem; margin-bottom: 1.25rem; color: #495057; }
 .account > span { min-width: 0; }
 .account-email { overflow-wrap: anywhere; }
+.contact-link { display: inline-flex; align-items: center; min-height: 44px; max-width: 100%; overflow-wrap: anywhere; }
+.account:has(.contact-link) { align-items: center; }
+#portal-contact p + p { margin-top: .5rem; }
 .portal-notice { margin-bottom: 1.5rem; padding: 1rem; border: 1px solid #ffe69c; border-radius: .375rem; color: #664d03; background: #fff3cd; overflow-wrap: anywhere; }
 .entry-panel { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 1rem; padding: 1.25rem; border: 1px solid #dee2e6; border-radius: .375rem; background: #f8f9fa; }
 .entry-panel > div { flex: 1 1 22rem; min-width: 0; }
