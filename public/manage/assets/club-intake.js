@@ -21,6 +21,16 @@
   const confirmed=form?.querySelector('[name=jaf_confirmed]');
   const submit=form?.querySelector('button[value=submit]');
   const kind=document.querySelector('#club-jaf_kind');
+  // N51: 訂正時や候補からの自動入力でも適用。JSが無効な場合もサーバーで判定する。
+  const membership=document.querySelector('#club-membership_kind');
+  const number=document.querySelector('#club-jaf_number');
+  if(number && kind && membership){
+    const syncNumber=()=>{number.required=kind.value!=='business'||membership.value!=='supporting';};
+    for(const field of [kind,membership])field.addEventListener('input',syncNumber);
+    window.addEventListener('pageshow',syncNumber);
+    form.addEventListener('reset',()=>queueMicrotask(syncNumber));
+    syncNumber();
+  }
   if(confirmed && submit && kind){
     // 受付停止中のボタンはチェックを入れても有効にしない。会費の確認は常に独立させる。
     const closed=submit.disabled;

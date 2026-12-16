@@ -30,12 +30,17 @@ final class ClubIntakeService
         });
     }
 
+    /** N52: 旧口座を含む元の入力は、権限確認済みの保存・訂正処理の中だけで使う。 */
+    private function payload(array $row):array
+    {
+        return json_decode($this->box()->open($row['payload_cipher'],'jmrc:club-intake:v1:'.$row['id']),true,512,JSON_THROW_ON_ERROR);
+    }
     /** 本人・事務局が対象申請を読む。入力したクラブ名やIDだけで他クラブへの権限を付与しない。 */
     public function read(int $actor,int $id):array
     {
         $this->actor($actor);$r=$this->one('SELECT * FROM portal_club_intakes WHERE id=?',[$id])?:throw new HttpFailure(404,'クラブ申請がありません');
         if((int)$r['applicant_user_id']!==$actor){(new ClubDuties($this->db))->requireDuty($actor,'read');}
-        $data=json_decode($this->box()->open($r['payload_cipher'],'jmrc:club-intake:v1:'.$id),true,512,JSON_THROW_ON_ERROR);
+        $data=$this->payload($r);unset($data['bank_details']);
         unset($r['payload_cipher'],$r['payload_hmac']);$r['data']=$data;$r['total_yen']=(int)$r['annual_yen']+(int)$r['joining_yen'];return $r;
     }
     /** 年度・状況を先に絞り、ID境界で古い申請も取得する。閲覧だけで照合・権限・請求を変更しない。 */
@@ -82,6 +87,8 @@ final class ClubIntakeService
             if(!ClubIntakePolicy::enabled($this->config)){throw new HttpFailure(503,'クラブ申請の変更は準備中です');}
             if((int)$r['row_version']!==$version||$r['review_state']==='linked'){throw new HttpFailure(409,'別の更新または年度登録があります。事務局へ確認してください');}
             $data=ClubRegistrationData::normalize($input);
+            // 年度申請では口座を入力しない。旧申請の口座は画面を経由せずに引き継ぐ。
+            $data['bank_details']=$this->payload($r)['bank_details']??'';
             ClubIntakePolicy::requireStarted($this->db,(int)$r['year'],$data['registration_kind'],$this->config);
             if(isset($input['year'])&&(string)\Jmrc\Input\TextInput::normalize((string)$input['year'])!==(string)$r['year']){throw new HttpFailure(409,'提出済み申請の年度は変更できません');}
             $this->candidate($data);$q=ClubRegistrationData::quote($this->db,(int)$r['year'],$data['jaf_kind'],$data['membership_kind'],$data['registration_kind']);
@@ -101,7 +108,7 @@ final class ClubIntakeService
             if((int)$r['row_version']!==$version||!in_array($r['review_state'],['submitted','renewal_review'],true)){throw new HttpFailure(409,'差し戻せる申請と版を確認してください');}
             $reason=trim(\Jmrc\Input\TextInput::normalize($reason));
             if($reason===''||mb_strlen($reason)>2000||preg_match('/[\x00-\x08\x0b\x0c\x0e-\x1f]/',$reason)){throw new HttpFailure(422,'訂正してほしい項目と理由を入力してください');}
-            $data=$this->read($actor,$id)['data'];$data['return_reason']=$reason;$this->revision($r,$actor);
+            $data=$this->payload($r);$data['return_reason']=$reason;$this->revision($r,$actor);
             $this->run("UPDATE portal_club_intakes SET review_state='returned',payload_cipher=?,row_version=row_version+1 WHERE id=?",[$this->box()->seal($this->json($data),'jmrc:club-intake:v1:'.$id),$id]);
             $this->audit($actor,'CLUB_INTAKE_RETURNED',$id);return $this->read($actor,$id);
         });
@@ -117,7 +124,17 @@ final class ClubIntakeService
             $r=$this->one('SELECT * FROM portal_club_intakes WHERE id=? FOR UPDATE',[$id])?:throw new HttpFailure(404,'クラブ申請がありません');
             if((int)$r['row_version']!==$version||!in_array($r['review_state'],['submitted','renewal_review'],true)||!$checked){throw new HttpFailure(409,'版と申請内容・区分・クラブの照合確認を行ってください');}
             ClubIntakePolicy::requireStarted($this->db,(int)$r['year'],$r['registration_kind'],$this->config);
-            $data=$this->read($actor,$id)['data'];$q=ClubRegistrationData::quote($this->db,(int)$r['year'],$r['jaf_kind'],$r['membership_kind'],$r['registration_kind']);
+            $data=$this->payload($r);$q=ClubRegistrationData::quote($this->db,(int)$r['year'],$r['jaf_kind'],$r['membership_kind'],$r['registration_kind']);
+            // N51: 番号のない賛助の関連団体・企業はJAFの回答まで保留する。既存台帳から推測しない。
+            $cipher=$r['payload_cipher'];
+            if($data['jaf_number']===''){
+                if($r['jaf_kind']!=='business'||$r['membership_kind']!=='supporting'||!preg_match('/^[0-9]{5}$/D',$fixedCode)){
+                    throw new HttpFailure(422,'JAFに問い合わせ、回答の登録番号を5桁で入力してください。回答が届くまでは確認待ちです。');
+                }
+                $data['jaf_number']=$fixedCode;
+                // 提出時のHMACは再送判定用に保持し、元の空欄は接続直前の改訂履歴に残す。
+                $cipher=$this->box()->seal($this->json($data),'jmrc:club-intake:v1:'.$id);
+            }
             if($fixedCode===''){$fixedCode=$data['jaf_number'];}
             if($fixedCode!==$data['jaf_number']){throw new HttpFailure(409,'JAF登録番号が申請と異なります。差し戻して再申請を依頼してください');}
             if($q['annual_yen']!==(int)$r['annual_yen']||$q['joining_yen']!==(int)$r['joining_yen']){throw new HttpFailure(409,'申請後の料金変更を確認してください');}
@@ -149,7 +166,7 @@ final class ClubIntakeService
             $bank=$data['bank_details']===''?null:$this->box()->seal($data['bank_details'],'jmrc:club-bank:v1');
             $this->run('INSERT INTO portal_club_years(club_id,year,category_digit,display_code,application_id,name_full,name_short,rep_name,contact_name,postcode,address,phone,email,bank_details_cipher) VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?)',[$clubId,$r['year'],$r['category_digit'],$r['category_digit'].$fixedCode,$r['application_id'],$data['club_name'],$data['club_short'],$data['rep_name'],$data['contact_name'],$data['contact_postcode'],$data['contact_address'],$data['contact_phone'],$data['contact_email'],$bank]);$cy=(int)$this->db->lastInsertId();
             $this->revision($r,$actor);
-            $this->run("UPDATE portal_club_intakes SET review_state='linked',club_year_id=?,matched_by=?,matched_at=UTC_TIMESTAMP(6),row_version=row_version+1 WHERE id=?",[$cy,$actor,$id]);
+            $this->run("UPDATE portal_club_intakes SET review_state='linked',payload_cipher=?,club_year_id=?,matched_by=?,matched_at=UTC_TIMESTAMP(6),row_version=row_version+1 WHERE id=?",[$cipher,$cy,$actor,$id]);
             $this->audit($actor,'CLUB_INTAKE_LINKED',$id);return $this->read($actor,$id);
         });
     }

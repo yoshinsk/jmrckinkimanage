@@ -146,6 +146,30 @@ use Jmrc\Input\TextInput as TextInput;
         foreach($made as $m){$db->exec('DELETE FROM portal_applications WHERE id='.(int)$m['application_id']);}
         if($addedClub){$db->exec('DELETE FROM portal_clubs WHERE id='.$addedClub);}
     }
+    // N51: 申請時の空欄とJAF回答の追記を分け、番号の確定前には請求へ進めない。
+    $biz=array_replace($form,['jaf_kind'=>'business','membership_kind'=>'supporting','jaf_number'=>'','request_key'=>bin2hex(random_bytes(24)),'bank_details'=>'架空の新口座']);
+    unset($biz['jaf_confirmed']);
+    foreach([['jaf_kind'=>'organization','jaf_confirmed'=>'1'],['membership_kind'=>'regular'],['jaf_number'=>'1234'],['jaf_number'=>'12Ⅲ45']] as $bad){
+        check('N51 区分違いと不正な番号を拒否',$post($owner,array_replace($biz,$bad))['status']===422);
+    }
+    $pending=json_decode($post($owner,$biz)['body'],true);$bid=(int)$pending['id'];
+    check('N51 JAF回答待ちは未接続、入会金なし',$pending['data']['jaf_number']===''&&$pending['club_year_id']===null&&(int)$pending['joining_yen']===0);
+    $link=['action'=>'link','id'=>$bid,'row_version'=>1,'checked'=>'1'];
+    check('N51 申請者の接続と事務局の空欄・桁不足を拒否',$post($owner,$link+['fixed_code'=>'00987'])['status']===403&&$post($office,$link)['status']===422&&$post($office,$link+['fixed_code'=>'1234'])['status']===422);
+    check('N51 番号確定まで請求不可',$post($office,['action'=>'issue','id'=>$bid])['status']===409);
+    $result=json_decode($post($office,$link+['fixed_code'=>'００９８７'])['body'],true);
+    check('N51 JAF回答の先頭ゼロを保持し二重接続を拒否',$result['data']['jaf_number']==='00987'&&$result['club_year_id']&&$post($office,$link+['fixed_code'=>'00987'])['status']===409);
+    check('N52 年度申請から送った口座は保存しない',!isset($result['data']['bank_details'])&&$db->query('SELECT bank_details_cipher FROM portal_club_years WHERE id='.(int)$result['club_year_id'])->fetchColumn()===null);
+    // 旧形式で保存した架空の口座を使い、差し戻し、訂正、年度接続を通して保全を確認する。
+    $legacyForm=array_replace($form,['request_key'=>bin2hex(random_bytes(24)),'jaf_number'=>'00988']);
+    $oldId=(int)json_decode($post($owner,$legacyForm)['body'],true)['id'];
+    $box=new \Jmrc\Card\SecretBox($cfg['data_key']);$oldData=Registration::normalize($legacyForm);$oldData['bank_details']='架空の旧口座';
+    $db->prepare('UPDATE portal_club_intakes SET payload_cipher=? WHERE id=?')->execute([$box->seal(json_encode($oldData,JSON_THROW_ON_ERROR),'jmrc:club-intake:v1:'.$oldId),$oldId]);
+    check('N52 本人と事務局の応答に旧口座を返さない',!str_contains($get($owner,$oldId)['body'],'bank_details')&&!str_contains($get($office,$oldId)['body'],'bank_details'));
+    $post($office,['action'=>'return','id'=>$oldId,'row_version'=>1,'reason'=>'架空の訂正']);
+    $post($owner,array_replace($legacyForm,['action'=>'update','id'=>$oldId,'row_version'=>2,'bank_details'=>'置換不可']));
+    $oldCy=json_decode($post($office,['action'=>'link','id'=>$oldId,'row_version'=>3,'checked'=>'1'])['body'],true)['club_year_id'];
+    check('N52 旧口座を訂正で上書きせず保全',$box->open($db->query('SELECT bank_details_cipher FROM portal_club_years WHERE id='.(int)$oldCy)->fetchColumn(),'jmrc:club-bank:v1')==='架空の旧口座');
     // 100件を超える架空申請だけを一時追加。暗号文は各IDに結び直し、検証後は全てrollbackする。
     $db->beginTransaction();
     try{

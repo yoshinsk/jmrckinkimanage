@@ -28,11 +28,10 @@ final class EntryProfile
     /** 既存クラブの所有者IDで限定する。連絡先の用途やJAF区分・正賛は文字列から推定しない。 */
     public function club(int $actor):?array
     {
-        $this->actor($actor);$r=$this->one('SELECT name_full,name_short,code,rep_last,rep_first,rep_contact,postcode,address,phone,contact_email,bank_name,bank_branch,bank_type,bank_account,bank_account_holder FROM clubs WHERE user_id=? AND is_deleted=0',[$actor]);
+        $this->actor($actor);$r=$this->one('SELECT name_full,name_short,code,rep_last,rep_first,rep_contact,postcode,address,phone,contact_email FROM clubs WHERE user_id=? AND is_deleted=0',[$actor]);
         if(!$r){return null;}$r=TextInput::http($r);$code=trim($r['code']);
         $v=['club_name'=>$r['name_full'],'club_short'=>$r['name_short'],'club_postcode'=>$r['postcode'],'club_address'=>$r['address'],'club_phone'=>$r['phone'],
-            'rep_name'=>trim($r['rep_last'].' '.$r['rep_first']),'contact_email'=>$r['contact_email'],'same_contact'=>'0',
-            'bank_details'=>implode("\n",array_filter([$r['bank_name'],$r['bank_branch'],$r['bank_type'],$r['bank_account'],$r['bank_account_holder']],static fn($x)=>$x!==null&&$x!==''))];
+            'rep_name'=>trim($r['rep_last'].' '.$r['rep_first']),'contact_email'=>$r['contact_email'],'same_contact'=>'0'];
         if(preg_match('/^(?:[1236])?([0-9]{5})$/D',$code,$m)){$v['jaf_number']=$m[1];}
         // N26: 旧近畿リストの存在を更新根拠にせず、本人の連絡先と前年度公式名簿を分ける。
         require_once __DIR__.'/../Club/ClubRoster.php';

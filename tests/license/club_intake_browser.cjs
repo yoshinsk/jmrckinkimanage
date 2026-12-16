@@ -52,7 +52,7 @@ async function run(engine,name,device){
    if(live){check(prefix+' 本番受付停止',await p.getByRole('button',{name:'申請を提出する',exact:true}).isDisabled());}
    if(js){
     await p.locator('#club-club_name').fill('Ａｚ０９　ⅠⅢ');check(prefix+' 英数字空白だけ整形',await p.locator('#club-club_name').inputValue()==='Az09 ⅠⅢ');
-    await p.locator('#club-bank_details').fill('Ａ１２　Ⅲ');check(prefix+' 複数行入力も整形',await p.locator('#club-bank_details').inputValue()==='A12 Ⅲ');
+    check(prefix+' N52 口座を収集しない',await p.locator('[name=bank_details]').count()===0);
     const ime=await p.locator('#club-club_name').evaluate(e=>{e.value='Ａ　Ⅲ';e.dispatchEvent(new InputEvent('input',{bubbles:true,isComposing:true}));const during=e.value;e.dispatchEvent(new CompositionEvent('compositionend',{bubbles:true}));return [during,e.value];});
     check(prefix+' 日本語変換中は整形を待つ',ime[0]==='Ａ　Ⅲ'&&ime[1]==='A Ⅲ');
     if(!live){
@@ -86,6 +86,15 @@ async function run(engine,name,device){
      await box.check();check(prefix+' JAF確認後は提出可能',await send.isEnabled());
      await box.uncheck();check(prefix+' チェックを外すと再び提出不可',await send.isDisabled());
      await p.locator('#club-jaf_kind').selectOption('business');
+     const jaf=p.locator('#club-jaf_number');
+     await p.locator('#club-membership_kind').selectOption('supporting');
+     await jaf.fill('');
+     check(prefix+' N51 番号のない賛助企業は提出可',await jaf.evaluate(e=>!e.required&&e.checkValidity()));
+     await jaf.fill('1234');
+     check(prefix+' N51 不完全な番号は拒否',await jaf.evaluate(e=>!e.checkValidity()));
+     await p.locator('#club-membership_kind').selectOption('regular');
+     check(prefix+' N51 正会員に戻すと番号必須',await jaf.evaluate(e=>e.required));
+     await jaf.fill('９９９８１');
      check(prefix+' 関連団体・企業にはクラブの確認を求めない',await box.isHidden()&&await send.isEnabled());
      await p.locator('#club-jaf_kind').selectOption('organization');
      check(prefix+' 区分を戻すと確認が必要',await send.isDisabled());

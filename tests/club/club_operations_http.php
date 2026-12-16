@@ -20,7 +20,7 @@ declare(strict_types=1);
     $view=$person->request('/manage/club-register.php')['body'];
     check('N45・N48 個人アカウントからの申請と5桁の説明',str_contains($view,'個人用アカウントでも')&&str_contains($view,'>JAF登録番号（5桁）</label>')&&str_contains($view,'同じ番号の別クラブ'));
     check('N49 関連団体・企業には確認不要と明示',str_contains($view,'関連団体・企業はチェック不要です'));
-    $legacyClub=$entry->club(2);check('既存クラブの氏名・所在地・口座を本人の入力候補に再利用',$legacyClub['values']['club_name']==='架空主催'&&$legacyClub['values']['rep_name']==='架空 代表'&&str_contains($legacyClub['values']['bank_details'],'架空銀行')&&!isset($legacyClub['values']['membership_kind']));
+    $legacyClub=$entry->club(2);check('既存の氏名・所在地を再利用し口座は取得しない',$legacyClub['values']['club_name']==='架空主催'&&$legacyClub['values']['rep_name']==='架空 代表'&&!isset($legacyClub['values']['bank_details'])&&!isset($legacyClub['values']['membership_kind']));
     $page=$clubUser->request('/manage/club-register.php?reuse=entry');check('既存クラブ情報を入力欄へ表示',$page['status']===200&&str_contains($page['body'],'value="架空主催"'));
     $personal=$entry->personal(90071);check('個人情報の再利用はportalの訂正済み氏名・生年月日を優先',$personal['last_name']==='訂正後姓'&&$personal['birthday']==='1991-02-03'&&$personal['address']==='架空既存住所A'&&$personal['entry_name']==='競技A Ⅲ');
     check('初回移行後に登録した既存個人も元情報を参照できる',$entry->personal(90072)['name_source']==='entry'&&$entry->personal(90072)['first_name']==='既存AⅠ');

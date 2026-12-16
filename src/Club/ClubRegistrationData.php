@@ -15,8 +15,10 @@ final class ClubRegistrationData
     {
         $in=\Jmrc\Input\TextInput::http($in);
         $out=\Jmrc\Operations\MaterialsReview::club($in);
-        $jaf=$in['jaf_number']??null;
-        if(!is_string($jaf)||!preg_match('/^[0-9]{5}$/D',trim($jaf))){throw new HttpFailure(422,'JAF登録番号を5桁で入力してください');}
+        // N51: 空欄を許すのは賛助の関連団体・企業だけ。入力があれば必ず5桁を検証する。
+        $jaf=$in['jaf_number']??'';
+        $optional=$out['jaf_kind']==='business'&&$out['membership_kind']==='supporting';
+        if(!is_string($jaf)||!(($optional&&trim($jaf)==='')||preg_match('/^[0-9]{5}$/D',trim($jaf)))){throw new HttpFailure(422,'JAF登録番号を5桁で入力してください');}
         $out['jaf_number']=trim($jaf);
         foreach(['rep_email','contact_email'] as $key){if(!filter_var($out[$key],FILTER_VALIDATE_EMAIL)){throw new HttpFailure(422,self::LABELS[$key].'を確認してください');}}
         foreach(['club_postcode','rep_postcode','contact_postcode'] as $key){if(!preg_match('/^[0-9]{3}-?[0-9]{4}$/D',$out[$key])){throw new HttpFailure(422,self::LABELS[$key].'を7桁で入力してください');}}
@@ -27,9 +29,9 @@ final class ClubRegistrationData
         $candidate=$in['candidate_ref']??'';
         if(!is_string($candidate)||($candidate!==''&&!preg_match('/^(?:(?:portal|legacy):[1-9][0-9]{0,18}|roster2026:[1-9][0-9]{5})$/D',$candidate))){throw new HttpFailure(422,'更新候補を確認してください');}
         if($candidate!==''&&$kind==='new'){throw new HttpFailure(422,'前年度に登録したクラブは「更新」を選んでください。新規入会・再加入の場合は更新候補を「候補を選ばず入力する」に戻し、「新規入会」を選んでください。');}
-        $out['candidate_ref']=$candidate;$out['registration_kind']=$kind;$bank=$in['bank_details']??'';
-        if(!is_string($bank)||mb_strlen($bank)>2000||preg_match('/[\x00-\x08\x0b\x0c\x0e-\x1f]/',$bank)){throw new HttpFailure(422,'クラブの口座情報を確認してください');}
-        $out['bank_details']=trim($bank);return $out;
+        $out['candidate_ref']=$candidate;$out['registration_kind']=$kind;
+        // N52: 旧画面から送られた口座情報も新しい申請では収集しない。
+        $out['bank_details']='';return $out;
     }
     /** 正式略称や所在地から正賛・JAF区分を逆算しない。数字コードの6は料金区分ではない。 */
     public static function quote(\PDO $db,int $year,string $jaf,string $membership,string $registration):array

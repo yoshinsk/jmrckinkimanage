@@ -195,6 +195,9 @@ PROFILES['entry-help-20261215'] = (ENTRY_HELP_FILES, ENTRY_HELP_FILES)
 PORTAL_CONTACT_FILES = ['public/manage/assets/dashboard.css', 'public/manage/index.php',
                         'public/manage/club-register.php', 'public/manage/memberships.php']
 PROFILES['portal-contact-20261216'] = (PORTAL_CONTACT_FILES, PORTAL_CONTACT_FILES)
+# N51・N52の年度申請のみ。既存エントリーと受付・決済設定は保護する。
+CLUB_JAF_FILES = ['src/Club/ClubIntakeService.php', 'src/Club/ClubRegistrationData.php', 'src/Profile/EntryProfile.php', 'public/manage/assets/club-intake.js', 'public/manage/assets/operation-help.js', 'public/manage/clubs.php', 'public/manage/club-register.php']
+PROFILES['club-jaf-20261216'] = (CLUB_JAF_FILES, CLUB_JAF_FILES)
 CLUB_ACCOUNT_LINK = ['public/entry/clubregist.php','public/entry/login.php']
 PROFILES['club-account-link-20261214']=(CLUB_ACCOUNT_LINK,CLUB_ACCOUNT_LINK)
 
@@ -289,7 +292,7 @@ class Release:
         require(all(state['flags'][k] is False for k in ['license_self_service_enabled',
                 'insurance_intents_enabled', 'yucho_import_enabled']), 'Held feature enabled')
         require(state['years'] == '2027\tshadow', 'Year source mode changed')
-        if self.profile in ['invite-sender-20261215', 'operation-help-20261215', 'entry-help-20261215', 'portal-contact-20261216']:
+        if self.profile in ['invite-sender-20261215', 'operation-help-20261215', 'entry-help-20261215', 'portal-contact-20261216', 'club-jaf-20261216']:
             require(all(state['flags'][k] is True for k in ['club_intake_enabled','staff_role_requests_enabled',
                     'staff_invitations_enabled']), 'Club or staff settings changed')
             require(not state['flags']['temporary_intake_enabled'] and not state['flags']['license_export_enabled'],

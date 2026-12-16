@@ -51,7 +51,7 @@ async function run(engine,name,device){
    }
    if(!live&&a.role==='club'){
     await p.goto(origin+'/manage/club-register.php?reuse=entry');check(prefix+' 既存クラブの入力再利用',await p.locator('#club-club_name').inputValue()==='架空主催');
-    check(prefix+' 旧銀行情報も再利用候補',(await p.locator('#club-bank_details').inputValue()).includes('架空銀行'));
+    check(prefix+' N52 旧銀行情報を年度申請へ出さない',await p.locator('[name=bank_details]').count()===0&&!(await p.content()).includes('架空銀行'));
    }
    await p.goto(origin+'/manage/memberships.php?reuse=entry');
    check(prefix+' 個人情報の再利用画面',await p.locator('h1').innerText()==='個人会員の申請');
