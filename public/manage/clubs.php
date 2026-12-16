@@ -11,6 +11,10 @@ $number=static function(array $input,string $name): int {
 };
 if ($_SERVER['REQUEST_METHOD']==='POST') {
     jmrc_auth()->verifyCsrf($_POST['_csrf']??null);
+    // N52・N54: 旧年度登録への直接送信でも返金先を新規入力・上書きさせない。
+    if(($_POST['bank_details']??'')!=='' || isset($_POST['carry_bank'])){
+        throw new \Jmrc\Auth\HttpFailure(422,'返金先は、事務局から依頼が届いたときに「クラブの返金用口座」で確認してください。');
+    }
     $result=match($_POST['action']??'') {
         'submit'=>$service->submit($user['id'],$number($_POST,'club_id'),$number($_POST,'year'),is_string($_POST['category_digit']??null)?$_POST['category_digit']:'',$_POST,is_string($_POST['request_key']??null)?$_POST['request_key']:''),
         'update'=>$service->update($user['id'],$number($_POST,'id'),$_POST,$number($_POST,'row_version')),

@@ -89,7 +89,7 @@ def main():
     review_paths+=['tests/club/concurrent_identity.php']
     review_paths+=['src/Profile/ClubMemberView.php']
     review_paths+=['src/Club/ClubDuties.php','tests/club/club_duties_http.php','tests/auth/seed.php','tests/auth/run_http.php']
-    review_paths+=['tests/club/club_readiness_http.php']
+    review_paths+=['tests/club/club_readiness_http.php','tests/club/club_refund_http.php','design/phase2/024_club_refund_accounts.sql','src/Club/ClubRefundAccount.php','public/manage/club-refund.php']
     review_paths+=['tests/auth/review_members_xlsx.php']
     review_paths+=['design/phase2/021_club_identity.sql','scripts/ClubIdentityDatabase.php','scripts/club_identity_database.php','tests/club/identity_database.php','tests/club/club_identity_http.php']
     review_paths+=['src/Auth/StaffInvitations.php','tests/auth/staff_browser.cjs','public/manage/staff-invite.php','public/manage/assets/staff-invite.js',
@@ -222,6 +222,7 @@ function send_mail(...$args): bool {
         db_sql((ROOT/'design/phase2/013_club_intake.sql').read_text(encoding='utf-8'))
         db_sql((ROOT/'design/phase2/014_club_review_closure.sql').read_text(encoding='utf-8'))
         db_sql((ROOT/'design/phase2/019_club_review_events.sql').read_text(encoding='utf-8'))
+        db_sql((ROOT/'design/phase2/024_club_refund_accounts.sql').read_text(encoding='utf-8'))
         db_sql((ROOT/'design/phase2/020_club_joining_charges.sql').read_text(encoding='utf-8'))
         db_sql((ROOT/'design/phase2/015_license_details.sql').read_text(encoding='utf-8'))
         db_sql((ROOT/'design/phase2/016_license_registered_name.sql').read_text(encoding='utf-8'))
@@ -236,6 +237,7 @@ function send_mail(...$args): bool {
         for table in ['portal_membership_declarations','portal_applications','portal_memberships','portal_affiliations','portal_invoices','portal_invoice_lines','portal_membership_charges','portal_payments','portal_allocations','portal_club_years','portal_club_charges']:
             db_sql(f"GRANT INSERT,UPDATE ON jmrckinki_auth_lab.{table} TO 'auth_runtime'@'%';")
         db_sql("GRANT INSERT,UPDATE ON jmrckinki_auth_lab.portal_editor_drafts TO 'auth_runtime'@'%';GRANT INSERT ON jmrckinki_auth_lab.portal_editor_revisions TO 'auth_runtime'@'%';")
+        db_sql("GRANT INSERT,UPDATE (account_cipher,confirmed_at) ON jmrckinki_auth_lab.portal_club_refund_accounts TO 'auth_runtime'@'%';")
         db_sql("GRANT INSERT ON jmrckinki_auth_lab.portal_club_joining_charges TO 'auth_runtime'@'%';")
         db_sql("GRANT INSERT ON jmrckinki_auth_lab.portal_outbox TO 'auth_runtime'@'%';")
         db_sql("GRANT INSERT ON jmrckinki_auth_lab.portal_clubs TO 'auth_runtime'@'%';GRANT INSERT,UPDATE ON jmrckinki_auth_lab.portal_club_intakes TO 'auth_runtime'@'%';GRANT INSERT ON jmrckinki_auth_lab.portal_club_intake_revisions TO 'auth_runtime'@'%';")

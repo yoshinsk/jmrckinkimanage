@@ -19,7 +19,7 @@ $db->exec("INSERT INTO portal_clubs(id,fixed_code,name_full,name_short) VALUES(3
     UPDATE portal_user_role_grants SET status='active' WHERE user_id=13 AND role_id=3;
     UPDATE portal_years SET club_open_at=UTC_TIMESTAMP()-INTERVAL 1 DAY,club_close_at=UTC_TIMESTAMP()+INTERVAL 30 DAY WHERE year IN ($nowYear,$next)");
 $rep=new Browser();$rep->login(2);$office=new Browser();$office->login(7);$finance=new Browser();$finance->login(13);$admin=new Browser();$admin->login(1);
-$fields=['name_full'=>'架空継続クラブ年度名称','name_short'=>'継続27','rep_name'=>'架空代表','contact_name'=>'架空連絡','postcode'=>'0000000','address'=>'架空住所','phone'=>'000-0000','email'=>'club3@example.invalid','bank_details'=>'架空金融機関 口座0123456'];
+$fields=['name_full'=>'架空継続クラブ年度名称','name_short'=>'継続27','rep_name'=>'架空代表','contact_name'=>'架空連絡','postcode'=>'0000000','address'=>'架空住所','phone'=>'000-0000','email'=>'club3@example.invalid'];
 $data=$fields+['club_id'=>3,'year'=>$nowYear,'category_digit'=>'1','request_key'=>bin2hex(random_bytes(24))];
 check('旧管理者だけではクラブ登録できない',clubPost($admin,'submit',$data)['status']===403);
 check('代表の担当外クラブ登録拒否',clubPost($rep,'submit',array_replace($data,['club_id'=>4]))['status']===403);
@@ -32,7 +32,7 @@ $excluded=clubPost($rep,'submit',array_replace($data,['year'=>2027,'category_dig
 check('L12 区分7の年度申請を直接POSTでも拒否',$excluded['status']===409&&str_contains($excluded['body'],'加盟対象外')&&memberCounts($db)===$before);
 require_once '/srv/auth/src/Club/ClubService.php';
 $missingKey=false;
-try {(new \Jmrc\Club\ClubService($db))->submit(2,3,$nowYear,'1',$fields,bin2hex(random_bytes(24)));}catch(\Jmrc\Auth\HttpFailure $e){$missingKey=$e->status===503;}
+try {(new \Jmrc\Club\ClubService($db))->submit(2,3,$nowYear,'1',$fields+['bank_details'=>'架空の旧口座'],bin2hex(random_bytes(24)));}catch(\Jmrc\Auth\HttpFailure $e){$missingKey=$e->status===503;}
 check('暗号鍵未設定時に口座平文を保存しない',$missingKey && memberCounts($db)===$before);
 $db->exec("UPDATE portal_years SET club_open_at=UTC_TIMESTAMP()+INTERVAL 1 DAY WHERE year=$nowYear");
 check('受付開始前を拒否',clubPost($rep,'submit',$data)['status']===422);
@@ -50,11 +50,15 @@ check('L12 既存7区分の新しい承認を拒否',$excluded['status']===409&&
 check('L12 既存7区分の履歴参照は保持',clubRead($office,$specialYear)['category_digit']==='7');
 $db->exec("DELETE FROM portal_club_years WHERE id=$specialYear;DELETE FROM portal_applications WHERE id=$specialApp;DELETE FROM portal_clubs WHERE id=$specialClub");
 check('口座の平文・暗号文をHTTPへ返さない',!str_contains($r['body'],'0123456') && !array_key_exists('bank_details_cipher',$cy));
+// N52以前の登録済み口座を架空DBで再現。年度申請からは新規入力しない。
+$fixtureConfig=require '/srv/private/auth.config.php';
+$oldBank=(new \Jmrc\Card\SecretBox($fixtureConfig['data_key']))->seal('架空金融機関 口座0123456','jmrc:club-bank:v1');
+$db->prepare('UPDATE portal_club_years SET bank_details_cipher=? WHERE id=?')->execute([$oldBank,$cyId]);
 $cipher=$db->query("SELECT bank_details_cipher FROM portal_club_years WHERE id=$cyId")->fetchColumn();
 check('口座を認証付き暗号で保管',str_starts_with($cipher,'gcm1:') && !str_contains($cipher,'0123456'));
 $replay=clubPost($rep,'submit',$data);
 check('年度登録再送は同じ一件',$replay['status']===200 && (int)json_decode($replay['body'],true)['id']===$cyId);
-check('同一キーの口座改変を拒否',clubPost($rep,'submit',array_replace($data,['bank_details'=>'別の架空口座']))['status']===409);
+check('同一キーの口座改変を拒否',clubPost($rep,'submit',array_replace($data,['bank_details'=>'別の架空口座']))['status']===422);
 check('年度内二重登録拒否',clubPost($rep,'submit',array_replace($data,['request_key'=>bin2hex(random_bytes(24))]))['status']===409);
 check('財務単独はクラブ年度承認不可',clubPost($finance,'approve',['id'=>$cyId])['status']===403);
 check('代表は自己クラブ年度承認不可',clubPost($rep,'approve',['id'=>$cyId])['status']===403);
@@ -84,6 +88,7 @@ check('代表の自己入金確認を拒否',billPost($rep,'confirm',$invoice,['
 check('クラブ年会費一部入金',billPost($finance,'confirm',$invoice,['amount'=>3000,'reference'=>'CLUB-PART'])['status']===200);
 check('不足入金では年度承認不可',clubPost($office,'approve',['id'=>$cyId])['status']===409);
 $r=billPost($finance,'confirm',$invoice,['amount'=>9000,'reference'=>'CLUB-FULL']);$p=json_decode($r['body'],true);$payment=(int)$p['payment_id'];
+require '/srv/tests/club_refund_http.php';
 check('満額入金だけではクラブ未承認',$r['status']===200 && clubRead($rep,$cyId)['eligibility']['paid'] && !clubRead($rep,$cyId)['eligibility']['active']);
 check('事務局が入金確認後に承認',clubPost($office,'approve',['id'=>$cyId])['status']===200 && clubRead($rep,$cyId)['eligibility']['active']);
 $audit=(int)$db->query("SELECT COUNT(*) FROM portal_audit_events WHERE action='CLUB_APPROVED'")->fetchColumn();
@@ -109,10 +114,10 @@ check('年度内区分変更を拒否',clubPost($rep,'update',$update)['status']
 dbReject($db,'DB経由の年度内クラブコード変更拒否',"UPDATE portal_club_years SET category_digit='2',display_code='200003' WHERE id=$cyId",1644);
 $r=$rep->request('/manage/clubs.php?format=json&club_id=3&year='.$next);$previous=json_decode($r['body'],true)['previous'];
 check('翌年受付へ連絡先を継続',$previous['phone']==='000-1111' && $previous['has_bank_details']);
-$renew=$fields+['club_id'=>3,'year'=>$next,'category_digit'=>'2','request_key'=>bin2hex(random_bytes(24)),'carry_bank'=>'1'];$renew['bank_details']='';
+$renew=$fields+['club_id'=>3,'year'=>$next,'category_digit'=>'2','request_key'=>bin2hex(random_bytes(24)),];$renew['bank_details']='';
 $r=clubPost($rep,'submit',$renew);$new=json_decode($r['body'],true);$newId=(int)$new['id'];
 check('次年度のみ区分を変更して登録',$r['status']===201 && $new['display_code']==='200003');
-check('継続口座を暗号文のまま保持',$db->query("SELECT bank_details_cipher FROM portal_club_years WHERE id=$newId")->fetchColumn()===$cipher);
+check('旧口座の自動転記と直接指定を拒否',$db->query("SELECT bank_details_cipher FROM portal_club_years WHERE id=$newId")->fetchColumn()===null && clubPost($rep,'submit',$renew+['carry_bank'=>'1'])['status']===422);
 $ni=json_decode(clubPost($office,'issue',['id'=>$newId])['body'],true);$nextInvoice=(int)$ni['id'];
 check('年度・区分ごとの料金を採用',(int)$ni['amount_yen']===8000);
 check('次年度年会費を入金確認',billPost($office,'confirm',$nextInvoice,['amount'=>8000,'reference'=>'CLUB-NEXT'])['status']===200);

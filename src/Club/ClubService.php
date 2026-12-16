@@ -134,14 +134,15 @@ final class ClubService
         }
         if (!filter_var($out['email'],FILTER_VALIDATE_EMAIL)) { throw new HttpFailure(422,'メールアドレスを確認してください'); }return $out;
     }
-    private function bank(int $club,int $year,array $input): string
+    private function bank(int $club,int $year,array $input): ?string
     {
         if (isset($input['bank_details']) && $input['bank_details']!=='') { return $this->encrypt($input['bank_details']); }
         if (($input['carry_bank']??'')==='1') {
             $r=$this->one('SELECT bank_details_cipher FROM portal_club_years WHERE club_id=? AND year<? ORDER BY year DESC LIMIT 1',[$club,$year]);
             if (!empty($r['bank_details_cipher'])) { return $r['bank_details_cipher']; }
         }
-        throw new HttpFailure(422,'振込先口座を入力するか前年度からの継続を選択してください');
+        // N52: 年度登録には口座が不要。過年度の口座は転記せず元の年度に保持する。
+        return null;
     }
     /** AES-256-GCM。実鍵はWeb非公開設定から取得し、DB・監査・レスポンスへ含めない。 */
     private function encrypt(mixed $value): string

@@ -38,6 +38,13 @@ $groups = ['会員情報' => [
     ['title'=>'クラブ会費・承認','url'=>'club-finance.php','description'=>'事務局が請求を発行すると、振込先と金額を確認できます。入金や年度承認の状況もこちらで確認できます。','enabled'=>true],
     ['title'=>'会費・入金状況','url'=>'billing.php','description'=>'会費の請求・入金状況を確認します。','enabled'=>$portalReady],
 ], '事務局の設定' => []];
+// 返金口座は事務局または対象の代表者だけに案内する。既存の受付や権限は変えない。
+require_once dirname($authBootstrap).'/Club/ClubRefundAccount.php';
+$refunds=(new \Jmrc\Club\ClubRefundAccount($db,$config['data_key']??null))->listing($identity['id']);
+if ($refunds['office'] || $refunds['items']) {
+    $groups['会費・クラブ'][] = ['title'=>'クラブの返金用口座','url'=>'club-refund.php',
+        'description'=>$refunds['office']?'代表者に口座の確認を依頼し、確認済みの返金先を見られます。':'事務局から届いた依頼を開き、返金先の口座を確認してください。','enabled'=>true];
+}
 if ($canForAnyClub('club.registration.write')) {
     $groups['会費・クラブ'][] = ['title'=>'正会員クラブの年度登録','url'=>'clubs.php','description'=>'担当クラブの年度登録・年会費を確認します。','enabled'=>$portalReady];
 }
