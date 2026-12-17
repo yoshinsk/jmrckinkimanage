@@ -48,6 +48,10 @@ async function verify(engine, device) {
         assert.equal(await form.getAttribute('action'),'register_handler.php');
         assert.equal(await form.locator('[name=role]').inputValue(),name==='regist'?'ENTRANT':'CLUB');
       }
+      if (name === 'clubregist') {
+        assert.equal(await form.locator('[name^="bank_"]').count(),0);
+        assert(await form.getByText(/銀行口座の登録は不要/).isVisible());
+      }
       if (name === 'regist') {
         await page.selectOption('#personal_membership','今回入会');
         await page.locator('#jmrc_join_member').check();
@@ -65,7 +69,7 @@ async function verify(engine, device) {
       });
       assert.deepEqual(missing,[],name+' missing '+missing.join(','));
       counts[name] = await page.locator('.operation-help').count();
-      assert(counts[name] >= {login:7,clubregist:20,regist:40}[name]);
+      assert(counts[name] >= {login:7,clubregist:14,regist:40}[name]);
       for (const width of [320,390,844,1280]) {
         await page.setViewportSize({width,height:width===844?390:844});
         const status = await page.evaluate(() => {

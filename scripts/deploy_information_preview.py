@@ -204,6 +204,10 @@ PROFILES['club-refund-20261216'] = (CLUB_REFUND_FILES, CLUB_REFUND_FILES[2:])
 # 返金の照合・完了、窓口と公式サイト、共通メニューの重複を修正する。
 REFUND_REVIEW_FILES = ['src/Club/ClubRefundAccount.php', 'public/manage/club-refund.php', 'public/manage/index.php', 'public/entry/common/header.php']
 PROFILES['club-refund-20261217'] = (REFUND_REVIEW_FILES, REFUND_REVIEW_FILES)
+
+# 口座を任意にする既存の登録・編集画面と保存処理に限定する。
+CLUB_BANK_FILES = ['public/entry/update_profile.php', 'public/entry/mypage.php', 'public/entry/clubregist.php', 'public/entry/register_handler.php']
+PROFILES['club-bank-20261217'] = (CLUB_BANK_FILES, CLUB_BANK_FILES)
 CLUB_ACCOUNT_LINK = ['public/entry/clubregist.php','public/entry/login.php']
 PROFILES['club-account-link-20261214']=(CLUB_ACCOUNT_LINK,CLUB_ACCOUNT_LINK)
 
@@ -298,7 +302,7 @@ class Release:
         require(all(state['flags'][k] is False for k in ['license_self_service_enabled',
                 'insurance_intents_enabled', 'yucho_import_enabled']), 'Held feature enabled')
         require(state['years'] == '2027\tshadow', 'Year source mode changed')
-        if self.profile in ['invite-sender-20261215', 'operation-help-20261215', 'entry-help-20261215', 'portal-contact-20261216', 'club-jaf-20261216', 'club-refund-20261216', 'club-refund-20261217']:
+        if self.profile in ['invite-sender-20261215', 'operation-help-20261215', 'entry-help-20261215', 'portal-contact-20261216', 'club-jaf-20261216', 'club-refund-20261216', 'club-refund-20261217', 'club-bank-20261217']:
             require(all(state['flags'][k] is True for k in ['club_intake_enabled','staff_role_requests_enabled',
                     'staff_invitations_enabled']), 'Club or staff settings changed')
             require(not state['flags']['temporary_intake_enabled'] and not state['flags']['license_export_enabled'],

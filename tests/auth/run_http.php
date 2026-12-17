@@ -242,6 +242,7 @@ try {
     require '/srv/tests/bank_master_http.php';
     require '/srv/tests/profile_http.php';
     require '/srv/tests/registration_http.php';
+    require '/srv/tests/club_bank_http.php';
     require '/srv/tests/dashboard_http.php';
     require '/srv/tests/member_layout_http.php';
     require '/srv/tests/review_http.php';

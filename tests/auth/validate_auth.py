@@ -21,7 +21,7 @@ BROWSER = 'jmrc-license-browser-20261028'
 DB_IMAGE = 'mariadb:10.5.29@sha256:a530aeeefd82f4fa5150f391b6c75462140904780338766f6b03acecb1cca3ce'
 SOURCE_FILES = ['index.php','clubregist.php','common/mailer.php','common/entry_readiness.php','common/dirt_trial_fees.php','common/header.php','common/footer.php','common/functions.php','common/db.php','assets/app.css','assets/validation.js',
                 'regist.php','assets/regist.js','assets/suggest.js',
-                'register_handler.php','verify.php','reset_handler.php','admin/events.php','club/events.php','entrant/events.php','entrant/entries.php','admin/entry_payment_check.php']
+                'register_handler.php','mypage.php','update_profile.php','verify.php','reset_handler.php','admin/events.php','club/events.php','entrant/events.php','entrant/entries.php','admin/entry_payment_check.php']
 
 
 def command(args, data=None, timeout=60, check=True):
@@ -97,7 +97,7 @@ def main():
     review_paths+=['tests/club/club_split_http.php']
     review_paths+=['tests/migration/domain_http.php','tests/migration/domain_checks.py']
     review_paths+=['tests/license/domain_migration_browser.cjs','tests/license/Dockerfile.browser']
-    review_paths+=['integration/prepare_entry_navigation.py']
+    review_paths+=['integration/prepare_entry_navigation.py','integration/prepare_entry_club_bank.py','integration/club_bank_update.php']
     review_paths+=['src/Billing/Eligibility.php','tests/membership/membership_http.php','tests/membership/concurrent_submit.php','tests/billing/billing_http.php','tests/card/card_http.php','tests/license/license_http.php','tests/license/mobile_browser.cjs','tests/auth/auth.config.php','config/auth.example.php']
     review_paths+=['tests/license/member_browser.cjs','tests/auth/dirt_integration.php']
     review_paths+=['src/Club/ClubFeePolicy.php','src/Club/ClubReviewClosure.php','src/Club/ClubRegistrationData.php','tests/club/club_closure_http.php','tests/license/club_intake_browser.cjs','design/phase2/014_club_review_closure.sql','src/Club/ClubRoster.php','src/Club/roster2026.php','design/phase2/019_club_review_events.sql']
@@ -139,6 +139,7 @@ def main():
     runpy.run_path(str(ROOT/'integration/prepare_entry_billing.py'))['prepare'](context/'site/entry')
     runpy.run_path(str(ROOT/'integration/prepare_entry_registration.py'))['prepare'](context/'site/entry')
     runpy.run_path(str(ROOT/'integration/prepare_entry_navigation.py'))['prepare'](context/'site/entry')
+    runpy.run_path(str(ROOT/'integration/prepare_entry_club_bank.py'))['prepare'](context/'site/entry')
     for source in (ROOT/'public/manage').glob('*.php'):
         shutil.copyfile(source,context/'site/manage'/source.name)
     shutil.copytree(ROOT/'public/manage/assets',context/'site/manage/assets')
@@ -146,7 +147,7 @@ def main():
         target=context/'src'/source.relative_to(ROOT/'src')
         target.parent.mkdir(parents=True,exist_ok=True)
         shutil.copyfile(source,target)
-    for name in ['run_http.php','seed.php','registration_http.php','dashboard_http.php','member_layout_http.php','review_http.php','review_members_xlsx.php','information_http.php','answer_rules.php','confirmed_answers.php','staff_changes.php','database_answers.php','preparation_http.php','editor_http.php','dirt_integration.php','followup_answers.php','materials_http.php','accounting_answers.php']:
+    for name in ['run_http.php','seed.php','registration_http.php','club_bank_http.php','dashboard_http.php','member_layout_http.php','review_http.php','review_members_xlsx.php','information_http.php','answer_rules.php','confirmed_answers.php','staff_changes.php','database_answers.php','preparation_http.php','editor_http.php','dirt_integration.php','followup_answers.php','materials_http.php','accounting_answers.php']:
         shutil.copyfile(ROOT/'tests/auth'/name,context/'tests'/name)
     shutil.copyfile(ROOT/'design/phase2/staff_permissions.sql',context/'tests/staff_permissions.sql')
     shutil.copyfile(ROOT/'design/phase2/011_license_declarations.sql',context/'tests/011_license_declarations.sql')
@@ -296,7 +297,7 @@ function send_mail(...$args): bool {
         for table,rights in staff_rights.items():
             for privilege,columns in rights.items():
                 db_sql(f"GRANT {privilege} ({columns}) ON jmrckinki_auth_lab.{table} TO 'auth_runtime'@'%';")
-        for table in ['users','entrants','jmrc_annual_memberships','email_verifications','portal_account_controls']:
+        for table in ['users','entrants','clubs','jmrc_annual_memberships','email_verifications','portal_account_controls']:
             db_sql(f"GRANT INSERT,UPDATE,DELETE ON jmrckinki_auth_lab.{table} TO 'auth_runtime'@'%';")
         for name,alias,image in [(NAMES[1],'app','jmrc-auth-php:20261027'),(NAMES[0],'web','jmrc-auth-nginx:20261027')]:
             domain_aliases=['--network-alias','jmrc-kinki.com','--network-alias','gymkinki.com'] if alias=='web' else []
