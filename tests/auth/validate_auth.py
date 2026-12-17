@@ -48,6 +48,27 @@ def db_sql(sql):
                   '--default-character-set=utf8mb4','jmrckinki_auth_lab',data=sql.encode())
 
 
+def validate_fee_receipts():
+    """N33の照合を新規の隔離DBと一時表で検証する。開発用の明細さえ永続化しない。"""
+    sql = (ROOT/'design/phase2/checks/fee_receipts.sql').read_text(encoding='utf-8')
+    fixture = (ROOT/'tests/phase2/fee_receipts.lab-only.sql').read_text(encoding='utf-8')
+    # 実際の表にも適用できることを確認。架空の入力を2回読んでも同じ結果となることを検査。
+    db_sql('START TRANSACTION READ ONLY;\n'+sql+'\nROLLBACK;')
+    rows = db_sql(fixture+'\nSTART TRANSACTION READ ONLY;\n'+sql+'\n'+sql+'\nROLLBACK;').stdout.decode().splitlines()
+    assert len(rows)==30 and rows[:15]==rows[15:]
+    data = [line.split('\t') for line in rows[1:15]]
+    assert [int(row[0]) for row in data]==[*range(1,14),16]
+    assert [row[-1] for row in data]==[
+        'member_fee','club_fee','club_fee','review_combined','review_joining','review_allocation',
+        'review_correction','review_refund','review_date','review_date','review_allocation',
+        'review_invoice','review_allocation','member_fee']
+    assert data[0][3:5]==['2026-12-31','2027-01-02 09:00:00.000000']
+    assert data[1][3]=='2027-01-01' and data[-1][3]=='2026-12-31'
+    assert data[8][3]==data[9][3]=='NULL'
+    assert sum(int(row[2]) for row in data if row[-1] in ('member_fee','club_fee'))==6000
+    print('N33 fee receipt reconciliation PASS',flush=True)
+
+
 def main():
     parser=argparse.ArgumentParser()
     parser.add_argument('--database-release-only',action='store_true')
@@ -96,6 +117,7 @@ def main():
     review_paths+=['src/Auth/StaffInvitations.php','tests/auth/staff_browser.cjs','public/manage/staff-invite.php','public/manage/assets/staff-invite.js',
                    'design/phase2/staff_runtime_permissions.json','design/phase2/022_staff_role_changes.sql','design/phase2/023_staff_invitations.sql','tests/auth/staff_changes.php']
     review_paths+=['tests/auth/entry_help.cjs','public/manage/assets/operation-help.js','public/manage/assets/operation-help.css']
+    review_paths+=['design/phase2/checks/fee_receipts.sql','tests/phase2/fee_receipts.lab-only.sql']
     review_inputs={name:hashlib.sha256((ROOT/name).read_bytes()).hexdigest() for name in review_paths}
     context = ROOT/'tmp'/('auth_lab_'+str(time.time_ns()))
     context.mkdir(parents=True)
@@ -226,6 +248,7 @@ function send_mail(...$args): bool {
         db_sql((ROOT/'design/phase2/024_club_refund_accounts.sql').read_text(encoding='utf-8'))
         db_sql((ROOT/'design/phase2/025_club_refund_reviews.sql').read_text(encoding='utf-8'))
         db_sql((ROOT/'design/phase2/020_club_joining_charges.sql').read_text(encoding='utf-8'))
+        validate_fee_receipts()
         db_sql((ROOT/'design/phase2/015_license_details.sql').read_text(encoding='utf-8'))
         db_sql((ROOT/'design/phase2/016_license_registered_name.sql').read_text(encoding='utf-8'))
         db_sql("CREATE TABLE email_verifications(id BIGINT UNSIGNED AUTO_INCREMENT PRIMARY KEY,user_id BIGINT UNSIGNED NOT NULL,purpose VARCHAR(32),token CHAR(64),email VARCHAR(255),expires_at DATETIME,consumed TINYINT NOT NULL DEFAULT 0);")
