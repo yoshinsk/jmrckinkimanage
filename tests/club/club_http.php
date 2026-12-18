@@ -88,9 +88,17 @@ check('代表の自己入金確認を拒否',billPost($rep,'confirm',$invoice,['
 check('クラブ年会費一部入金',billPost($finance,'confirm',$invoice,['amount'=>3000,'reference'=>'CLUB-PART'])['status']===200);
 check('不足入金では年度承認不可',clubPost($office,'approve',['id'=>$cyId])['status']===409);
 $r=billPost($finance,'confirm',$invoice,['amount'=>9000,'reference'=>'CLUB-FULL']);$p=json_decode($r['body'],true);$payment=(int)$p['payment_id'];
+check('一部入金と残額の入金でそれぞれ二宛先に送信',(int)$db->query("SELECT COUNT(*) FROM portal_audit_events
+    WHERE entity_type='club_mail_year' AND entity_id=$cyId AND request_id LIKE 'club:payment:%' AND action='BOTH'")->fetchColumn()===2);
 require '/srv/tests/club_refund_http.php';
 check('満額入金だけではクラブ未承認',$r['status']===200 && clubRead($rep,$cyId)['eligibility']['paid'] && !clubRead($rep,$cyId)['eligibility']['active']);
 check('事務局が入金確認後に承認',clubPost($office,'approve',['id'=>$cyId])['status']===200 && clubRead($rep,$cyId)['eligibility']['active']);
+// 操作の再実行や未入金時の承認拒否では、受付済みの通知を増やさない。
+$deliveries=static function(string $event)use($db,$cyId):int{
+    return (int)$db->query("SELECT COUNT(*) FROM portal_audit_events WHERE entity_type='club_mail_year'
+        AND entity_id=$cyId AND request_id LIKE 'club:$event:%' AND action='BOTH'")->fetchColumn();
+};
+check('年度登録・年会費と不足分の請求・承認はそれぞれ一回ずつ通知',$deliveries('received')===1&&$deliveries('invoice')===2&&$deliveries('approval')===1);
 // N63。承認後も不足分が入金訂正で再発した場合、再入金まで年度承認と資格を維持する。
 $sf=$db->query("SELECT invoice_id,invoice_line_id FROM portal_refund_shortfalls WHERE club_year_id=$cyId")->fetch(PDO::FETCH_ASSOC);
 $alloc=(int)$db->query('SELECT MAX(id) FROM portal_allocations WHERE invoice_line_id='.(int)$sf['invoice_line_id'])->fetchColumn();

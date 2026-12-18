@@ -3,6 +3,8 @@
 // 機能: 実口座単位でCSV明細を重複排除し、候補提示と担当者の明示確認を分離して入金台帳へ連携する。
 declare(strict_types=1);
 namespace Jmrc\Bank;
+require_once __DIR__.'/../Mail/ClubActivityMail.php';
+use Jmrc\Mail\ClubActivityMail;
 use PDO;
 use PDOException;
 use Jmrc\Auth\HttpFailure;
@@ -82,7 +84,7 @@ final class BankService
         $this->access($actor);$date=YuchoCsv::date($date);$reason=trim($reason);
         if(!in_array($mode,['new','link','duplicate'],true) || !$date || $reason==='' || strlen($reason)>1500 || !$legacyChecked){throw new HttpFailure(422,'入金日・確認理由・既存入金との重複確認が必要です');}
         $source=(int)$this->row($id)['source_id'];
-        return $this->tx(function()use($actor,$id,$version,$mode,$invoice,$payment,$date,$reason,$source,$separate,$manualDateChecked):array{
+        return $this->tx(function(?array &$notice)use($actor,$id,$version,$mode,$invoice,$payment,$date,$reason,$source,$separate,$manualDateChecked):array{
             $this->access($actor);$this->source($source,true);$r=$this->row($id,true);$box=$this->box();
             if($r['status']!=='review'){
                 $same=$r['resolution_mode']===$mode && $r['reviewed_date']===$date && (int)($r['invoice_id']??0)===($mode==='duplicate'?0:$invoice)
@@ -100,7 +102,9 @@ final class BankService
                 $when=(new \DateTimeImmutable($date.' 00:00:00',new \DateTimeZone('Asia/Tokyo')))->setTimezone(new \DateTimeZone('UTC'))->format('Y-m-d H:i:s');
                 $key='yucho:'.$source.':'.bin2hex($r['fingerprint']);
                 $this->run("INSERT INTO portal_payments(account_id,source_type,source_key,received_at,amount_yen,payer_name_cipher,status) VALUES(?,'bank_csv',?,?,?,?,'pending')",[$i['account_id'],$key,$when,$r['amount_yen'],$box->seal($this->publicRow($r)['payer_name'],'jmrc:yucho-payment:v1:'.$id)]);$payment=(int)$this->db->lastInsertId();
-                (new \Jmrc\Billing\BillingService($this->db))->confirmImported($actor,$invoice,$payment,'yucho:'.$id);
+                $bill=(new \Jmrc\Billing\BillingService($this->db))->confirmImported($actor,$invoice,$payment,'yucho:'.$id);
+                // CSV明細の新規入金だけ。既存入金との照合と重複扱いでは通知しない。
+                if($bill['club_year_id']!==null){$notice=[$actor,'payment','year',(int)$bill['club_year_id'],$payment,$invoice];}
             }else{
                 $p=$this->one("SELECT p.* FROM portal_payments p JOIN portal_bank_source_accounts l ON l.account_id=p.account_id WHERE p.id=? AND l.source_id=? AND p.status='confirmed' FOR UPDATE",[$payment,$source]);
                 if(!$p || (int)$p['amount_yen']!==(int)$r['amount_yen']){throw new HttpFailure(422,'同じ実口座・金額の既存入金を指定してください');}
@@ -167,7 +171,12 @@ final class BankService
     {
         if($this->db->inTransaction()){throw new \LogicException('Independent bank transaction required');}
         for($i=0;$i<3;$i++){$this->db->exec('SET TRANSACTION ISOLATION LEVEL READ COMMITTED');$this->db->beginTransaction();
-            try{$r=$fn();$this->db->commit();return $r;}catch(\Throwable $e){if($this->db->inTransaction()){$this->db->rollBack();}
+            try{$notice=null;
+                $r=$fn($notice);
+                $this->db->commit();
+                // 再試行は新しい通知枠で開始し、コミット後に確定した1件だけを送る。
+                if($notice!==null){ClubActivityMail::send($this->db,...$notice);}
+                return $r;}catch(\Throwable $e){if($this->db->inTransaction()){$this->db->rollBack();}
                 if($e instanceof PDOException){$n=(int)($e->errorInfo[1]??0);if(in_array($n,[1205,1213],true)&&$i<2){usleep(20000*($i+1));continue;}if($n===1062){throw new HttpFailure(409,'明細または既存入金は処理済みです');}}throw $e;}
         }throw new HttpFailure(503,'銀行照合を再試行してください');
     }

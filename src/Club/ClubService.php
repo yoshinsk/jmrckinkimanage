@@ -3,6 +3,8 @@
 // 機能: 対象クラブ権限と受付期間を検査し、年度登録・継続・訂正・事務局承認・資格再判定を行う。
 declare(strict_types=1);
 namespace Jmrc\Club;
+require_once __DIR__.'/../Mail/ClubActivityMail.php';
+use Jmrc\Mail\ClubActivityMail;
 use PDO;
 use PDOException;
 use Jmrc\Auth\HttpFailure;
@@ -35,7 +37,7 @@ final class ClubService
     /** 受付開始/締切は年度マスターに従う。前年の最新登録から口座等を明示的に引き継げる。 */
     public function submit(int $actor,int $club,int $year,string $category,array $input,string $key): array
     {
-        return $this->tx(function () use ($actor,$club,$year,$category,$input,$key): array {
+        return $this->tx(function (?array &$notice) use ($actor,$club,$year,$category,$input,$key): array {
             $this->requireAccess($actor,$club);$this->key($key);$fields=$this->fields($input);
             $master=$this->one('SELECT * FROM portal_clubs WHERE id=? FOR UPDATE',[$club]);
             if (!$master) { throw new HttpFailure(404,'クラブマスターがありません'); }
@@ -62,7 +64,8 @@ final class ClubService
             $this->run("INSERT INTO portal_applications(kind,applicant_user_id,year,status,request_key,submitted_at) VALUES('club',?,?,'submitted',?,UTC_TIMESTAMP(6))",[$actor,$year,$key]);$app=(int)$this->db->lastInsertId();
             $this->run("INSERT INTO portal_club_years(club_id,year,category_digit,display_code,application_id,name_full,name_short,rep_name,contact_name,postcode,address,phone,email,bank_details_cipher)
                 VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?)",[$club,$year,$category,$category.$master['fixed_code'],$app,...array_values($fields),$bank]);
-            $id=(int)$this->db->lastInsertId();$this->audit($actor,'CLUB_REGISTERED',$id,$key);
+            $id=(int)$this->db->lastInsertId();$notice=[$actor,'received','year',$id,$id];
+            $this->audit($actor,'CLUB_REGISTERED',$id,$key);
             return $this->read($actor,$id)+['replayed'=>false];
         });
     }
@@ -87,7 +90,7 @@ final class ClubService
     /** 確定した担当分担に従い、承認者が満額入金を確認して年度登録を承認する。兼任でも申請者本人の自己承認は認めない。 */
     public function approve(int $actor,int $id): array
     {
-        return $this->tx(function () use ($actor,$id): array {
+        return $this->tx(function (?array &$notice) use ($actor,$id): array {
             $r=$this->one('SELECT * FROM portal_club_years WHERE id=? FOR UPDATE',[$id])?:throw new HttpFailure(404,'年度登録がありません');
             $this->requireAccess($actor,(int)$r['club_id'],true);
             $a=$this->one('SELECT status,applicant_user_id FROM portal_applications WHERE id=? FOR UPDATE',[$r['application_id']]);
@@ -102,7 +105,8 @@ final class ClubService
             if (!$this->one('SELECT category_digit FROM portal_club_categories WHERE category_digit=? AND enabled=1',[$r['category_digit']])) { throw new HttpFailure(409,'クラブ区分を確認してください'); }
             $this->run("UPDATE portal_applications SET status='approved',decided_by=?,decided_at=UTC_TIMESTAMP(6),row_version=row_version+1 WHERE id=?",[$actor,$r['application_id']]);
             $this->run('UPDATE portal_club_years SET approved_by=?,approved_at=UTC_TIMESTAMP(6) WHERE id=?',[$actor,$id]);
-            $this->refresh($id);$this->audit($actor,'CLUB_APPROVED',$id,'approval:'.$id);return $this->read($actor,$id);
+            $this->refresh($id);$notice=[$actor,'approval','year',$id,$id];
+            $this->audit($actor,'CLUB_APPROVED',$id,'approval:'.$id);return $this->read($actor,$id);
         });
     }
 
@@ -166,7 +170,12 @@ final class ClubService
         if ($this->db->inTransaction()) { throw new \LogicException('Independent club transaction required'); }
         for($i=0;$i<3;$i++) {
             $this->db->exec('SET TRANSACTION ISOLATION LEVEL READ COMMITTED');$this->db->beginTransaction();
-            try { $r=$fn();$this->db->commit();return $r; }
+            try { $notice=null;
+                $r=$fn($notice);
+                $this->db->commit();
+                // 再試行は新しい通知枠で開始し、コミット後に確定した1件だけを送る。
+                if($notice!==null){ClubActivityMail::send($this->db,...$notice);}
+                return $r; }
             catch(\Throwable $e) {
                 if ($this->db->inTransaction()) { $this->db->rollBack(); }
                 if ($e instanceof PDOException) {

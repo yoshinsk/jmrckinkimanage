@@ -111,7 +111,7 @@ def main():
     review_paths+=['src/Profile/ClubMemberView.php']
     review_paths+=['src/Club/ClubDuties.php','tests/club/club_duties_http.php','tests/auth/seed.php','tests/auth/run_http.php']
     review_paths+=['tests/club/club_readiness_http.php','tests/club/club_refund_http.php','design/phase2/024_club_refund_accounts.sql','src/Club/ClubRefundAccount.php','public/manage/club-refund.php']
-    review_paths+=['design/phase2/025_club_refund_reviews.sql','design/phase2/026_club_refund_followup.sql','src/Mail/ClubReturnNotice.php']
+    review_paths+=['design/phase2/025_club_refund_reviews.sql','design/phase2/026_club_refund_followup.sql','src/Mail/ClubReturnNotice.php','src/Mail/ClubActivityMail.php']
     review_paths+=['tests/auth/review_members_xlsx.php']
     review_paths+=['design/phase2/021_club_identity.sql','scripts/ClubIdentityDatabase.php','scripts/club_identity_database.php','tests/club/identity_database.php','tests/club/club_identity_http.php']
     review_paths+=['src/Auth/StaffInvitations.php','tests/auth/staff_browser.cjs','public/manage/staff-invite.php','public/manage/assets/staff-invite.js',
@@ -189,12 +189,18 @@ def main():
     shutil.copyfile(ROOT/'tests/auth/identity.php',context/'site/manage/identity.php')
     shutil.copyfile(ROOT/'tests/auth/permission.php',context/'site/manage/permission.php')
     (context/'site/entry/common/mailer.php').write_text("""<?php
-// 隔離コンテナ専用の受信箱。外部へ送信せず、招待だけ架空の宛先と差出人を確認する。
+// 隔離コンテナ専用の受信箱。外部へ送信せず、招待とクラブの通知について架空の宛先と差出人を確認する。
 function send_mail(...$args): bool {
     if(str_contains($args[1]??'','クラブ登録の訂正のお願い')){
         if(str_contains($args[2],'JAF番号')||!str_contains($args[2],'https://jmrc-kinki.com/manage/club-register.php?id=')
             ||$args[3]['reply_to_email']!=='support@jmrc-kinki.com'||$args[3]['from_email']!=='portal@jmrc-kinki.com'){return false;}
         return str_starts_with($args[1],'【控え】') ? $args[0]==='support@jmrc-kinki.com' : $args[0]!=='support@jmrc-kinki.com';
+    }
+    if(str_contains($args[1]??'','JMRC近畿 クラブ登録の')){
+        if($args[3]['reply_to_email']!=='support@jmrc-kinki.com'||$args[3]['from_email']!=='portal@jmrc-kinki.com'
+            ||str_starts_with($args[1],'【控え】')!==($args[0]==='support@jmrc-kinki.com')
+            ||!str_contains($args[2],'https://jmrc-kinki.com/manage/')||str_contains($args[2],'架空')){return false;}
+        return file_put_contents('/tmp/lab-club-notices',json_encode(array_slice($args,0,3)).PHP_EOL,FILE_APPEND|LOCK_EX)!==false;
     }
     if (($args[1]??'')!=='JMRC近畿ポータルの担当者登録') { return true; }
     if ($args[0]!=='new-staff@example.invalid' || $args[3]['from_email']!=='system@jmrc-kinki.com'

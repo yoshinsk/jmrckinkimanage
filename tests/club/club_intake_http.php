@@ -84,6 +84,19 @@ use Jmrc\Input\TextInput as TextInput;
     check('他人の申請参照を拒否',$get($other,$id)['status']===403&&$get($office,$id)['status']===200);
     $replay=$post($owner,$form);check('同じ申請の再送は一件のみ',json_decode($replay['body'],true)['replayed']&&(int)$db->query('SELECT COUNT(*) FROM portal_club_intakes')->fetchColumn()===$before+1);
     $htmlReplay=$owner->request($path,$form+['_csrf'=>identity($owner)['csrf']]);
+    // 連絡先欄の入力値ではなく、申請本人の確認済みアドレスへ送る。再送信で通数が増えないことも確認する。
+    $pair=static function(string $subject)use($db,$id):bool{
+        $messages=[];
+        foreach(file('/tmp/lab-club-notices',FILE_IGNORE_NEW_LINES) as $line){
+            [$to,$title,$body]=json_decode($line,true);
+            if(str_ends_with($title,$subject)&&str_contains($body,'club-register.php?id='.$id."\n")){
+                $messages[]=[$to,$title,$body];
+            }
+        }
+        return count($messages)===2 && $messages[0][0]===$db->query('SELECT email FROM users WHERE id=1')->fetchColumn()
+            &&$messages[1]===['support@jmrc-kinki.com','【控え】'.$messages[0][1],$messages[0][2]];
+    };
+    check('受付メールと控えは再送操作後も各一通',$pair('申請受付'));
     $htmlDone=$owner->request($path.'?id='.$id);
     check('HTMLの成功後に上部で申請完了を通知',$htmlReplay['status']===303&&str_contains($htmlDone['body'],'id="submitted-title"')&&str_contains($htmlDone['body'],'事務局の確認待ちです。'));
     check('再読込やGETの偽完了パラメータでは完了通知を作らない',!str_contains($owner->request($path.'?id='.$id.'&done=submit')['body'],'id="submitted-title"'));
@@ -92,6 +105,8 @@ use Jmrc\Input\TextInput as TextInput;
     check('不存在の名簿候補を拒否',$post($owner,array_replace($form,['request_key'=>bin2hex(random_bytes(24)),'registration_kind'=>'renewal','candidate_ref'=>'roster2026:999999']))['status']===422);
     $edit=$post($owner,array_replace($input,['action'=>'update','id'=>$id,'row_version'=>$r['row_version'],'rep_name'=>'訂正ＡⅠ']));$r=json_decode($edit['body'],true);
     check('正式入力の訂正と暗号化履歴',$edit['status']===200&&$r['data']['rep_name']==='訂正AⅠ'&&(int)$db->query('SELECT COUNT(*) FROM portal_club_intake_revisions WHERE intake_id='.$id)->fetchColumn()===1);
+    check('差し戻し前の訂正は再申請として通知しない',(int)$db->query("SELECT COUNT(*) FROM portal_audit_events
+        WHERE entity_type='club_mail_intake' AND entity_id=$id AND request_id LIKE 'club:corrected:%'")->fetchColumn()===0);
     check('古い版の訂正を拒否',$post($owner,array_replace($input,['action'=>'update','id'=>$id,'row_version'=>1]))['status']===409);
     $returned=$post($office,['action'=>'return','id'=>$id,'row_version'=>$r['row_version'],'reason'=>'JAF番号・区分Ａを確認してくださいⅢ']);$rr=json_decode($returned['body'],true);
     check('差し戻しで登録先と控えを受付、送信結果は事務局だけに表示',($rr['mail_status']??'')==='BOTH'
@@ -103,6 +118,7 @@ use Jmrc\Input\TextInput as TextInput;
     check('差し戻し中は年度接続を拒否',$post($office,['action'=>'link','id'=>$id,'row_version'=>$rr['row_version'],'fixed_code'=>'99990','checked'=>'1'])['status']===409);
     check('本人は差し戻し操作不可',$post($owner,['action'=>'return','id'=>$id,'row_version'=>$rr['row_version'],'reason'=>'本人差し戻し'])['status']===403);
     $again=$post($owner,array_replace($input,['action'=>'update','id'=>$id,'row_version'=>$rr['row_version']]));$r=json_decode($again['body'],true);
+    check('訂正再申請にも本人と控えを各一通',$pair('訂正再申請'));
     check('訂正して再申請し差し戻し理由を履歴へ保存',$again['status']===200&&$r['review_state']==='submitted'&&!isset($r['data']['return_reason'])&&(int)$db->query('SELECT COUNT(*) FROM portal_club_intake_revisions WHERE intake_id='.$id)->fetchColumn()===3);
     check('申請JAF番号と別の番号で接続しない',$post($office,['action'=>'link','id'=>$id,'row_version'=>$r['row_version'],'fixed_code'=>'12345','checked'=>'1'])['status']===409);
     check('申請者自身は照合接続できない',$post($owner,['action'=>'link','id'=>$id,'row_version'=>$r['row_version'],'fixed_code'=>'99990','checked'=>'1'])['status']===403);
@@ -112,6 +128,10 @@ use Jmrc\Input\TextInput as TextInput;
     $savedBanks=$db->query("SELECT id,enabled FROM portal_bank_accounts WHERE purpose_code='club_fee'")->fetchAll(PDO::FETCH_ASSOC);$db->exec("UPDATE portal_bank_accounts SET enabled=0 WHERE purpose_code='club_fee'");
     $db->exec("INSERT INTO portal_bank_accounts(purpose_code,year,display_name,details_cipher,payment_url,enabled,updated_by) VALUES('club_fee',2027,'架空C1確認口座','fixture','https://example.invalid/ignored',1,7)");$bank=(int)$db->lastInsertId();
     $bill=$post($office,['action'=>'issue','id'=>$id]);$invoice=json_decode($bill['body'],true);$inv=(int)($invoice['id']??0);
+    $mails=array_map(static fn($line)=>json_decode($line,true),file('/tmp/lab-club-notices',FILE_IGNORE_NEW_LINES));
+    $linked=array_filter($mails,static fn($m)=>str_ends_with($m[1],'請求書発行')&&str_contains($m[2],"club-finance.php?intake=$id&charge=annual"));
+    check('請求の通知と控えは申請に対応するクラブ会費画面を案内',count($linked)===2);
+    check('受付と訂正再申請の履歴は事務局だけに表示',str_contains($office->request($path.'?id='.$id)['body'],'メールの送信履歴')&&!str_contains($owner->request($path.'?id='.$id)['body'],'メールの送信履歴'));
     check('正会員登録団体の新規は年会費と入会金と決済URLを一意請求',$bill['status']===200&&(int)$invoice['amount_yen']===30000&&$invoice['payment_url_snapshot']==='https://example.invalid/ignored');
     check('クラブ請求の再送でも二重請求なし',(int)json_decode($post($office,['action'=>'issue','id'=>$id])['body'],true)['id']===$inv);
     $billing=new \Jmrc\Billing\BillingService($db);$paymentOperation=bin2hex(random_bytes(24));$billing->confirm(7,$inv,30000,'fixture-intake-'.$id,$paymentOperation);

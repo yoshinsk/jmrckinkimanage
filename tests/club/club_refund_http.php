@@ -62,6 +62,8 @@ declare(strict_types=1);
     check('N63 事務局以外・超過は拒否',$post($finance,'assess',$assess)['status']===403&&$post($office,'assess',['shortage'=>'501']+$assess)['status']===422);
     check('N63 不足分だけを一度請求',$post($office,'assess',$assess)['status']===303&&$post($office,'assess',$assess)['status']===409);
     $charge=(int)$db->query("SELECT invoice_id FROM portal_refund_shortfalls WHERE refund_id=$id")->fetchColumn();
+    check('不足請求の発行を申請者と事務局へ通知',(int)$db->query("SELECT COUNT(*) FROM portal_audit_events
+        WHERE entity_type='club_mail_year' AND request_id='club:invoice:$cyId:$charge' AND action='BOTH'")->fetchColumn()===1);
     check('N63 保留・請求額と一部入金',billState($rep,$charge)['balance_yen']===300&&clubRead($rep,$cyId)['eligibility']['refund_hold']
         &&billPost($finance,'confirm',$charge,['amount'=>100,'reference'=>'DEF-1'])['status']===200&&clubRead($rep,$cyId)['eligibility']['refund_hold']);
     check('N63 不足分の満額入金と元の請求の保持',billPost($finance,'confirm',$charge,['amount'=>200,'reference'=>'DEF-2'])['status']===200

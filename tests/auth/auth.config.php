@@ -4,6 +4,7 @@
 return [
     'temporary_intake_enabled'=>true, // 架空データの既存Temporary処理だけを検証。本番未設定は停止。
     'club_return_mail_enabled'=>true,
+    'club_activity_mail_enabled'=>true,
     'club_refund_amounts_enabled'=>true, // 返金額の入力と相互確認は隔離DBだけで有効にする。
     'club_intake_enabled'=>true, // 架空申請だけ。本番は未設定=停止を維持。
     'club_renewal_open_at'=>[2026=>'2000-01-01 00:00:00.000000',2027=>'2000-01-01 00:00:00.000000'], // 架空年度の動的境界試験専用。実日程は別試験で固定する。

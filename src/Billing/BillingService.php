@@ -3,6 +3,8 @@
 // 機能: 会費の一意請求、事務局/財務の入金確認・逆仕訳と資格再判定を同一取引で行う。
 declare(strict_types=1);
 namespace Jmrc\Billing;
+require_once __DIR__.'/../Mail/ClubActivityMail.php';
+use Jmrc\Mail\ClubActivityMail;
 use PDO;
 use PDOException;
 use Jmrc\Auth\HttpFailure;
@@ -18,7 +20,7 @@ final class BillingService
     /** 年度クラブごとに一件だけ発行。金額は年度・区分のマスターから取得し、仮の金額を採用しない。 */
     public function issueClub(int $actor,int $clubYear): array
     {
-        return $this->tx(function () use ($actor,$clubYear): array {
+        return $this->tx(function (?array &$notice) use ($actor,$clubYear): array {
             $cy=$this->one('SELECT * FROM portal_club_years WHERE id=? FOR UPDATE',[$clubYear])?:throw new HttpFailure(404,'年度クラブがありません');
             $this->actor($actor);$this->permission($actor,'billing.confirm');
             (new \Jmrc\Club\ClubDuties($this->db))->requireDuty($actor,'record');
@@ -56,6 +58,7 @@ final class BillingService
             $this->run("INSERT INTO portal_invoice_lines(invoice_id,fee_rule_id,purpose_code,club_year_id,description,quantity,unit_amount_yen,amount_yen)
                 VALUES(?,?,'club_fee',?,?,1,?,?)",[$invoice,$rule['id'],$clubYear,$description,$rule['amount_yen'],$rule['amount_yen']]);$line=(int)$this->db->lastInsertId();
             $this->run('INSERT INTO portal_club_charges(club_year_id,invoice_id,invoice_line_id,amount_yen) VALUES(?,?,?,?)',[$clubYear,$invoice,$line,$rule['amount_yen']]);
+            $notice=[$actor,'invoice','year',$clubYear,$invoice,$invoice];
             $this->record($actor,'INVOICED',['membership_id'=>null,'club_year_id'=>$clubYear],'invoice:'.$invoice);return $this->invoice($invoice);
         });
     }
@@ -63,7 +66,7 @@ final class BillingService
     /** N30: 期限超過の入会金だけを別請求で発行する。年度行のロックと一意制約で再送・同時実行を保護する。 */
     public function issueClubJoining(int $actor,int $clubYear,?\DateTimeImmutable $at=null):array
     {
-        return $this->tx(function()use($actor,$clubYear,$at):array{
+        return $this->tx(function(?array &$notice)use($actor,$clubYear,$at):array{
             $cy=$this->one('SELECT * FROM portal_club_years WHERE id=? FOR UPDATE',[$clubYear])?:throw new HttpFailure(404,'年度クラブがありません');
             $this->actor($actor);$this->permission($actor,'billing.confirm');
             (new \Jmrc\Club\ClubDuties($this->db))->requireDuty($actor,'record');
@@ -87,6 +90,7 @@ final class BillingService
             $this->run("INSERT INTO portal_invoice_lines(invoice_id,purpose_code,club_year_id,description,quantity,unit_amount_yen,amount_yen) VALUES(?,'club_fee',?,?,1,?,?)",[$invoice,$clubYear,'更新期限超過の入会金 '.$cy['year'].'（元請求 '.$original['invoice_no'].'）',$amount,$amount]);$line=(int)$this->db->lastInsertId();
             $this->run('INSERT INTO portal_club_joining_charges(club_year_id,invoice_id,invoice_line_id,amount_yen) VALUES(?,?,?,?)',[$clubYear,$invoice,$line,$amount]);
             (new \Jmrc\Club\ClubService($this->db))->refresh($clubYear);
+            $notice=[$actor,'invoice','year',$clubYear,$invoice,$invoice];
             $this->record($actor,'JOINING_INVOICED',['membership_id'=>null,'club_year_id'=>$clubYear],'joining-invoice:'.$invoice);
             return $this->invoice($invoice);
         });
@@ -143,7 +147,7 @@ final class BillingService
     {
         // 旧呼出しの確認時刻記録を維持し、新画面の銀行入金日だけを日本時間0時として明示保存する。
         $receivedAt=$receivedOn===null?null:$this->receivedAt($receivedOn);
-        return $this->tx(function () use ($actor,$invoice,$amount,$reference,$operation,$receivedAt): array {
+        return $this->tx(function (?array &$notice) use ($actor,$invoice,$amount,$reference,$operation,$receivedAt): array {
             $ch=$this->lockInvoice($invoice);$this->actor($actor);$this->permission($actor,'billing.confirm');$this->clubRecorder($actor,$ch,'billing.confirm');
             if ($amount<=0 || $amount>1000000000 || !preg_match('/^[A-Za-z0-9_.:-]{1,100}$/D',$reference)) { throw new HttpFailure(422,'入金額と取引番号を確認してください'); }
             $this->key($operation);
@@ -164,6 +168,7 @@ final class BillingService
             $this->run('INSERT INTO portal_allocations(payment_id,invoice_line_id,amount_yen,operation_key,created_by) VALUES (?,?,?,?,?)',[$payment,$ch['invoice_line_id'],$allocated,$operation,$actor]);
             $this->synchronize($ch['membership_id']===null?null:(int)$ch['membership_id'],$invoice);
             $this->record($actor,'PAYMENT_CONFIRMED',$ch,$operation);
+            if($ch['club_year_id']!==null){$notice=[$actor,'payment','year',(int)$ch['club_year_id'],$payment,$invoice];}
             return $this->invoice($invoice)+['payment_id'=>$payment,'unallocated_yen'=>$amount-$allocated];
         });
     }
@@ -358,7 +363,12 @@ final class BillingService
             // 同じ請求の待機者は、先行取引が確定した充当額を必ず読み直す。
             $this->db->exec('SET TRANSACTION ISOLATION LEVEL READ COMMITTED');
             $this->db->beginTransaction();
-            try { $row=$fn();$this->db->commit();return $row; }
+            try { $notice=null;
+                $row=$fn($notice);
+                $this->db->commit();
+                // 再試行は新しい通知枠で開始し、コミット後に確定した1件だけを送る。
+                if($notice!==null){ClubActivityMail::send($this->db,...$notice);}
+                return $row; }
             catch (\Throwable $e) {
                 if ($this->db->inTransaction()) { $this->db->rollBack(); }
                 if ($e instanceof PDOException) {

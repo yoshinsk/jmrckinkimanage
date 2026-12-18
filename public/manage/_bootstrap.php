@@ -12,3 +12,23 @@ require_once $authBootstrap;
 $_POST=\Jmrc\Input\TextInput::http($_POST);
 $_GET=\Jmrc\Input\TextInput::http($_GET);
 jmrc_auth();
+require_once dirname($authBootstrap).'/Mail/ClubActivityMail.php';
+
+// Webの本番設定が明示的に許可したときだけ通知を有効にする。テスト用の配送先はHTTPから指定できない。
+function jmrc_club_mailer(): \Jmrc\Mail\PortalMailer
+{
+    $transport=static function($to,$subject,$body,$options):bool{
+        global $config;
+        $saved=$config??null;
+        try{
+            $config=require dirname(__DIR__).'/entry/common/config.php';
+            require_once dirname(__DIR__).'/entry/common/mailer.php';
+            $options['reply_to_email']='support@jmrc-kinki.com';
+            return send_mail($to,$subject,$body,$options);
+        }finally{$config=$saved;}
+    };
+    return new \Jmrc\Mail\PortalMailer($transport,true);
+}
+if((jmrc_auth_config()['club_activity_mail_enabled']??false)===true){
+    \Jmrc\Mail\ClubActivityMail::enable(jmrc_club_mailer());
+}

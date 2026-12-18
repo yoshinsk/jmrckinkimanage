@@ -3,6 +3,8 @@
 // 機能: N54～N63。返金額の入力・承認と、代表者本人による口座確認を分けて管理する。
 declare(strict_types=1);
 namespace Jmrc\Club;
+require_once __DIR__.'/../Mail/ClubActivityMail.php';
+use Jmrc\Mail\ClubActivityMail;
 
 use Jmrc\Auth\HttpFailure;
 use Jmrc\Card\SecretBox;
@@ -261,6 +263,7 @@ final class ClubRefundAccount
             $this->query("INSERT INTO portal_audit_events(actor_user_id,action,entity_type,entity_id,request_id,changes_redacted,occurred_at)
                 VALUES(?,?,'club_year',?,?,'{}',UTC_TIMESTAMP(6))",[$actor,$amount?'REFUND_SHORTFALL_INVOICED':'REFUND_NO_SHORTFALL',$row['club_year_id'],'refund:'.$refund]);
             $this->db->commit();
+            if($invoice!==null){ClubActivityMail::send($this->db,$actor,'invoice','year',(int)$row['club_year_id'],$invoice,$invoice);}
         }catch(\Throwable $e){$this->db->rollBack();throw $e;}
     }
 
