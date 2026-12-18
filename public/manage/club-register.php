@@ -122,11 +122,10 @@ header('Content-Type: text/html; charset=utf-8');
 <nav class="office-actions" aria-label="クラブ手続き"><a class="office-button secondary" href="/manage/club-register.php?reuse=entry">既存エントリーのクラブ情報を使う</a><a class="office-button secondary" href="/manage/club-finance.php">クラブ会費・承認状況</a></nav>
 <?php if($reuse):?><p class="portal-notice" role="status">このアカウントの既存クラブ情報を入力欄へ反映しました。JAF番号・区分・登録方法を確認し、空欄の追加項目を入力してください。既存の代表者連絡先：<?=$e($reuse['rep_contact_reference'])?>。申請や権限の付与はまだ行っていません。</p><?php elseif(($_GET['reuse']??'')==='entry'):?><p class="portal-notice" role="status">このアカウントに紐づく有効な旧クラブ情報はありません。新規入力できます。</p><?php endif;?>
 <?php if($quote):?><section class="office-panel"><h2>選択した区分の会費</h2><p>年会費 <?=number_format($quote['annual_yen'])?>円 ＋ 入会金 <?=number_format($quote['joining_yen'])?>円 ＝ 合計 <?=number_format($quote['total_yen'])?>円</p><p>料金確認だけでは申請・請求・入金記録は作成されません。</p></section><?php endif;?>
-<?php if($office&&$record && ($mailHistory=\Jmrc\Mail\ClubActivityMail::history($db,'intake',(int)$record['id']))):?>
-<section class="office-panel"><h2>メールの送信履歴</h2>
-<p>送信受付はメールサーバーが受け付けた状態です。相手の受信や開封は確認できません。</p>
-<ul class="office-list"><?php foreach($mailHistory as $mail):?><li><?=$e($mail)?></li><?php endforeach;?></ul></section>
-<?php endif;?>
+<?php if($office&&$record){
+    require_once __DIR__.'/_club-mail-history.php';
+    jmrc_club_mail_history($db,(int)$user['id'],'intake',(int)$record['id'],(int)$record['id']);
+}?>
 <?php if($record):?><section class="office-panel"><h2>申請状況</h2><p>申請番号 <?=$e($record['id'])?> ／ <?=$e(['submitted'=>'提出済み','renewal_review'=>'更新：事務局の照合待ち','returned'=>'差し戻し：訂正して再申請してください','linked'=>'年度登録へ接続済み'][$record['review_state']])?></p><p>年会費 <?=number_format((int)$record['annual_yen'])?>円・入会金 <?=number_format((int)$record['joining_yen'])?>円・合計 <?=number_format($record['total_yen'])?>円</p>
 <?php if($record['review_state']==='returned'):?><p class="portal-notice">訂正のお願い：<?=$e($record['data']['return_reason']??'')?></p>
 <?php if($office):?><p class="portal-notice" role="status">差し戻しメール　<?=$e((new \Jmrc\Mail\ClubReturnNotice($db))->status($record))?></p><?php endif;?><?php endif;?>

@@ -111,7 +111,7 @@ def main():
     review_paths+=['src/Profile/ClubMemberView.php']
     review_paths+=['src/Club/ClubDuties.php','tests/club/club_duties_http.php','tests/auth/seed.php','tests/auth/run_http.php']
     review_paths+=['tests/club/club_readiness_http.php','tests/club/club_refund_http.php','design/phase2/024_club_refund_accounts.sql','src/Club/ClubRefundAccount.php','public/manage/club-refund.php']
-    review_paths+=['design/phase2/025_club_refund_reviews.sql','design/phase2/026_club_refund_followup.sql','src/Mail/ClubReturnNotice.php','src/Mail/ClubActivityMail.php']
+    review_paths+=['design/phase2/025_club_refund_reviews.sql','design/phase2/026_club_refund_followup.sql','src/Mail/ClubReturnNotice.php','src/Mail/ClubActivityMail.php','src/Mail/ClubMailResend.php', 'public/manage/_club-mail-history.php', 'public/manage/club-mail-resend.php']
     review_paths+=['tests/auth/review_members_xlsx.php']
     review_paths+=['design/phase2/021_club_identity.sql','scripts/ClubIdentityDatabase.php','scripts/club_identity_database.php','tests/club/identity_database.php','tests/club/club_identity_http.php']
     review_paths+=['src/Auth/StaffInvitations.php','tests/auth/staff_browser.cjs','public/manage/staff-invite.php','public/manage/assets/staff-invite.js',
@@ -191,6 +191,11 @@ def main():
     (context/'site/entry/common/mailer.php').write_text("""<?php
 // 隔離コンテナ専用の受信箱。外部へ送信せず、招待とクラブの通知について架空の宛先と差出人を確認する。
 function send_mail(...$args): bool {
+    // 再送は本人だけに1通。テストの受信箱を通常の通知と分ける。
+    if(str_starts_with($args[1]??'','【再送】')){
+        if(isset($args[3]['bcc'])||isset($args[3]['cc'])||$args[0]==='support@jmrc-kinki.com'){return false;}
+        return file_put_contents('/tmp/lab-resends',json_encode(array_slice($args,0,3)).PHP_EOL,FILE_APPEND|LOCK_EX)!==false;
+    }
     if(str_contains($args[1]??'','クラブ登録の訂正のお願い')){
         if(str_contains($args[2],'JAF番号')||!str_contains($args[2],'https://jmrc-kinki.com/manage/club-register.php?id=')
             ||$args[3]['reply_to_email']!=='support@jmrc-kinki.com'||$args[3]['from_email']!=='portal@jmrc-kinki.com'){return false;}

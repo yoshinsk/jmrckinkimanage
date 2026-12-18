@@ -64,6 +64,21 @@ declare(strict_types=1);
     check('事務局も入金確認でき過入金は未充当で保持',$res['status']===200&&(int)$r['invoice']['balance_yen']===0&&$r['payments'][1]['unallocated_yen']===2000&&!$r['eligibility']['ready']);
     check('財務単独・本人は年度承認不可',$post($finance,$id,'approve',['checked'=>'1'])['status']===403&&$post($clubUser,$id,'approve',['checked'=>'1'])['status']===403);
     $res=$post($office,$id,'approve',['checked'=>'1']);$r=json_decode($res['body'],true);check('満額確認と承認で先行登録済み・個人正本は維持',$res['status']===200&&$r['eligibility']['ready']&&!$r['eligibility']['active']&&$r['intake']['source_mode']==='shadow');
+    // 請求・複数の入金・年度承認は別々の履歴から元の申請を復元する。
+    $resend=static fn(array $data)=>$office->request('/manage/club-mail-resend.php',$data+['_csrf'=>identity($office)['csrf']]);
+    $cy=(int)$r['intake']['club_year_id'];
+    $events=$db->query("SELECT id,request_id FROM portal_audit_events WHERE entity_type='club_mail_year'
+        AND entity_id=$cy AND action='BOTH' ORDER BY id")->fetchAll(PDO::FETCH_ASSOC);
+    check('請求1件・入金2件・承認1件の履歴',count($events)===4);
+    foreach($events as $event){
+        $page=$resend(['action'=>'preview','type'=>'year','intake'=>$id,'latest'=>$event['id']]);
+        preg_match('/name="ticket" value="([a-f0-9]{64})"/',$page['body'],$tokens);
+        check('会費履歴から再送 '.$event['request_id'],$page['status']===200&&isset($tokens[1])
+            &&str_contains($page['body'],'申請番号 '.$id)&&$resend(['action'=>'confirm','ticket'=>$tokens[1],'checked'=>'1'])['status']===303);
+    }
+    check('会計画面の履歴に4回分の再送記録、本人は閲覧不可',
+        substr_count($office->request($path.'?intake='.$id)['body'],'再送　担当者ID 7')===4
+        &&!str_contains($clubUser->request($path.'?intake='.$id)['body'],'再送内容を確認'));
     $first=(int)$r['allocations'][0]['id'];$payment=(int)$r['payments'][0]['id'];$badAllocation=(int)$db->query('SELECT id FROM portal_allocations WHERE invoice_line_id<>'.(int)$r['invoice']['invoice_line_id'].' LIMIT 1')->fetchColumn();
     check('別請求の充当をこの画面から訂正しない',$post($office,$id,'reverse',['allocation'=>$badAllocation,'operation'=>bin2hex(random_bytes(24)),'reason'=>'架空'])['status']===409);
     $res=$post($finance,$id,'reverse',['allocation'=>$first,'operation'=>bin2hex(random_bytes(24)),'reason'=>'銀行照合の訂正']);$r=json_decode($res['body'],true);check('財務の入金訂正で先行登録済みを取り消す',$res['status']===200&&!$r['eligibility']['ready']&&(int)$r['invoice']['balance_yen']===5000);

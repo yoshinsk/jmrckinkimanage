@@ -112,12 +112,50 @@ use Jmrc\Input\TextInput as TextInput;
     check('差し戻しで登録先と控えを受付、送信結果は事務局だけに表示',($rr['mail_status']??'')==='BOTH'
         &&str_contains($office->request($path.'?id='.$id)['body'],'メールサーバーが受け付けました')
         &&!str_contains($owner->request($path.'?id='.$id)['body'],'メールサーバーが受け付けました'));
+    // 独立した2セッションで同じ履歴を確認。先に確定した1件だけが配送される。
+    $resend='/manage/club-mail-resend.php';
+    $previous=(int)$db->query("SELECT MAX(id) FROM portal_audit_events WHERE entity_type='club_intake' AND entity_id=$id AND action='CLUB_RETURN_MAIL_BOTH'")->fetchColumn();
+    $preview=['action'=>'preview','type'=>'intake','intake'=>$id,'latest'=>$previous];
+    $perform=static fn(Browser $b,array $p)=>$b->request($resend,$p+['_csrf'=>identity($b)['csrf']]);
+    $take=static function(array $response):string{
+        preg_match('/name="ticket" value="([a-f0-9]{64})"/',$response['body'],$m);
+        return $m[1]??'';
+    };
+    check('本人・未認証・CSRFなしのメール再送を拒否',$perform($owner,$preview)['status']===403
+        &&$anon->request($resend,$preview)['status']===401&&$office->request($resend,$preview)['status']===400);
+    check('URL直打ちや履歴の入れ替えで再送しない',$office->request($resend)['status']===405
+        &&$perform($office,['latest'=>$previous+10000]+$preview)['status']===409);
+    $firstPage=$perform($office,$preview);
+    check('確認画面に申請者、本文、確認欄がある',$firstPage['status']===200&&$take($firstPage)!==''
+        &&str_contains($firstPage['body'],'【再送】JMRC近畿 クラブ登録の訂正のお願い')
+        &&str_contains($firstPage['body'],'name="checked"')&&!is_file('/tmp/lab-resends'));
+    check('チェックなしでは配送しない',$perform($office,['action'=>'confirm','ticket'=>$take($firstPage)])['status']===422);
+    $office2=new Browser();$office2->login(7);
+    $send=['action'=>'confirm','checked'=>'1','ticket'=>$take($perform($office,$preview)),'to'=>'fake@example.invalid'];
+    $send2=['ticket'=>$take($perform($office2,$preview))]+$send;
+    check('他のセッションへの確認票の流用を拒否',$perform($office2,$send)['status']===409);
+    check('確認済みの差し戻しを一回だけ再送',$perform($office,$send)['status']===303
+        &&$perform($office,$send)['status']===409&&$perform($office2,$send2)['status']===409);
+    $inbox=file('/tmp/lab-resends',FILE_IGNORE_NEW_LINES);
+    check('任意宛先と控えには再送せず、担当者と結果を表示',count($inbox)===1
+        &&json_decode($inbox[0],true)[0]===$db->query('SELECT email FROM users WHERE id=1')->fetchColumn()
+        &&str_contains($office->request($path.'?id='.$id)['body'],'再送　担当者ID 7')
+        &&!str_contains($owner->request($path.'?id='.$id)['body'],'再送内容を確認'));
+    $preview['latest']=(int)$db->query("SELECT MAX(id) FROM portal_audit_events WHERE entity_type='club_resend_intake' AND entity_id=$id")->fetchColumn();
+    $stale=$take($perform($office,$preview));
     check('同じ版の差し戻しを再送しない',$post($office,['action'=>'return','id'=>$id,'row_version'=>$r['row_version'],'reason'=>'再送'])['status']===409
         &&(int)$db->query("SELECT COUNT(*) FROM portal_audit_events WHERE entity_id=$id AND action='CLUB_RETURN_MAIL_BOTH'")->fetchColumn()===1);
     check('事務局は理由付きで差し戻す',$returned['status']===200&&$rr['review_state']==='returned'&&$rr['data']['return_reason']==='JAF番号・区分Aを確認してくださいⅢ');
     check('差し戻し中は年度接続を拒否',$post($office,['action'=>'link','id'=>$id,'row_version'=>$rr['row_version'],'fixed_code'=>'99990','checked'=>'1'])['status']===409);
     check('本人は差し戻し操作不可',$post($owner,['action'=>'return','id'=>$id,'row_version'=>$rr['row_version'],'reason'=>'本人差し戻し'])['status']===403);
     $again=$post($owner,array_replace($input,['action'=>'update','id'=>$id,'row_version'=>$rr['row_version']]));$r=json_decode($again['body'],true);
+    check('再申請後に古い差し戻しは送らない',$stale!==''&&$perform($office,['ticket'=>$stale]+$send)['status']===409);
+    foreach(['received','corrected'] as $kind){
+        $preview['latest']=(int)$db->query("SELECT MAX(id) FROM portal_audit_events WHERE entity_type='club_mail_intake'
+            AND entity_id=$id AND request_id LIKE 'club:$kind:%'")->fetchColumn();
+        $t=$take($perform($office,$preview));
+        check($kind.' は元の履歴を選んで再送できる',$t!==''&&$perform($office,['ticket'=>$t]+$send)['status']===303);
+    }
     check('訂正再申請にも本人と控えを各一通',$pair('訂正再申請'));
     check('訂正して再申請し差し戻し理由を履歴へ保存',$again['status']===200&&$r['review_state']==='submitted'&&!isset($r['data']['return_reason'])&&(int)$db->query('SELECT COUNT(*) FROM portal_club_intake_revisions WHERE intake_id='.$id)->fetchColumn()===3);
     check('申請JAF番号と別の番号で接続しない',$post($office,['action'=>'link','id'=>$id,'row_version'=>$r['row_version'],'fixed_code'=>'12345','checked'=>'1'])['status']===409);
