@@ -13,14 +13,22 @@ $service=new \Jmrc\Club\ClubRefundAccount(jmrc_db(),jmrc_auth_config()['data_key
 $view=null;
 if($_SERVER['REQUEST_METHOD']==='POST'){
     $auth->verifyCsrf($_POST['_csrf']??null);
-    if(in_array($_POST['action']??null,['propose','approve'],true)){
+    if(in_array($_POST['action']??null,['propose','approve','return','correct'],true)){
         $service->amount($actor,$_POST['action'],$_POST);
-        $_SESSION['refund_approved']=$_POST['action']==='approve';
+        $_SESSION['refund_approved']=in_array($_POST['action'],['approve','return'],true);
         $_SESSION['refund_notice']=$_POST['action']==='approve'?'返金額を承認しました。振込はまだです。':'金額を登録しました。返金先を照合し、別の承認者に確認を依頼してください。';
+        if($_POST['action']==='return'){$_SESSION['refund_notice']='事務局に戻しました。再申請されたら金額と根拠を確認してください。';}
+        if($_POST['action']==='correct'){$_SESSION['refund_notice']='訂正して再申請しました。別の承認者に確認を依頼し、返金先の口座を再確認してください。';}
         header('Location: /manage/club-refund.php',true,303);
         exit;
     }
     $id=filter_var($_POST['refund']??null,FILTER_VALIDATE_INT,['options'=>['min_range'=>1]]);
+    if($id && ($_POST['action']??null)==='assess'){
+        $service->assess($actor,$id,$_POST);
+        $_SESSION['refund_notice']=(int)$_POST['shortage']>0?'不足分を請求しました。クラブの会費画面で「返金後の年会費不足分」を開き、振込を確認してください。':'年会費に不足がないことを記録しました。';
+        header('Location: /manage/club-refund.php',true,303);
+        exit;
+    }
     if(!$id || !is_string($_POST['action']??null)){throw new \Jmrc\Auth\HttpFailure(422,'返金と操作を選んでください。');}
     $view=$service->act($actor,$id,$_POST['action'],$_POST);
     if(!$view){
@@ -62,6 +70,33 @@ $csrf=$auth->csrfToken();
 </form></section>
 <?php else:?><p>返金額は事務局が入力し、別の承認者が承認します。ポータルでの金額の登録と承認は準備中です。</p><?php endif;?>
 <?php endif;?>
+<?php foreach($listing['returned'] as $back):?>
+<section class="office-panel"><h2>返金額を訂正してください　<?=$e($back['name_full'])?></h2>
+<p>返金番号 <?=$e($back['id'])?>　入金番号 <?=$e($back['payment_id'])?>　訂正前 <?=number_format((int)$back['amount_yen'])?>円</p>
+<p>差し戻しの理由　<?=$e($back['reason'])?></p>
+<form method="post" class="office-form">
+<input type="hidden" name="_csrf" value="<?=$e($csrf)?>">
+<input type="hidden" name="refund" value="<?=$e($back['id'])?>">
+<input type="hidden" name="payment" value="<?=$e($back['payment_id'])?>">
+<input type="hidden" name="version" value="<?=$e($back['row_version'])?>">
+<label class="office-field">正しい返金額（円）<input name="amount" required inputmode="numeric"></label>
+<label class="office-field">金額の根拠（口座番号は書かないでください）<textarea name="basis" maxlength="500" required></textarea></label>
+<label><input type="checkbox" required name="checked" value="1">元の入金と正しい金額を確認しました</label>
+<button class="office-button" name="action" value="correct">訂正して再申請する</button>
+</form></section>
+<?php endforeach;?>
+<?php foreach($listing['reviews'] as $review):?>
+<section class="office-panel"><h2>返金後の年会費を確認　<?=$e($review['name_full'])?>（<?=$e($review['year'])?>年度）</h2>
+<p>返金番号 <?=$e($review['id'])?>　入金番号 <?=$e($review['payment_id'])?>　返金済み <?=number_format((int)$review['amount_yen'])?>円</p>
+<p>年会費に不足があれば、その金額だけを請求します。不足がなければ0を入力してください。年度承認と所属は取り消しません。</p>
+<form method="post" class="office-form">
+<input type="hidden" name="_csrf" value="<?=$e($csrf)?>">
+<input type="hidden" name="refund" value="<?=$e($review['id'])?>">
+<label class="office-field">年会費の不足額（円）<input name="shortage" required inputmode="numeric"></label>
+<label><input type="checkbox" required name="checked" value="1">元の請求と入金、返金を照合し、不足額を確認しました</label>
+<button class="office-button" name="action" value="assess">確認を記録し、不足があれば請求する</button>
+</form></section>
+<?php endforeach;?>
 <?php foreach($listing['pending'] as $approval):?>
 <section class="office-panel"><h2>返金額の承認　<?=$e($approval['name_full'])?>（<?=$e($approval['year'])?>年度）</h2>
 <p>返金番号 <?=$e($approval['refund'])?>　入金番号 <?=$e($approval['payment_id'])?>　入金額 <?=number_format((int)$approval['received'])?>円</p>
@@ -72,9 +107,24 @@ $csrf=$auth->csrfToken();
 <?php endforeach;?>
 <label><input required type="checkbox" name="checked" value="1">返金先と返金額 <?=number_format((int)$approval['amount_yen'])?>円を確認しました</label>
 <button class="office-button" name="action" value="approve">返金額を承認する</button>
-</form></section>
+</form>
+<?php foreach($approval['history'] as $past):?>
+<p>前回の返金番号 <?=$e($past['refund_id'])?>　訂正前 <?=number_format((int)$past['amount_yen'])?>円</p>
+<p>差し戻した理由　<?=$e($past['reason'])?></p><p>訂正の根拠　<?=$e($past['basis'])?></p>
 <?php endforeach;?>
-<?php if(!$listing['items'] && !$listing['pending']):?><p>現在、返金先を確認できるクラブはありません。</p><?php endif;?>
+<details><summary>金額が違うときは事務局に差し戻す</summary>
+<form method="post" class="office-form">
+<input type="hidden" name="_csrf" value="<?=$e($csrf)?>">
+<?php foreach(['refund'=>'refund','payment'=>'payment_id','amount'=>'amount_yen','version'=>'row_version'] as $field=>$key):?>
+<input type="hidden" name="<?=$field?>" value="<?=$e($approval[$key])?>">
+<?php endforeach;?>
+<label class="office-field">差し戻す理由（口座番号は書かないでください）<textarea name="reason" maxlength="500" required></textarea></label>
+<label><input type="checkbox" required name="checked" value="1">返金額を承認せず、訂正を依頼します</label>
+<button class="office-button secondary" name="action" value="return">理由を添えて事務局に戻す</button>
+</form></details>
+</section>
+<?php endforeach;?>
+<?php if(!$listing['items'] && !$listing['pending'] && !$listing['returned'] && !$listing['reviews']):?><p>現在、返金先を確認できるクラブはありません。</p><?php endif;?>
 <?php foreach($listing['items'] as $row):
     $request=$row['request'];
     $show=$view && $view['row']['refund']===$row['refund'];

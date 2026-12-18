@@ -111,7 +111,7 @@ def main():
     review_paths+=['src/Profile/ClubMemberView.php']
     review_paths+=['src/Club/ClubDuties.php','tests/club/club_duties_http.php','tests/auth/seed.php','tests/auth/run_http.php']
     review_paths+=['tests/club/club_readiness_http.php','tests/club/club_refund_http.php','design/phase2/024_club_refund_accounts.sql','src/Club/ClubRefundAccount.php','public/manage/club-refund.php']
-    review_paths+=['design/phase2/025_club_refund_reviews.sql']
+    review_paths+=['design/phase2/025_club_refund_reviews.sql','design/phase2/026_club_refund_followup.sql','src/Mail/ClubReturnNotice.php']
     review_paths+=['tests/auth/review_members_xlsx.php']
     review_paths+=['design/phase2/021_club_identity.sql','scripts/ClubIdentityDatabase.php','scripts/club_identity_database.php','tests/club/identity_database.php','tests/club/club_identity_http.php']
     review_paths+=['src/Auth/StaffInvitations.php','tests/auth/staff_browser.cjs','public/manage/staff-invite.php','public/manage/assets/staff-invite.js',
@@ -191,6 +191,11 @@ def main():
     (context/'site/entry/common/mailer.php').write_text("""<?php
 // 隔離コンテナ専用の受信箱。外部へ送信せず、招待だけ架空の宛先と差出人を確認する。
 function send_mail(...$args): bool {
+    if(str_contains($args[1]??'','クラブ登録の訂正のお願い')){
+        if(str_contains($args[2],'JAF番号')||!str_contains($args[2],'https://jmrc-kinki.com/manage/club-register.php?id=')
+            ||$args[3]['reply_to_email']!=='support@jmrc-kinki.com'||$args[3]['from_email']!=='portal@jmrc-kinki.com'){return false;}
+        return str_starts_with($args[1],'【控え】') ? $args[0]==='support@jmrc-kinki.com' : $args[0]!=='support@jmrc-kinki.com';
+    }
     if (($args[1]??'')!=='JMRC近畿ポータルの担当者登録') { return true; }
     if ($args[0]!=='new-staff@example.invalid' || $args[3]['from_email']!=='system@jmrc-kinki.com'
         || $args[3]['reply_to_email']!=='system@jmrc-kinki.com') { return false; }
@@ -249,6 +254,7 @@ function send_mail(...$args): bool {
         db_sql((ROOT/'design/phase2/024_club_refund_accounts.sql').read_text(encoding='utf-8'))
         db_sql((ROOT/'design/phase2/025_club_refund_reviews.sql').read_text(encoding='utf-8'))
         db_sql((ROOT/'design/phase2/020_club_joining_charges.sql').read_text(encoding='utf-8'))
+        db_sql((ROOT/'design/phase2/026_club_refund_followup.sql').read_text(encoding='utf-8'))
         validate_fee_receipts()
         db_sql((ROOT/'design/phase2/015_license_details.sql').read_text(encoding='utf-8'))
         db_sql((ROOT/'design/phase2/016_license_registered_name.sql').read_text(encoding='utf-8'))
@@ -265,6 +271,8 @@ function send_mail(...$args): bool {
         db_sql("GRANT INSERT,UPDATE ON jmrckinki_auth_lab.portal_editor_drafts TO 'auth_runtime'@'%';GRANT INSERT ON jmrckinki_auth_lab.portal_editor_revisions TO 'auth_runtime'@'%';")
         db_sql("GRANT INSERT,UPDATE (account_cipher,confirmed_at,requested_by,requested_at) ON jmrckinki_auth_lab.portal_club_refund_accounts TO 'auth_runtime'@'%';")
         db_sql("GRANT INSERT ON jmrckinki_auth_lab.portal_club_refund_reviews TO 'auth_runtime'@'%';")
+        for table in ('portal_refund_revisions','portal_refund_shortfalls'):
+            db_sql(f"GRANT INSERT ON jmrckinki_auth_lab.{table} TO 'auth_runtime'@'%';")
         db_sql("GRANT INSERT(payment_id,amount_yen,requested_by,reason),UPDATE(status,paid_at,row_version,confirmed_by) ON jmrckinki_auth_lab.portal_refunds TO 'auth_runtime'@'%';")
         db_sql("GRANT INSERT ON jmrckinki_auth_lab.portal_club_joining_charges TO 'auth_runtime'@'%';")
         db_sql("GRANT INSERT ON jmrckinki_auth_lab.portal_outbox TO 'auth_runtime'@'%';")

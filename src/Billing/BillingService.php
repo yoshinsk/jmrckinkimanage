@@ -10,6 +10,9 @@ require_once __DIR__.'/../Club/ClubDuties.php';
 
 final class BillingService
 {
+    // N63。既存の共通ビューを変更せず、返金後の不足分にも同じ入金確認・逆仕訳を適用する。
+    private const CHARGES='(SELECT invoice_id,invoice_line_id,amount_yen,membership_id,club_year_id FROM portal_invoice_charge_targets
+        UNION ALL SELECT invoice_id,invoice_line_id,amount_yen,NULL,club_year_id FROM portal_refund_shortfalls WHERE invoice_id IS NOT NULL)';
     public function __construct(private readonly PDO $db) {}
 
     /** 年度クラブごとに一件だけ発行。金額は年度・区分のマスターから取得し、仮の金額を採用しない。 */
@@ -183,7 +186,7 @@ final class BillingService
     /** 確定後の記録修正。元行と同額/同対象の逆仕訳だけを追加し、元データや返金を作らない。 */
     public function reverse(int $actor,int $allocation,string $operation,string $reason): array
     {
-        $original=$this->one('SELECT al.*,ch.invoice_id FROM portal_allocations al JOIN portal_invoice_charge_targets ch ON ch.invoice_line_id=al.invoice_line_id WHERE al.id=?',[$allocation]);
+        $original=$this->one('SELECT al.*,ch.invoice_id FROM portal_allocations al JOIN '.self::CHARGES.' ch ON ch.invoice_line_id=al.invoice_line_id WHERE al.id=?',[$allocation]);
         if (!$original) { throw new HttpFailure(404,'対象入金がありません'); }
         return $this->tx(function () use ($actor,$allocation,$operation,$reason,$original): array {
             $ch=$this->lockInvoice((int)$original['invoice_id']);$this->actor($actor);$this->permission($actor,'billing.correct');$this->clubRecorder($actor,$ch,'billing.correct');$this->key($operation);
@@ -242,7 +245,7 @@ final class BillingService
                 $samePair=count($pair)===2&&count(array_unique(array_column($pair,'account_id')))===1;
                 $linked=$samePair&&$this->one('SELECT id FROM portal_allocations WHERE payment_id=? AND invoice_line_id IN (?,?) AND amount_yen>0',[$payment,...$lines]);
                 $outside=$samePair&&$this->one('SELECT id FROM portal_allocations WHERE payment_id=? AND invoice_line_id NOT IN (?,?)',[$payment,...$lines]);
-                if(!$p||(int)$p['account_id']!==(int)$i['account_id']||!$linked||$outside){throw new HttpFailure(409,'同じクラブ・年度・口座の年会費と追加入会金の2請求だけに分けられます');}
+                if(!$p||(int)$p['account_id']!==(int)$i['account_id']||!$linked||$outside||!in_array($ch['invoice_line_id'],$lines,true)){throw new HttpFailure(409,'同じクラブ・年度・口座の年会費と追加入会金の2請求だけに分けられます');}
             }elseif(!$p || (int)$p['account_id']!==(int)$i['account_id'] || !$this->one('SELECT id FROM portal_allocations WHERE payment_id=? AND invoice_line_id=? AND amount_yen>0',[$payment,$ch['invoice_line_id']])) { throw new HttpFailure(409,'元の請求への再充当のみ可能です'); }
             $old=$this->one('SELECT * FROM portal_allocations WHERE operation_key=?',[$operation]);
             if ($old) {
@@ -250,7 +253,9 @@ final class BillingService
                 return $this->invoice($invoice);
             }
             $used=$this->one('SELECT COALESCE(SUM(amount_yen),0) AS amount FROM portal_allocations WHERE payment_id=?',[$payment]);
-            if ($amount<=0 || $amount>(int)$p['amount_yen']-(int)$used['amount'] || $amount>$i['balance_yen'] || !in_array($i['status'],['issued','finalized'],true)) { throw new HttpFailure(422,'未充当残と請求残額の範囲で指定してください'); }
+            // 返金済み・処理中の金額を別の請求に分割しない。元の請求の逆仕訳・復元は従来どおり。
+            $reserved=$this->one("SELECT COALESCE(SUM(amount_yen),0) AS amount FROM portal_refunds WHERE payment_id=? AND status<>'rejected'",[$payment]);
+            if ($amount<=0 || $amount>(int)$p['amount_yen']-(int)$used['amount']-($split?(int)$reserved['amount']:0) || $amount>$i['balance_yen'] || !in_array($i['status'],['issued','finalized'],true)) { throw new HttpFailure(422,'未充当残と請求残額の範囲で指定してください'); }
             $this->run('INSERT INTO portal_allocations(payment_id,invoice_line_id,amount_yen,operation_key,created_by) VALUES (?,?,?,?,?)',[$payment,$ch['invoice_line_id'],$amount,$operation,$actor]);
             $this->synchronize($ch['membership_id']===null?null:(int)$ch['membership_id'],$invoice);$this->record($actor,$split?'PAYMENT_SPLIT':'PAYMENT_REALLOCATED',$ch,$operation);
             return $this->invoice($invoice);
@@ -260,7 +265,7 @@ final class BillingService
     /** サービス内のロック順は会員→請求→充当。必要額は発行時点のchargeから取得。 */
     private function lockInvoice(int $id): array
     {
-        $ch=$this->one('SELECT * FROM portal_invoice_charge_targets WHERE invoice_id=?',[$id]);
+        $ch=$this->one('SELECT * FROM '.self::CHARGES.' AS targets WHERE invoice_id=?',[$id]);
         if (!$ch) { throw new HttpFailure(404,'会費請求がありません'); }
         if ($ch['club_year_id']!==null) { $this->one('SELECT id FROM portal_club_years WHERE id=? FOR UPDATE',[$ch['club_year_id']]); }
         else { $this->member((int)$ch['membership_id']); }
@@ -277,7 +282,7 @@ final class BillingService
         $row=$this->one("SELECT i.*,ch.membership_id,ch.club_year_id,ch.invoice_line_id,ch.amount_yen,
             COALESCE((SELECT SUM(al.amount_yen) FROM portal_allocations al JOIN portal_payments p ON p.id=al.payment_id
                 WHERE al.invoice_line_id=ch.invoice_line_id AND p.status='confirmed'),0) AS paid_yen
-            FROM portal_invoices i JOIN portal_invoice_charge_targets ch ON ch.invoice_id=i.id WHERE i.id=?",[$id]);
+            FROM portal_invoices i JOIN ".self::CHARGES." ch ON ch.invoice_id=i.id WHERE i.id=?",[$id]);
         if (!$row) { throw new HttpFailure(404,'会費請求がありません'); }
         // N32: 用途別に発行時保存したURLを返す。現在の口座URLで過去請求を補完しない。
         if($row['payment_url_snapshot']!==null&&!$this->validPaymentUrl($row['payment_url_snapshot'])){$row['payment_url_snapshot']=null;}

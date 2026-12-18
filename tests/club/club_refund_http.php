@@ -57,6 +57,34 @@ declare(strict_types=1);
     check('N54 返金後は閲覧と再入力も停止',$post($office,'view')['status']===403&&$post($rep,'confirm',$data)['status']===403&&$rep->request($url)['status']===403);
     check('N55 監査に口座を書かない',(int)$db->query("SELECT count(*) FROM portal_audit_events WHERE entity_type='club_refund' AND changes_redacted LIKE '%0044444%'")->fetchColumn()===0);
     check('N60 返金済みの分を再申請できない',$propose($office,8501)===422);
+    // N63は実際に返金が完了した明細だけ。元の請求と別に不足分を計上し、入金で保留を解く。
+    $assess=['shortage'=>'300','checked'=>'1'];
+    check('N63 事務局以外・超過は拒否',$post($finance,'assess',$assess)['status']===403&&$post($office,'assess',['shortage'=>'501']+$assess)['status']===422);
+    check('N63 不足分だけを一度請求',$post($office,'assess',$assess)['status']===303&&$post($office,'assess',$assess)['status']===409);
+    $charge=(int)$db->query("SELECT invoice_id FROM portal_refund_shortfalls WHERE refund_id=$id")->fetchColumn();
+    check('N63 保留・請求額と一部入金',billState($rep,$charge)['balance_yen']===300&&clubRead($rep,$cyId)['eligibility']['refund_hold']
+        &&billPost($finance,'confirm',$charge,['amount'=>100,'reference'=>'DEF-1'])['status']===200&&clubRead($rep,$cyId)['eligibility']['refund_hold']);
+    check('N63 不足分の満額入金と元の請求の保持',billPost($finance,'confirm',$charge,['amount'=>200,'reference'=>'DEF-2'])['status']===200
+        &&!clubRead($rep,$cyId)['eligibility']['refund_hold']&&billState($rep,$invoice)['balance_yen']===0);
+    // N62で同じ入金を使う次の申請を戻し、理由と訂正前後を確認する。
+    $db->exec("INSERT INTO portal_user_role_grants(user_id,role_id,scope_type,status,valid_from,granted_by,approved_by)
+        VALUES(3,4,'global','active',UTC_TIMESTAMP()-INTERVAL 1 DAY,1,1)");
+    $grant=(int)$db->lastInsertId();
+    check('N62 新規申請',$propose($office,'800')===303);
+    $first=(int)$db->query("SELECT id FROM portal_refunds WHERE payment_id=$payment AND status='requested'")->fetchColumn();
+    $args=['refund'=>$first,'amount'=>'800']+$approval;
+    check('N62 理由なしと本人の差し戻しを拒否',$post($other,'return',$args)['status']===422&&$post($office,'return',['reason'=>'違う']+$args)['status']===403);
+    check('N62 申請を戻し再承認前の処理を禁止',$post($other,'return',['reason'=>'明細ＡⅢ']+$args)['status']===303
+        &&$post($other,'approve',$args)['status']>=400&&$post($office,'paid',$args)['status']>=400&&$propose($office,700)===409);
+    $correction=['amount'=>'700','version'=>'2','basis'=>'入金伝票を確認']+$args;
+    check('N62 承認者の直接訂正と根拠なしを拒否',$post($other,'correct',$correction)['status']===403&&$post($office,'correct',['basis'=>'']+$correction)['status']===422);
+    check('N62 事務局の再提出は一度だけ',$post($office,'correct',$correction)['status']===303&&$post($office,'correct',$correction)['status']===409);
+    $next=(int)$db->query("SELECT successor_id FROM portal_refund_revisions WHERE refund_id=$first AND step='correct'")->fetchColumn();
+    $page=$other->request($url)['body'];
+    check('N62 訂正履歴と再承認',str_contains($page,'明細AⅢ')&&str_contains($page,'入金伝票を確認')&&str_contains($page,'訂正前 800円')
+        &&$post($office,'paid',['refund'=>$next]+$args)['status']===403
+        &&$post($other,'approve',['refund'=>$next,'amount'=>'700']+$approval)['status']===303);
+    $db->exec("DELETE FROM portal_user_role_grants WHERE id=$grant;UPDATE portal_refunds SET status='rejected' WHERE id=$next");
     // 既存の入金に充当せずに二度目の振込を再現する。
     $db->exec("INSERT INTO portal_payments(account_id,source_type,source_key,received_at,amount_yen,payer_name_cipher,status,confirmed_by,confirmed_at)
         SELECT account_id,source_type,'fixture-duplicate',received_at,amount_yen,payer_name_cipher,status,confirmed_by,confirmed_at FROM portal_payments WHERE id=$payment");

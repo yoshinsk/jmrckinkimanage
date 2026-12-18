@@ -29,13 +29,18 @@ final class ClubOperations
     /** 暗号文を返さず、請求発行時の口座案内・申請者ID・残額・最新資格を読み出す。GETでは業務更新しない。 */
     public function read(int $actor,int $intake,string $charge='annual'):array
     {
-        if(!in_array($charge,['annual','joining'],true)){throw new HttpFailure(422,'年会費または追加の入会金を選択してください');}
+        if(!in_array($charge,['annual','joining'],true)&&!preg_match('/^refund-[1-9][0-9]*$/D',$charge)){throw new HttpFailure(422,'年会費または追加の入会金を選択してください');}
         $caps=$this->capabilities($actor);$r=$this->one("SELECT i.id,i.year,i.applicant_user_id,i.annual_yen,i.joining_yen,i.registration_kind,i.jaf_kind,i.membership_kind,i.club_year_id,cy.club_id,cy.display_code,cy.status,cy.name_full,cy.name_short,y.source_mode FROM portal_club_intakes i JOIN portal_club_years cy ON cy.id=i.club_year_id JOIN portal_years y ON y.year=i.year WHERE i.id=? AND i.review_state='linked'",[$intake])?:throw new HttpFailure(404,'事務局の照合が完了したクラブ申請がありません');
         if(!$caps['staff']){(new ClubService($this->db))->requireAccess($actor,(int)$r['club_id']);}
         $base=$this->one('SELECT invoice_id FROM portal_club_charges WHERE club_year_id=?',[$r['club_year_id']]);
         $joining=$this->one('SELECT invoice_id FROM portal_club_joining_charges WHERE club_year_id=?',[$r['club_year_id']]);$invoices=[];
         foreach(['annual'=>$base,'joining'=>$joining] as $kind=>$target){if($target){$invoices[$kind]=(new BillingService($this->db))->read($actor,(int)$target['invoice_id']);}}
         if($charge==='joining'&&!$joining){throw new HttpFailure(404,'追加の入会金請求はまだありません');}
+        // URLの請求番号を信用せず、確認済みの年度クラブに結び付く不足分だけを開く。
+        foreach($this->run('SELECT refund_id,invoice_id FROM portal_refund_shortfalls WHERE club_year_id=? AND invoice_id IS NOT NULL',[$r['club_year_id']]) as $sf){
+            $invoices['refund-'.$sf['refund_id']]=(new BillingService($this->db))->read($actor,(int)$sf['invoice_id']);
+        }
+        if(str_starts_with($charge,'refund-')&&!isset($invoices[$charge])){throw new HttpFailure(404,'不足分の請求がありません。');}
         $invoice=$invoices[$charge]??null;
         $state=(new ClubEligibility($this->db))->evaluate((int)$r['club_year_id']);$guide=['ready'=>false,'details'=>null,'notice'=>'振込先は請求の発行後に表示します。'];
         if($invoice){$bank=$this->one('SELECT account_id,account_snapshot_cipher FROM portal_invoices WHERE id=?',[$invoice['id']]);$guide=$this->guide($bank);}
@@ -44,7 +49,7 @@ final class ClubOperations
         $payments=$invoice?$this->run("SELECT DISTINCT p.id,p.amount_yen,p.received_at,p.confirmed_at,p.source_key,COALESCE((SELECT SUM(a.amount_yen) FROM portal_allocations a WHERE a.payment_id=p.id),0) AS allocated_yen FROM portal_payments p JOIN portal_allocations al ON al.payment_id=p.id WHERE al.invoice_line_id=? ORDER BY p.id",[$invoice['invoice_line_id']])->fetchAll(PDO::FETCH_ASSOC):[];
         foreach($payments as &$p){$p['unallocated_yen']=(int)$p['amount_yen']-(int)$p['allocated_yen'];}unset($p);
         $splitPayments=[];
-        if($caps['correct']&&count($invoices)===2&&(int)$invoices['annual']['account_id']===(int)$invoices['joining']['account_id']){
+        if($caps['correct']&&isset($invoices['annual'],$invoices['joining']) && !str_starts_with($charge,'refund-')&&(int)$invoices['annual']['account_id']===(int)$invoices['joining']['account_id']){
             $lines=[(int)$invoices['annual']['invoice_line_id'],(int)$invoices['joining']['invoice_line_id']];
             $splitPayments=$this->run("SELECT DISTINCT p.id,p.source_key,p.amount_yen-COALESCE((SELECT SUM(a.amount_yen) FROM portal_allocations a WHERE a.payment_id=p.id),0) AS unallocated_yen FROM portal_payments p JOIN portal_allocations a ON a.payment_id=p.id WHERE a.invoice_line_id IN (?,?) AND a.amount_yen>0 AND p.status='confirmed' AND p.account_id=? AND NOT EXISTS(SELECT 1 FROM portal_allocations x WHERE x.payment_id=p.id AND x.invoice_line_id NOT IN (?,?))",[$lines[0],$lines[1],$invoices['annual']['account_id'],$lines[0],$lines[1]])->fetchAll(PDO::FETCH_ASSOC);
             $splitPayments=array_values(array_filter($splitPayments,static fn($p)=>(int)$p['unallocated_yen']>0));

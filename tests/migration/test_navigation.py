@@ -10,7 +10,8 @@ class NavigationTest(unittest.TestCase):
     def test_actual_header_links_and_brand(self):
         source=ROOT.parent/'jmrckinki/httpdocs/entry/common/header.php';before=source.read_bytes();after=nav.transform(before)
         self.assertEqual(after.count(nav.BRAND),1)
-        restored=after.replace(nav.BRAND,nav.OLD_BRAND)
+        self.assertEqual(after.count(nav.PORTAL_BUTTON),1)
+        restored=after.replace(nav.BRAND,nav.OLD_BRAND).replace(nav.PORTAL_BUTTON,b'')
         for old,new in nav.LINKS.items():restored=restored.replace(b'href="'+new.encode()+b'"',b'href="'+old.encode()+b'"')
         self.assertEqual(after.count(nav.REGISTRATION_LINK),1)
         self.assertEqual(restored,before.replace(nav.MOBILE_REGISTRATION,b''));self.assertEqual(nav.transform(after),after);self.assertEqual(source.read_bytes(),before)
@@ -18,10 +19,11 @@ class NavigationTest(unittest.TestCase):
     def test_unknown_header_structure_is_rejected(self):
         with self.assertRaises(RuntimeError):nav.transform(b'<?php // changed navigation')
 
-    def test_club_registration_only_renames_heading(self):
+    def test_club_registration_heading_and_home(self):
         before=(ROOT.parent/'jmrckinki/httpdocs/entry/clubregist.php').read_bytes()
         after=nav.transform_club_registration(before)
-        self.assertEqual(after,before.replace('主催クラブ登録</h1>'.encode(),'クラブ登録</h1>'.encode()))
+        self.assertEqual(after.count(nav.HOME),1)
+        self.assertEqual(after.replace(nav.HOME,b''),before.replace('主催クラブ登録</h1>'.encode(),'クラブ登録</h1>'.encode()))
         self.assertIn('>クラブ登録</h1>'.encode(),after)
         self.assertEqual(nav.transform_club_registration(after),after)
         with self.assertRaises(RuntimeError):nav.transform_club_registration(b'<h1>unknown</h1>')

@@ -29,6 +29,12 @@ MOBILE_REGISTRATION = '''          <?php if (!$loggedIn): ?>
 REGISTRATION_LINK = b'href="<?=h($BASE)?>regist.php"'
 
 
+# 元のブランドリンクを残し、スマートフォンでも行き先が読めるボタンをメニューに置く。
+MENU = b'<div class="collapse navbar-collapse" id="mainNav">'
+PORTAL_BUTTON = '<a class="btn btn-outline-light my-2 me-xl-2 text-nowrap" href="/manage/">ポータルへ戻る</a>'.encode()
+HOME = '<p class="text-center mt-4"><a href="http://jmrc-kinki.net/">JMRC近畿ホームページ</a></p>'.encode()
+
+
 def transform(content):
     """想定したPC/スマートフォン2箇所以外の変更や、不完全な先行編集を受け入れない。"""
     result=content
@@ -45,6 +51,10 @@ def transform(content):
     result=result.replace(MOBILE_REGISTRATION,b'')
     if result.count(REGISTRATION_LINK)!=1 or b"nav_active(['regist.php','/regist.php'])" not in result:
         raise RuntimeError('Expected a single shared registration link')
+    if result.count(MENU)!=1 or result.count(PORTAL_BUTTON)>1:
+        raise RuntimeError('Unexpected portal button placement')
+    if PORTAL_BUTTON not in result:
+        result=result.replace(MENU,MENU+PORTAL_BUTTON)
     return result.replace(OLD_BRAND, BRAND)
 
 
@@ -58,11 +68,16 @@ def transform_index(content):
 
 
 def transform_club_registration(content):
-    """クラブ用アカウントの見出しだけを変更し、登録区分と送信処理を保持する。"""
+    """クラブ用アカウントの見出しと公式サイトの案内を変更し、登録区分と送信処理を保持する。"""
     old = '<h1 class="h4 mb-3">主催クラブ登録</h1>'.encode()
     new = '<h1 class="h4 mb-3">クラブ登録</h1>'.encode()
     if content.count(old) + content.count(new) != 1:
         raise RuntimeError('Unexpected club registration heading')
+    footer=b"<?php require __DIR__.'/common/footer.php'; ?>"
+    if content.count(footer)!=1 or content.count(HOME)>1:
+        raise RuntimeError('Unexpected club registration footer')
+    if HOME not in content:
+        content=content.replace(footer,HOME+footer)
     return content.replace(old, new)
 
 

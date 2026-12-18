@@ -35,6 +35,9 @@ async function verify(engine, device) {
       await page.locator('#mainNav.show').waitFor();
       const registration=nav.getByRole('link',{name:'エントラント登録',exact:true});
       assert.equal(await registration.count(),1,name);
+      const back=nav.getByRole('link',{name:'ポータルへ戻る',exact:true});
+      assert(await back.isVisible() && await back.getAttribute('href')==='/manage/');
+      if(name==='clubregist')assert.equal(await page.getByRole('link',{name:'JMRC近畿ホームページ'}).getAttribute('href'),'http://jmrc-kinki.net/');
       assert.equal(await registration.getAttribute('href'),'/entry/regist.php');
       assert(await nav.locator('a[href="/practice/"]').first().isVisible());
       assert(await nav.getByRole('link',{name:'サインイン',exact:true}).isVisible());

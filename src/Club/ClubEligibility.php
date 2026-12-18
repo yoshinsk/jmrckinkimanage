@@ -25,9 +25,15 @@ final class ClubEligibility
         $renewal=(new ClubRenewalPayment($this->db))->evaluate($id,$at);
         $paid=$paid&&$renewal['joining_paid']&&!$renewal['renewal_review_required'];
         $approved=$r['approval']==='approved';
+        // 返金だけでは停止しない。承認済みの資格を保ち、未承認のまま不足があるときは新規承認を待つ。
+        $s=$this->db->prepare("SELECT COUNT(*) FROM portal_refund_shortfalls s JOIN portal_invoices i ON i.id=s.invoice_id
+            WHERE s.club_year_id=? AND i.status='issued'");
+        $s->execute([$id]);
+        $hold=(int)$s->fetchColumn()>0;
+        if($hold&&!$approved){$paid=false;}
         $ready=$paid && $approved && $r['status']==='approved' && (int)$r['enabled']===1 && in_array($r['source_mode'],['shadow','portal'],true);
         $time=($at??new DateTimeImmutable('now',new DateTimeZone('UTC')))->setTimezone(new DateTimeZone('UTC'))->format('Y-m-d H:i:s.u');
-        return ['club_year_id'=>$id,'paid'=>$paid,'approved'=>$approved,'ready'=>$ready,
+        return ['club_year_id'=>$id,'paid'=>$paid,'refund_hold'=>$hold,'approved'=>$approved,'ready'=>$ready,
             'active'=>$ready && $r['source_mode']==='portal' && $r['valid_from']<=$time && $time<$r['valid_until'],'valid_from'=>$r['valid_from'],'valid_until'=>$r['valid_until']]+$renewal;
     }
 }

@@ -3,6 +3,7 @@
 // 機能: 事前確認なしのクラブ申請、更新候補、暗号化した正式入力、申請後の事務局照合と料金確認をスマートフォンで提供する。
 declare(strict_types=1);
 require_once __DIR__.'/_bootstrap.php';
+require_once dirname($authBootstrap).'/Mail/ClubReturnNotice.php';
 use Jmrc\Auth\HttpFailure;
 use Jmrc\Club\ClubIntakeService;
 use Jmrc\Club\ClubIntakePolicy;
@@ -26,7 +27,23 @@ if($_SERVER['REQUEST_METHOD']==='POST'){
         $out=$service->submit($user['id'],$number($_POST,'year'),$_POST,$text($_POST,'request_key'));
     }
     elseif($action==='update'){$out=$service->update($user['id'],$number($_POST,'id'),$number($_POST,'row_version'),$_POST);}
-    elseif($action==='return'){$out=$service->returnForCorrection($user['id'],$number($_POST,'id'),$number($_POST,'row_version'),$text($_POST,'reason'));}
+    elseif($action==='return'){
+        $out=$service->returnForCorrection($user['id'],$number($_POST,'id'),$number($_POST,'row_version'),$text($_POST,'reason'));
+        // コミット済みの新しい差し戻しだけを対象とし、再読込・二重送信では配送しない。
+        if(($config['club_return_mail_enabled']??false)===true){
+            $transport=static function($to,$subject,$body,$options):bool{
+                global $config;
+                $saved=$config;
+                try{
+                    $config=require dirname(__DIR__).'/entry/common/config.php';
+                    require_once dirname(__DIR__).'/entry/common/mailer.php';
+                    $options['reply_to_email']='support@jmrc-kinki.com';
+                    return send_mail($to,$subject,$body,$options);
+                }finally{$config=$saved;}
+            };
+            $out['mail_status']=(new \Jmrc\Mail\ClubReturnNotice($db))->notify($user['id'],$out,new \Jmrc\Mail\PortalMailer($transport,true));
+        }
+    }
     elseif(in_array($action,['close_review','reopen_review'],true)){
         if(($_POST['confirmed']??'')!=='1'){throw new HttpFailure(422,'年度全体の訂正再申請を終了する確認が必要です');}
         $out=$action==='close_review'?$closure->close($user['id'],$number($_POST,'year'),$text($_POST,'reason')):$closure->reopen($user['id'],$number($_POST,'year'),$text($_POST,'reason'));
@@ -44,13 +61,14 @@ if($_SERVER['REQUEST_METHOD']==='POST'){
     }else{throw new HttpFailure(422,'操作を選択してください');}
     if($out!==null){if($json){header('Content-Type: application/json; charset=utf-8');echo json_encode($out,JSON_UNESCAPED_UNICODE|JSON_THROW_ON_ERROR);exit;}
         // 成功した本人操作だけをセッションへ保存する。GETの文字列では完了表示を作らない。
-        if(in_array($action,['submit','update'],true)){$_SESSION['club_intake_notice']=['id'=>(int)$out['id'],'action'=>$action];}
+        if(in_array($action,['submit','update','link','return'],true)){$_SESSION['club_intake_notice']=['id'=>(int)$out['id'],'action'=>$action,'version'=>(int)$out['row_version'],'actor'=>$user['id']];}
         header('Location: /manage/club-register.php?id='.$out['id'],true,303);exit;}
 }elseif($_SERVER['REQUEST_METHOD']!=='GET'){throw new HttpFailure(405,'POST required');}
 $query=$text($_GET,'q');$candidates=$service->candidates($user['id'],$query);
 if(isset($_GET['id'])){$record=$service->read($user['id'],$number($_GET,'id'));if(!$values){$values=$record['data'];$values['year']=$record['year'];}}
 $notice=null;
-if(!$json&&$record&&isset($_SESSION['club_intake_notice'])&&(int)$_SESSION['club_intake_notice']['id']===(int)$record['id']){$notice=$_SESSION['club_intake_notice'];unset($_SESSION['club_intake_notice']);}
+if(!$json&&$record&&isset($_SESSION['club_intake_notice'])&&(int)$_SESSION['club_intake_notice']['id']===(int)$record['id']){$saved=$_SESSION['club_intake_notice'];unset($_SESSION['club_intake_notice']);
+    if(($saved['actor']??null)===$user['id']&&($saved['version']??null)===(int)$record['row_version']){$notice=$saved;}}
 $years=$db->query('SELECT * FROM portal_years ORDER BY year DESC')->fetchAll();$year=(int)($values['year']??($years[0]['year']??2027));$selected=null;foreach($years as $y){if((int)$y['year']===$year){$selected=$y;}}
 // 受付状況と開始予定は同じ時刻で判定し、締切後に過去の開始予定を表示しない。
 $now=new DateTimeImmutable('now',new DateTimeZone('UTC'));
@@ -72,7 +90,17 @@ header('Content-Type: text/html; charset=utf-8');
 <!doctype html><html lang="ja"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>クラブ登録の申請</title><script src="/manage/assets/input-normalization.js" defer></script><script src="/manage/assets/club-intake.js?v=20261216b" defer></script><link rel="stylesheet" href="/manage/assets/dashboard.css"><link rel="stylesheet" href="/manage/assets/office.css"><link rel="stylesheet" href="/manage/assets/operation-help.css"><script src="/manage/assets/operation-help.js?v=20261216b" defer></script></head>
 <body class="office-page"><a class="skip-link" href="#main">本文へ移動</a><header class="portal-header"><div class="portal-container portal-header-inner"><a class="portal-brand" href="/manage/">JMRC近畿ポータル</a><span class="account-email"><?=$e($user['email'])?></span></div></header>
 <main id="main" class="portal-container" tabindex="-1"><h1>クラブ登録の申請</h1>
-<?php if($notice):?><section class="office-panel" role="status" aria-labelledby="submitted-title"><h2 id="submitted-title"><?=$notice['action']==='submit'?'申請を提出しました。事務局の確認待ちです。':'訂正した申請を保存しました。事務局の確認待ちです。'?></h2><p>申請番号 <strong><?=$e($record['id'])?></strong> をメモしてください。次は事務局が内容を確認します。同じ申請を新しく作り直す必要はありません。請求・入金確認・年度承認はまだ完了していません。</p></section><?php endif;?>
+<?php if($notice&&in_array($notice['action'],['link','return'],true)):?>
+<section class="office-panel office-success" role="status">
+<?php if($notice['action']==='link'):?>
+<h2>年度登録に接続しました。</h2>
+<p>申請番号 <?=$e($record['id'])?>　<?=$e($record['data']['club_name'])?>（<?=$e($year)?>年度）</p>
+<p>照合は完了しました。次は<a href="/manage/club-finance.php?intake=<?=$e($record['id'])?>">会費の請求状況を確認してください</a>。年度承認は別の手続きです。</p>
+<?php else:?>
+<h2>申請番号 <?=$e($record['id'])?> を差し戻しました。</h2>
+<p>理由は申請者の画面に表示されます。下の「申請状況」でメールの送信結果を確認してください。</p>
+<?php endif;?></section>
+<?php elseif($notice):?><section class="office-panel office-success" role="status" aria-labelledby="submitted-title"><h2 id="submitted-title"><?=$notice['action']==='submit'?'申請を提出しました。事務局の確認待ちです。':'訂正した申請を保存しました。事務局の確認待ちです。'?></h2><p>申請番号 <strong><?=$e($record['id'])?></strong> をメモしてください。次は事務局が内容を確認します。同じ申請を新しく作り直す必要はありません。請求・入金確認・年度承認はまだ完了していません。</p></section><?php endif;?>
 <section class="office-panel" aria-labelledby="intake-period-title">
 <h2 id="intake-period-title">登録方法ごとの受付状況</h2>
 <p>新規入会・再加入：<?=$open?'提出できます':'現在は提出できません'?>。</p>
@@ -95,7 +123,8 @@ header('Content-Type: text/html; charset=utf-8');
 <?php if($reuse):?><p class="portal-notice" role="status">このアカウントの既存クラブ情報を入力欄へ反映しました。JAF番号・区分・登録方法を確認し、空欄の追加項目を入力してください。既存の代表者連絡先：<?=$e($reuse['rep_contact_reference'])?>。申請や権限の付与はまだ行っていません。</p><?php elseif(($_GET['reuse']??'')==='entry'):?><p class="portal-notice" role="status">このアカウントに紐づく有効な旧クラブ情報はありません。新規入力できます。</p><?php endif;?>
 <?php if($quote):?><section class="office-panel"><h2>選択した区分の会費</h2><p>年会費 <?=number_format($quote['annual_yen'])?>円 ＋ 入会金 <?=number_format($quote['joining_yen'])?>円 ＝ 合計 <?=number_format($quote['total_yen'])?>円</p><p>料金確認だけでは申請・請求・入金記録は作成されません。</p></section><?php endif;?>
 <?php if($record):?><section class="office-panel"><h2>申請状況</h2><p>申請番号 <?=$e($record['id'])?> ／ <?=$e(['submitted'=>'提出済み','renewal_review'=>'更新：事務局の照合待ち','returned'=>'差し戻し：訂正して再申請してください','linked'=>'年度登録へ接続済み'][$record['review_state']])?></p><p>年会費 <?=number_format((int)$record['annual_yen'])?>円・入会金 <?=number_format((int)$record['joining_yen'])?>円・合計 <?=number_format($record['total_yen'])?>円</p>
-<?php if($record['review_state']==='returned'):?><p class="portal-notice">訂正のお願い：<?=$e($record['data']['return_reason']??'')?></p><?php endif;?>
+<?php if($record['review_state']==='returned'):?><p class="portal-notice">訂正のお願い：<?=$e($record['data']['return_reason']??'')?></p>
+<?php if($office):?><p class="portal-notice" role="status">差し戻しメール　<?=$e((new \Jmrc\Mail\ClubReturnNotice($db))->status($record))?></p><?php endif;?><?php endif;?>
 <?php $awaitingJaf=($record['data']['jaf_number']??null)==='';if($awaitingJaf):?>
 <p class="portal-notice">JAF登録番号の確認待ちです。事務局がJAFに問い合わせ、番号を確認してから年度登録に進みます。</p>
 <?php endif;?>
@@ -131,9 +160,32 @@ foreach($groups as $group=>$labels):?><fieldset><legend><?=$e($group)?></legend>
 </div>
 <?php endif;?>
 <div class="office-submit"><button class="office-button secondary" name="action" value="quote" formnovalidate>会費だけ確認する</button><button class="office-button" name="action" value="<?=$record?'update':'submit'?>" <?=!($record?$reviewOpen:$open)||($record&&$record['review_state']==='linked')?'disabled':''?>><?=$record?($record['review_state']==='returned'?'訂正して再申請する':'申請内容を訂正する'):'申請を提出する'?></button></div></form></section>
-<?php if($office&&$record&&in_array($record['review_state'],['submitted','renewal_review'],true)):?><section class="office-panel"><h2>申請の差し戻し</h2><p>番号や区分が誤っている場合は、理由を記載して差し戻します。申請者が訂正して再申請するまで、年度登録へ接続できません。</p><form method="post" class="office-form" aria-label="申請の差し戻し"><?php $hidden('return');?><div class="office-field office-wide"><label for="return-reason">訂正してほしい項目と理由</label><textarea id="return-reason" name="reason" required maxlength="2000"></textarea></div><div class="office-submit"><button class="office-button secondary" <?=$reviewOpen?'':'disabled'?>>理由を添えて差し戻す</button></div></form></section><?php endif;?>
-<?php if($office&&$record&&$record['review_state']!=='linked'):?><section class="office-panel"><h2>提出後の事務局照合</h2><p>更新・再加入は旧台帳または2026年度名簿の候補を選択します。名簿にだけあるクラブは、事務局が番号・申請者を照合した後にポータルへ接続します。旧台帳は変更しません。番号が空欄のときは、JAFから回答が届いてから、下の欄にその番号を入力してください。仮の番号は使わないでください。これは入金後の年度承認とは別の、登録情報の接続です。</p>
-<form method="post" class="office-form"><?php $hidden('link');?><div class="office-field office-wide"><label for="target-ref">照合した既存クラブ（新規は未選択）</label><select id="target-ref" name="target_ref"><option value="">新規クラブ</option><?php foreach($candidates as $c):?><option value="<?=$e($c['ref'])?>" <?=($record['data']['candidate_ref']??'')===$c['ref']?'selected':''?>><?=$e($c['name'].' ／ '.$c['short_name'].' ／ '.$c['code'])?></option><?php endforeach;?></select></div><div class="office-field"><label for="fixed-code">JAFが決めた登録番号（5桁）</label><input id="fixed-code" name="fixed_code" inputmode="numeric" maxlength="5" pattern="[0-9]{5}" <?=$awaitingJaf?'required':''?>></div><div class="office-field office-wide"><label><input type="checkbox" name="checked" value="1" required>申請者・クラブ・区分・登録履歴・コードを照合しました<?php if(($record['data']['jaf_kind']??'')!=='business'):?>。JAFの登録・更新が完了していることも確認しました<?php endif;?></label></div><div class="office-submit"><button class="office-button" <?=$reviewOpen?'':'disabled'?>>照合結果を年度登録へ接続する</button></div></form></section><?php endif;?>
+<?php if($office&&$record&&in_array($record['review_state'],['submitted','renewal_review'],true)):?><section class="office-panel"><h2>申請の差し戻し</h2><p>番号や区分が誤っている場合は、理由を記載して差し戻します。申請者が訂正して再申請するまで、年度登録へ接続できません。<?=($config['club_return_mail_enabled']??false)===true?'申請者の登録メールに確認の案内を送り、support@jmrc-kinki.com に控えを送ります。理由はメールに載せません。':'メールは自動送信されません。申請者に個別に連絡してください。'?></p><form method="post" class="office-form" aria-label="申請の差し戻し"><?php $hidden('return');?><div class="office-field office-wide"><label for="return-reason">訂正してほしい項目と理由</label><textarea id="return-reason" name="reason" required maxlength="2000"></textarea></div><div class="office-submit"><button class="office-button secondary" <?=$reviewOpen?'':'disabled'?>>理由を添えて差し戻す</button></div></form></section><?php endif;?>
+<?php if($office&&$record&&in_array($record['review_state'],['submitted','renewal_review'],true)):
+// 先頭50件の外も番号・名称で検索する。同じ5桁の別クラブは候補に残し、選択は事務局に委ねる。
+$reviewCandidates=array_column($candidates,null,'ref');
+$normalize=static fn($v)=>mb_strtolower(trim(\Jmrc\Input\TextInput::normalize((string)$v)),'UTF-8');
+$matchFields=['jaf_number'=>'candidate_jaf_number','club_name'=>'name','club_short'=>'short_name'];
+foreach(array_keys($matchFields) as $field){
+    $term=$normalize($record['data'][$field]??'');
+    if($term!==''&&mb_strlen($term)<=128){$reviewCandidates+=array_column($service->candidates($user['id'],$term),null,'ref');}
+}
+$matches=[];
+foreach($reviewCandidates as $ref=>$candidate){
+    $reasons=[];
+    if($ref===($record['data']['candidate_ref']??'')){$reasons[]='申請者が選択';}
+    foreach($matchFields as $field=>$column){
+        $term=$normalize($record['data'][$field]??'');
+        if($term!==''&&$term===$normalize($candidate[$column]??'')){
+            $reasons[]=['jaf_number'=>'JAF番号','club_name'=>'名称','club_short'=>'略称'][$field].'一致';
+        }
+    }
+    if($reasons){$matches[$ref]=implode('・',$reasons);}
+}
+?><section class="office-panel"><h2>提出後の事務局照合</h2><p>更新・再加入は旧台帳または2026年度名簿の候補を選択します。名簿にだけあるクラブは、事務局が番号・申請者を照合した後にポータルへ接続します。旧台帳は変更しません。番号が空欄のときは、JAFから回答が届いてから、下の欄にその番号を入力してください。仮の番号は使わないでください。これは入金後の年度承認とは別の、登録情報の接続です。</p>
+<form method="post" class="office-form"><?php $hidden('link');?><div class="office-field office-wide"><label for="target-ref">照合した既存クラブ（新規は未選択）</label><p id="target-hint"><?=count($matches)?>件の候補があります。番号が同じでも別のクラブの場合があります。名称と登録履歴を確かめて選んでください。</p>
+<select id="target-ref" name="target_ref" aria-describedby="target-hint"><option value="">新規クラブ（既存クラブを選ばない）</option>
+<?php foreach(array_keys($matches+$reviewCandidates) as $ref):$c=$reviewCandidates[$ref];?><option value="<?=$e($c['ref'])?>"><?=$e(isset($matches[$ref])?'【'.$matches[$ref].'】 ':'')?><?=$e($c['name'].' ／ '.$c['short_name'].' ／ '.$c['code'])?></option><?php endforeach;?></select></div><div class="office-field"><label for="fixed-code">JAFが決めた登録番号（5桁）</label><input id="fixed-code" name="fixed_code" inputmode="numeric" maxlength="5" pattern="[0-9]{5}" <?=$awaitingJaf?'required':''?>></div><div class="office-field office-wide"><label><input type="checkbox" name="checked" value="1" required>申請者・クラブ・区分・登録履歴・コードを照合しました<?php if(($record['data']['jaf_kind']??'')!=='business'):?>。JAFの登録・更新が完了していることも確認しました<?php endif;?></label></div><div class="office-submit"><button class="office-button" <?=$reviewOpen?'':'disabled'?>>照合結果を年度登録へ接続する</button></div></form></section><?php endif;?>
 <section class="office-panel"><h2 id="club-list-title"><?=$listOffice?'事務局の申請一覧':'自分の申請一覧'?></h2><?php if($staff):?><p><a href="?all=1#club-list-title">事務局：提出済み申請を確認する</a></p><?php endif;?>
 <search><form method="get" action="/manage/club-register.php#club-list-title" class="office-form" aria-labelledby="club-list-title">
 <?php if($listOffice):?><input type="hidden" name="all" value="1"><?php endif;?>
@@ -146,4 +198,4 @@ foreach($groups as $group=>$labels):?><fieldset><legend><?=$e($group)?></legend>
 <nav class="office-actions" aria-label="申請一覧のページ"><a href="?<?=$e(http_build_query($listParams))?>#club-list-title">この条件の先頭へ</a><?php if(count($listing)===100):$last=$listing[array_key_last($listing)];?><a href="?<?=$e(http_build_query($listParams+['before'=>$last['id']]))?>#club-list-title">次の100件を表示する</a><?php endif;?></nav></section>
 <?php if($office):?><section class="office-panel"><h2 id="review-close-title">年度全体の訂正再申請を終了する</h2><p>新規提出の締切後、すべての提出内容を照合したときだけ実行できます。未確認・差し戻し中が1件でも残る年度は終了できません。入金確認・年度承認の終了とは別です。自動では終了・再開しません。事務局は理由を記録して訂正受付だけを再開できます。</p><p><?=$e($year)?>年度：未確認・差し戻し中 <?=number_format($reviewState['pending_count'])?>件 ／ <?=$reviewState['closed']?'終了済み':'未終了'?></p><form method="post" action="/manage/club-register.php" class="office-form" aria-labelledby="review-close-title"><input type="hidden" name="_csrf" value="<?=$csrf?>"><input type="hidden" name="action" value="close_review"><div class="office-field"><label for="close-year">終了する年度</label><select id="close-year" name="year" required><?php foreach($years as $y):?><option value="<?=$e($y['year'])?>" <?=(int)$y['year']===$year?'selected':''?>><?=$e($y['year'])?>年度</option><?php endforeach;?></select></div><div class="office-field office-wide"><label for="close-reason">照合完了を確認した記録・理由（必須）</label><textarea id="close-reason" name="reason" required maxlength="2000"></textarea></div><div class="office-field office-wide"><input id="close-confirmed" type="checkbox" name="confirmed" value="1" required><label for="close-confirmed">選んだ年度全体の訂正再申請を終了します（再開には事務局の理由記録が必要です）</label></div><div class="office-submit"><button type="submit" class="office-button" <?=ClubIntakePolicy::enabled($config)&&!$reviewState['closed']?'':'disabled'?>>選んだ年度の訂正再申請を終了する</button></div></form></section><?php endif;?>
 <?php if($office&&$reviewState['closed']):?><section class="office-panel"><h2 id="review-reopen-title">訂正再申請を再開する</h2><p>終了した年度の訂正受付だけを再開します。新規申請の締切・入金確認・年度資格は変わりません。</p><form method="post" action="/manage/club-register.php" class="office-form" aria-labelledby="review-reopen-title"><input type="hidden" name="_csrf" value="<?=$csrf?>"><input type="hidden" name="action" value="reopen_review"><input type="hidden" name="year" value="<?=$e($year)?>"><div class="office-field office-wide"><label for="reopen-reason">再開する理由（必須）</label><textarea id="reopen-reason" name="reason" required maxlength="2000"></textarea></div><div class="office-field office-wide"><input id="reopen-confirmed" type="checkbox" name="confirmed" value="1" required><label for="reopen-confirmed"><?=$e($year)?>年度の訂正再申請だけを再開します</label></div><div class="office-submit"><button type="submit" class="office-button" <?=ClubIntakePolicy::enabled($config)?'':'disabled'?>>理由を記録して訂正受付を再開する</button></div></form></section><?php endif;?>
-<p><a href="/manage/">マイページへ戻る</a></p></main></body></html>
+<p><a href="/manage/">マイページへ戻る</a></p><p><a href="http://jmrc-kinki.net/">JMRC近畿ホームページ</a></p></main></body></html>

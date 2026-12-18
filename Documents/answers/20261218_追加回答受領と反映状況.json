@@ -28,6 +28,54 @@
       "before_sha256": null,
       "after_sha256": "1d5440ed80ff3fee8540667d7bf4321decb92700684ca4f1ae07ad0d8cbb64ec",
       "semantic_change": true
+    },
+    {
+      "sheet": "ここだけ回答_20261126",
+      "row": 80,
+      "column": 6,
+      "before_sha256": null,
+      "after_sha256": "77db6cd5137750ddd25514401acb048559960a108176994d017631bfe3801a83",
+      "semantic_change": true
+    },
+    {
+      "sheet": "ここだけ回答_20261126",
+      "row": 81,
+      "column": 6,
+      "before_sha256": null,
+      "after_sha256": "24605e766dd81f889c5dbc5a580ff3458e94617e60c754ce172ac6ae05185ce4",
+      "semantic_change": true
+    },
+    {
+      "sheet": "テスト実施結果、連絡",
+      "row": 25,
+      "column": 2,
+      "before_sha256": null,
+      "after_sha256": "c771182d6468d4cd7a1fdc77ba00d4aea0ae45536f0f0d536baaaf6d9fd41167",
+      "semantic_change": true
+    },
+    {
+      "sheet": "テスト実施結果、連絡",
+      "row": 25,
+      "column": 3,
+      "before_sha256": null,
+      "after_sha256": "2cb3090852beada609e6c4413d96c96239f5e234de38049cf4d8e9cfb1de433e",
+      "semantic_change": true
+    },
+    {
+      "sheet": "テスト実施結果、連絡",
+      "row": 26,
+      "column": 2,
+      "before_sha256": null,
+      "after_sha256": "425406a744a396c01501f355fc5589841f24f7c769426eea5916d45c2f44058c",
+      "semantic_change": true
+    },
+    {
+      "sheet": "テスト実施結果、連絡",
+      "row": 26,
+      "column": 3,
+      "before_sha256": null,
+      "after_sha256": "14731cd679cb5233a1afb3fd9d5be904b9982357f7fb977b5d34952ad26cfc5c",
+      "semantic_change": true
     }
   ],
   "new_answers": [
@@ -48,17 +96,35 @@
       "answer": "③で進めてください。",
       "received": true,
       "decision": "回答済み。入金のたびに事務局が内訳を決めます。自動で振り分けません。"
+    },
+    {
+      "id": "N62",
+      "answer": "事務局で対応します。承認者が理由を書いて事務局に戻し、事務局が正しい金額と根拠で申請し直してください。承認者は金額を直接直せないようにしてください。戻した理由と修正前後の金額が記録に残り、再承認されるまで振り込めないようにしてください。",
+      "received": true,
+      "decision": "差し戻しと再申請、本番反映済み。再承認が必要。"
+    },
+    {
+      "id": "N63",
+      "answer": "事務局で対応します。事務局が確認するまではクラブの資格を維持してください。不足が確認できたら事務局が不足分を請求し、支払いが確認できるまでは年度承認を取り消さず、保留としてください。期限までに支払いがなければ、その時点で資格を停止してください。所属する個人会員は、クラブの資格が停止するまではそのまま維持し、停止後はそのクラブへの所属承認や新規登録はできないようにしてください。",
+      "received": true,
+      "decision": "不足確認と請求、承認を維持した保留を本番反映。統一期限と停止処理は保留。"
     }
   ],
   "requirements_documented": [
     "N59〜N61",
-    "F19 確認画面の返金集計"
+    "F19 確認画面の返金集計",
+    "N62・N63",
+    "テスト実施結果、連絡 A22:C26",
+    "クラブ申請の差し戻し連絡"
   ],
   "production_implemented": [
     "N59 返金先の本人確認で名簿の閲覧権限は増えない。画面の案内を更新",
     "N60 本番で返金額の登録・承認を有効化。事務局が入力し、別の承認者が承認。自動送金なし",
     "N61 架空の一部入金の内訳と残額を検算。正式保存は保留",
-    "F19 会計確認画面で返金明細を負数、支出合計には正の額を加算"
+    "F19 会計確認画面で返金明細を負数、支出合計には正の額を加算",
+    "N62 理由付きの差し戻し、金額と根拠の再申請、別人による再承認",
+    "N63 事務局による不足分の請求と入金確認待ち。承認・所属を維持",
+    "テスト実施結果、連絡 19～23、申請者への差し戻しメールと事務局控え"
   ],
   "production_record": "Documents/phase2/20261218_返金額の承認と入金の内訳.md",
   "implementation_backlog": [
@@ -171,11 +237,10 @@
     },
     {
       "ids": [
-        "N62",
         "N63"
       ],
-      "status": "awaiting_answers",
-      "task": "返金額の訂正方法と、返金後に年会費が不足する場合の資格の扱いは回答待ち。"
+      "status": "awaiting_common_deadline",
+      "task": "統一の支払期限は運営側で決定する。期限での資格停止と停止後の新規登録・所属承認の制限は保留。"
     },
     {
       "ids": [
@@ -192,8 +257,7 @@
   "existing_answers_preserved": true,
   "native_values_verified": true,
   "pending_questions": [
-    "N62",
-    "N63",
+    "N63 不足分の統一支払期限",
     "N24及び前回までの未確定事項を継続"
   ],
   "cell_hashes": {
@@ -389,7 +453,11 @@
       "30:1": "670671cd97404156226e507973f2ab8330d3022ca96e0c93bdbdb320c41adcaf",
       "31:1": "59e19706d51d39f66711c2653cd7eb1291c94d9b55eb14bda74ce4dc636d015a",
       "32:1": "35135aaa6cc23891b40cb3f378c53a17a1127210ce60e125ccf03efcfdaec458",
-      "33:1": "624b60c58c9d8bfb6ff1886c2fd605d2adeb6ea4da576068201b6c6958ce93f4"
+      "33:1": "624b60c58c9d8bfb6ff1886c2fd605d2adeb6ea4da576068201b6c6958ce93f4",
+      "25:2": "c771182d6468d4cd7a1fdc77ba00d4aea0ae45536f0f0d536baaaf6d9fd41167",
+      "25:3": "2cb3090852beada609e6c4413d96c96239f5e234de38049cf4d8e9cfb1de433e",
+      "26:2": "425406a744a396c01501f355fc5589841f24f7c769426eea5916d45c2f44058c",
+      "26:3": "14731cd679cb5233a1afb3fd9d5be904b9982357f7fb977b5d34952ad26cfc5c"
     },
     "ここだけ回答_20261126": {
       "1:1": "2c69a50706ffaa27a092c87d9213b685d464521e952e9ac271bc67436c640f47",
@@ -995,7 +1063,9 @@
       "81:4": "7021def081fe66b21e91976391bc7f5c9dbdf122845bbf2a4486671f2b7e382d",
       "81:5": "93133e4b5c78635a8ff6b674f151eb10617581391ce6d7e031b222ac7880cfa6",
       "81:7": "6135975bc87c8559076a8e6be8bcf1748d7ce61685029375482823029344cfb2",
-      "81:8": "8a79dbf478524c427f2d21266be95a6d6f35a3538d3b16cbee22d083bcaed1c2"
+      "81:8": "8a79dbf478524c427f2d21266be95a6d6f35a3538d3b16cbee22d083bcaed1c2",
+      "80:6": "77db6cd5137750ddd25514401acb048559960a108176994d017631bfe3801a83",
+      "81:6": "24605e766dd81f889c5dbc5a580ff3458e94617e60c754ce172ac6ae05185ce4"
     },
     "回答入力": {
       "1:1": "81ef3a25ccb6eaf72fe6e3c5236f4c7cb3b11e1f1cb4009c93a9d176b97d68ce",
@@ -3919,6 +3989,41 @@
       "semantic_change": true
     }
   ],
-  "test_feedback": [],
-  "last_deployment_record": "Documents/phase2/20261218_返金額の登録と承認の有効化.md"
+  "test_feedback": [
+    {
+      "id": "19",
+      "row": 22,
+      "subject": "【戻るボタン】",
+      "implemented": true
+    },
+    {
+      "id": "20",
+      "row": 23,
+      "subject": "【クラブ登録画面】",
+      "implemented": true
+    },
+    {
+      "id": "21",
+      "row": 24,
+      "subject": "【問い合わせ窓口】",
+      "implemented": true
+    },
+    {
+      "id": "22",
+      "row": 25,
+      "subject": "【クラブ登録承認】",
+      "implemented": true
+    },
+    {
+      "id": "23",
+      "row": 26,
+      "subject": "【提出後の事務局照合】",
+      "implemented": true
+    }
+  ],
+  "last_deployment_record": "Documents/phase2/20261218_返金訂正と不足分請求・クラブ申請通知.md",
+  "followup_ranges": [
+    "ここだけ回答_20261126!A80:G81",
+    "テスト実施結果、連絡!A22:F26"
+  ]
 }

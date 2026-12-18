@@ -212,6 +212,9 @@ PROFILES['club-bank-20261217'] = (CLUB_BANK_FILES, CLUB_BANK_FILES)
 # N59～N61。ポータルだけを更新し、エントリーもDB権限も変更しない。
 REFUND_AMOUNT_FILES = ['src/Club/ClubRefundAccount.php', 'src/Operations/AccountingWorkflow.php', 'src/Operations/MaterialsReview.php', 'public/manage/_accounting-workflow.php', 'public/manage/accounting-review.php', 'public/manage/club-refund.php', 'public/manage/index.php']
 PROFILES['club-refund-20261218'] = (REFUND_AMOUNT_FILES, REFUND_AMOUNT_FILES)
+# N62・N63、申請の差し戻し連絡と登録導線。共通の入口とクラブ登録以外のentryは保護する。
+REFUND_FOLLOWUP = ['src/Mail/ClubReturnNotice.php', 'src/Club/ClubRefundAccount.php', 'src/Billing/BillingService.php', 'src/Club/ClubEligibility.php', 'src/Club/ClubOperations.php', 'public/manage/club-refund.php', 'public/manage/club-finance.php', 'public/manage/club-register.php', 'public/manage/preparation.php', 'public/entry/common/header.php', 'public/entry/clubregist.php']
+PROFILES['club-followup-20261218']=(REFUND_FOLLOWUP,REFUND_FOLLOWUP[1:])
 CLUB_ACCOUNT_LINK = ['public/entry/clubregist.php','public/entry/login.php']
 PROFILES['club-account-link-20261214']=(CLUB_ACCOUNT_LINK,CLUB_ACCOUNT_LINK)
 
@@ -306,7 +309,7 @@ class Release:
         require(all(state['flags'][k] is False for k in ['license_self_service_enabled',
                 'insurance_intents_enabled', 'yucho_import_enabled']), 'Held feature enabled')
         require(state['years'] == '2027\tshadow', 'Year source mode changed')
-        if self.profile in ['invite-sender-20261215', 'operation-help-20261215', 'entry-help-20261215', 'portal-contact-20261216', 'club-jaf-20261216', 'club-refund-20261216', 'club-refund-20261217', 'club-bank-20261217', 'club-refund-20261218']:
+        if self.profile in ['invite-sender-20261215', 'operation-help-20261215', 'entry-help-20261215', 'portal-contact-20261216', 'club-jaf-20261216', 'club-refund-20261216', 'club-refund-20261217', 'club-bank-20261217', 'club-refund-20261218', 'club-followup-20261218']:
             require(all(state['flags'][k] is True for k in ['club_intake_enabled','staff_role_requests_enabled',
                     'staff_invitations_enabled']), 'Club or staff settings changed')
             require(not state['flags']['temporary_intake_enabled'] and not state['flags']['license_export_enabled'],
@@ -345,6 +348,8 @@ class Release:
         probe = self.private/('information_cache_'+str(os.getpid())+'.php')
         require(not probe.exists() and not probe.is_symlink(), 'Cache probe path occupied')
         targets = [str(self.target(n)) for n in self.order if n.endswith('.php')]
+        if self.profile=='club-followup-20261218':
+            targets.append(str(self.private/'auth.config.php'))
         code = "<?php $ok=true;foreach(json_decode('"+json.dumps(targets)+"') as $p){$ok=" \
             "(!function_exists('opcache_invalidate') || !opcache_is_script_cached($p) || " \
             "opcache_invalidate($p,true)) && $ok;}if($ok)echo 'INFORMATION_CACHE_OK';"

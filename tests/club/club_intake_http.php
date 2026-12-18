@@ -94,6 +94,11 @@ use Jmrc\Input\TextInput as TextInput;
     check('正式入力の訂正と暗号化履歴',$edit['status']===200&&$r['data']['rep_name']==='訂正AⅠ'&&(int)$db->query('SELECT COUNT(*) FROM portal_club_intake_revisions WHERE intake_id='.$id)->fetchColumn()===1);
     check('古い版の訂正を拒否',$post($owner,array_replace($input,['action'=>'update','id'=>$id,'row_version'=>1]))['status']===409);
     $returned=$post($office,['action'=>'return','id'=>$id,'row_version'=>$r['row_version'],'reason'=>'JAF番号・区分Ａを確認してくださいⅢ']);$rr=json_decode($returned['body'],true);
+    check('差し戻しで登録先と控えを受付、送信結果は事務局だけに表示',($rr['mail_status']??'')==='BOTH'
+        &&str_contains($office->request($path.'?id='.$id)['body'],'メールサーバーが受け付けました')
+        &&!str_contains($owner->request($path.'?id='.$id)['body'],'メールサーバーが受け付けました'));
+    check('同じ版の差し戻しを再送しない',$post($office,['action'=>'return','id'=>$id,'row_version'=>$r['row_version'],'reason'=>'再送'])['status']===409
+        &&(int)$db->query("SELECT COUNT(*) FROM portal_audit_events WHERE entity_id=$id AND action='CLUB_RETURN_MAIL_BOTH'")->fetchColumn()===1);
     check('事務局は理由付きで差し戻す',$returned['status']===200&&$rr['review_state']==='returned'&&$rr['data']['return_reason']==='JAF番号・区分Aを確認してくださいⅢ');
     check('差し戻し中は年度接続を拒否',$post($office,['action'=>'link','id'=>$id,'row_version'=>$rr['row_version'],'fixed_code'=>'99990','checked'=>'1'])['status']===409);
     check('本人は差し戻し操作不可',$post($owner,['action'=>'return','id'=>$id,'row_version'=>$rr['row_version'],'reason'=>'本人差し戻し'])['status']===403);
@@ -125,8 +130,15 @@ use Jmrc\Input\TextInput as TextInput;
     $renew=$post($owner,array_replace($form,['jaf_number'=>'99991','request_key'=>bin2hex(random_bytes(24)),'registration_kind'=>'renewal','candidate_ref'=>'']));$renew=json_decode($renew['body'],true);$rid=(int)$renew['id'];
     check('更新選択は事務局確認待ちで保存し権限を自動付与しない',$renew['review_state']==='renewal_review'&&$renew['club_year_id']===null&&(int)$renew['joining_yen']===0);
     check('更新の確認チェックなしは接続できない',$post($office,['action'=>'link','id'=>$rid,'row_version'=>1,'target_ref'=>'legacy:'.$legacyId,'fixed_code'=>'99991'])['status']===409);
-    $linked=$post($office,['action'=>'link','id'=>$rid,'row_version'=>1,'target_ref'=>'legacy:'.$legacyId,'fixed_code'=>'99991','checked'=>'1']);
-    check('旧クラブは照合後にだけ新台帳へ接続',$linked['status']===200&&(int)$db->query('SELECT COUNT(*) FROM portal_clubs WHERE legacy_affiliated_id='.$legacyId)->fetchColumn()===1);
+    $db->exec("INSERT INTO jmrc_affiliated_clubs(club_code,name,short_name,branch_name,format_status,join_date) VALUES('299991','架空ＡＢＣ　Ⅲ','候補','架空','架空','2020-01-01')");
+    $candidate=(int)$db->lastInsertId();
+    $choices=$office->request($path.'?id='.$rid)['body'];
+    check('照合欄に候補と一致理由を表示し自動接続しない',str_contains($choices,'id="target-hint"')&&str_contains($choices,'名称一致')&&str_contains($choices,'JAF番号一致'));
+    $db->exec("DELETE FROM jmrc_affiliated_clubs WHERE id=$candidate");
+    $linked=$office->request($path,['action'=>'link','id'=>$rid,'row_version'=>1,'target_ref'=>'legacy:'.$legacyId,'fixed_code'=>'99991','checked'=>'1','_csrf'=>identity($office)['csrf']]);
+    check('接続完了と請求への案内を一度だけ表示',$linked['status']===303&&str_contains($office->request($path.'?id='.$rid)['body'],'年度登録に接続しました。')
+        &&!str_contains($office->request($path.'?id='.$rid)['body'],'年度登録に接続しました。'));
+    check('旧クラブは照合後にだけ新台帳へ接続',$linked['status']===303&&(int)$db->query('SELECT COUNT(*) FROM portal_clubs WHERE legacy_affiliated_id='.$legacyId)->fetchColumn()===1);
     $db->exec('UPDATE portal_bank_accounts SET enabled=0 WHERE id='.$bank);foreach($savedBanks as $b){$s=$db->prepare('UPDATE portal_bank_accounts SET enabled=? WHERE id=?');$s->execute([$b['enabled'],$b['id']]);}
     // 名簿の公開コードを使った隔離申請。申請者情報は架空とし、旧台帳には本物の行を複写しない。
     $sample=array_replace($input,['jaf_number'=>'30028','jaf_kind'=>'associate','registration_kind'=>'renewal','candidate_ref'=>'roster2026:330028','club_name'=>'架空名簿の接続確認','club_short'=>'架空確認']);

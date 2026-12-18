@@ -91,6 +91,15 @@ $r=billPost($finance,'confirm',$invoice,['amount'=>9000,'reference'=>'CLUB-FULL'
 require '/srv/tests/club_refund_http.php';
 check('満額入金だけではクラブ未承認',$r['status']===200 && clubRead($rep,$cyId)['eligibility']['paid'] && !clubRead($rep,$cyId)['eligibility']['active']);
 check('事務局が入金確認後に承認',clubPost($office,'approve',['id'=>$cyId])['status']===200 && clubRead($rep,$cyId)['eligibility']['active']);
+// N63。承認後も不足分が入金訂正で再発した場合、再入金まで年度承認と資格を維持する。
+$sf=$db->query("SELECT invoice_id,invoice_line_id FROM portal_refund_shortfalls WHERE club_year_id=$cyId")->fetch(PDO::FETCH_ASSOC);
+$alloc=(int)$db->query('SELECT MAX(id) FROM portal_allocations WHERE invoice_line_id='.(int)$sf['invoice_line_id'])->fetchColumn();
+$testBilling=new \Jmrc\Billing\BillingService($db);
+$testBilling->reverse(7,$alloc,bin2hex(random_bytes(24)),'不足分の入金訂正試験');
+$state=clubRead($rep,$cyId)['eligibility'];
+check('N63 不足分の保留中は承認とクラブ資格を維持',$state['refund_hold']&&$state['approved']&&$state['active']);
+check('N63 再入金で保留解除',billPost($finance,'confirm',(int)$sf['invoice_id'],['amount'=>200,'reference'=>'DEF-3'])['status']===200
+    &&!clubRead($rep,$cyId)['eligibility']['refund_hold']);
 $audit=(int)$db->query("SELECT COUNT(*) FROM portal_audit_events WHERE action='CLUB_APPROVED'")->fetchColumn();
 check('承認再送で監査・通知を重複しない',clubPost($office,'approve',['id'=>$cyId])['status']===200 && (int)$db->query("SELECT COUNT(*) FROM portal_audit_events WHERE action='CLUB_APPROVED'")->fetchColumn()===$audit);
 // 個人会費は個人の請求として別管理し、クラブの入金だけでは本人資格は付与しない。
