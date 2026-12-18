@@ -14,7 +14,7 @@ import deploy_information_preview as deploy
 class LabRelease(deploy.Release):
     """ファイル操作は実行し、DB集計とFPM呼出しだけを架空状態へ置換する。"""
     def snapshot(self):
-        staff_enabled = self.profile in ['invite-sender-20261215','operation-help-20261215','entry-help-20261215','portal-contact-20261216','club-jaf-20261216','club-refund-20261216','club-refund-20261217', 'club-bank-20261217']
+        staff_enabled = self.profile in ['invite-sender-20261215','operation-help-20261215','entry-help-20261215','portal-contact-20261216','club-jaf-20261216','club-refund-20261216','club-refund-20261217', 'club-bank-20261217', 'club-refund-20261218']
         return {'release_root': str(self.source), 'protected_files': {'config': deploy.sha(self.private/'auth.config.php')},
                 'business_checksums': 'fixture', 'counts': {'users': 1},
                 'flags': {'license_self_service_enabled': False, 'insurance_intents_enabled': False,
@@ -609,6 +609,19 @@ class ReleaseTest(unittest.TestCase):
         # クラブの登録と編集に使う四つだけを配置し、全て元のハッシュに戻す。
         update,payload=self.confirmed_stage('club-bank-20261217')
         self.assertEqual(update.order,['public/entry/update_profile.php', 'public/entry/mypage.php', 'public/entry/clubregist.php', 'public/entry/register_handler.php'])
+        self.assertEqual(update.order,update.existing)
+        with self.assertRaisesRegex(RuntimeError,'allowlist'):
+            update.target('public/entry/common/header.php')
+        backup=Path(update.apply(self.stage)['backup'])
+        update.restore(backup,json.loads((backup/'manifest.json').read_text()))
+        for name,spec in payload['files'].items():
+            self.assertEqual(deploy.sha(update.target(name)),spec['old_sha256'])
+        self.assertEqual(update.snapshot(),payload['before'])
+
+    def test_refund_amount_roundtrip(self):
+        # 返金と会計確認に使う七つだけを配置し、全て元のハッシュに戻す。
+        update,payload=self.confirmed_stage('club-refund-20261218')
+        self.assertEqual(update.order,['src/Club/ClubRefundAccount.php', 'src/Operations/AccountingWorkflow.php', 'src/Operations/MaterialsReview.php', 'public/manage/_accounting-workflow.php', 'public/manage/accounting-review.php', 'public/manage/club-refund.php', 'public/manage/index.php'])
         self.assertEqual(update.order,update.existing)
         with self.assertRaisesRegex(RuntimeError,'allowlist'):
             update.target('public/entry/common/header.php')

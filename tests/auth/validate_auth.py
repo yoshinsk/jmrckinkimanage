@@ -265,7 +265,7 @@ function send_mail(...$args): bool {
         db_sql("GRANT INSERT,UPDATE ON jmrckinki_auth_lab.portal_editor_drafts TO 'auth_runtime'@'%';GRANT INSERT ON jmrckinki_auth_lab.portal_editor_revisions TO 'auth_runtime'@'%';")
         db_sql("GRANT INSERT,UPDATE (account_cipher,confirmed_at,requested_by,requested_at) ON jmrckinki_auth_lab.portal_club_refund_accounts TO 'auth_runtime'@'%';")
         db_sql("GRANT INSERT ON jmrckinki_auth_lab.portal_club_refund_reviews TO 'auth_runtime'@'%';")
-        db_sql("GRANT UPDATE(status,paid_at,row_version) ON jmrckinki_auth_lab.portal_refunds TO 'auth_runtime'@'%';")
+        db_sql("GRANT INSERT(payment_id,amount_yen,requested_by,reason),UPDATE(status,paid_at,row_version,confirmed_by) ON jmrckinki_auth_lab.portal_refunds TO 'auth_runtime'@'%';")
         db_sql("GRANT INSERT ON jmrckinki_auth_lab.portal_club_joining_charges TO 'auth_runtime'@'%';")
         db_sql("GRANT INSERT ON jmrckinki_auth_lab.portal_outbox TO 'auth_runtime'@'%';")
         db_sql("GRANT INSERT ON jmrckinki_auth_lab.portal_clubs TO 'auth_runtime'@'%';GRANT INSERT,UPDATE ON jmrckinki_auth_lab.portal_club_intakes TO 'auth_runtime'@'%';GRANT INSERT ON jmrckinki_auth_lab.portal_club_intake_revisions TO 'auth_runtime'@'%';")

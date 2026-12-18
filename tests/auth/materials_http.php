@@ -83,6 +83,17 @@ check('CSRFなしは会計操作不可',$office->request($base,['action'=>'reset
 foreach(['budget','income','balance','csv','club','notice','roles'] as $section){check('事務局は7画面を表示 '.$section,$office->request($base.'?section='.$section)['status']===200);}
 $get=static fn()=>json_decode($office->request($base.'?format=json')['body'],true,512,JSON_THROW_ON_ERROR);
 $initial=$get();$csrf=$office->token($base);
+// N61。事務局の指定を検算し、不足や超過を自動調整しない。正式台帳も確認用の予算も変更しない。
+$split=['action'=>'fee_split','_csrf'=>$csrf,'paid_on'=>'2026-12-31','annual_due'=>'20000','joining_due'=>'10000',
+    'received'=>'10000','annual'=>'４０００','joining'=>'6000'];
+$calc=static fn($values)=>$office->request($base.'?section=split',$values+$split);
+check('N61 入金ごとの指定額を検算',str_contains($calc([])['body'],'残りは年会費16,000円、入会金4,000円'));
+check('N61 翌年の残額入金',str_contains($calc(['paid_on'=>'2027-01-01','annual_due'=>'16000','joining_due'=>'4000',
+    'annual'=>'16000','joining'=>'4000','received'=>'20000'])['body'],'残りは年会費0円、入会金0円'));
+foreach([['annual'=>''],['annual'=>'-1'],['annual'=>'5000'],['annual_due'=>'3000'],['joining_due'=>'5000'],['paid_on'=>'2026-02-29']] as $invalid){
+    check('N61 未指定・金額・日付の矛盾は拒否',$calc($invalid)['status']===422);
+}
+check('N61 事務局画面のアクセス制限と台帳不変',$entrant->request($base.'?section=split')['status']===403 && $initial===$get());
 $post=static function(array $form)use($office,$base,$get,$csrf):array{$s=$get();return $office->request($base,array_merge(['_csrf'=>$csrf,'instance'=>$s['instance'],'revision'=>(string)$s['revision']],$form));};
 check('確認画面は実処理・送信禁止',$initial['business_writes']===false&&$initial['mail_sent']===false);
 check('予算入力をPRGで保持',$post(['action'=>'budget','year'=>$initial['year'],'amounts'=>['club_fee'=>70000]])['status']===303&&$get()['budget']['club_fee']===70000);
@@ -111,8 +122,8 @@ check('クラブの必須項目不足を拒否',$post(['action'=>'club','club'=>
 check('会計画面から個人費を重ねて手入力できない',$post(['action'=>'manual','date'=>$initial['month'].'-15','item'=>'member_fee','amount'=>'2000'])['status']===422);
 check('事務局の締め解除例を拒否',$post(['action'=>'reopen','month'=>$initial['month'],'review_role'=>'office'])['status']===403);
 check('事務局長の締め解除例',$post(['action'=>'reopen','month'=>$initial['month'],'review_role'=>'chief'])['status']===303);
-check('返金表示例だけを保存',$post(['action'=>'refund','refund_source'=>'fee:DEMO-MEMBER-1','refund_date'=>$initial['month'].'-15','refund_amount'=>'2000'])['status']===303&&$get()['refunds'][0]['amount']===-2000&&$get()['report']['income']===32000);
-check('返金集計未確定の月は承認保留',$post(['action'=>'month_approve','month'=>$initial['month'],'review_role'=>'chief'])['status']===409);
+check('返金を確認用の支出に加算し元の収入を維持',$post(['action'=>'refund','refund_source'=>'fee:DEMO-MEMBER-1','refund_date'=>$initial['month'].'-15','refund_amount'=>'2000'])['status']===303&&$get()['refunds'][0]['amount']===-2000&&$get()['report']['income']===32000);
+check('返金を含む月の承認は引き続き保留',$post(['action'=>'month_approve','month'=>$initial['month'],'review_role'=>'chief'])['status']===409);
 check('返金Excel出力',$office->request($base.'?download=refunds&file_type=xlsx')['status']===200);
 check('部会別の予算入力',$post(['action'=>'department','year'=>2028,'department_name'=>'架空部会甲','department_amount'=>'1000'])['status']===303&&$post(['action'=>'department','year'=>2028,'department_name'=>'架空部会乙','department_amount'=>'2000'])['status']===303&&$get()['budget']['contribution']===3000);
 $depCsv=$office->request($base.'?download=budget')['body'];check('部会名と個別予算をCSV往復',$post(['action'=>'budget_import','csv_text'=>$depCsv])['status']===303&&$get()['departments']===['架空部会甲'=>1000,'架空部会乙'=>2000]);

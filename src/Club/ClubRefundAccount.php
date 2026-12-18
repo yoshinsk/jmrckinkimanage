@@ -1,6 +1,6 @@
 <?php
 // Path: src/Club/ClubRefundAccount.php
-// 機能: N54～N58。返金対象と代表権を再照合し、事務局の依頼、本人の口座確認、事務局の閲覧を分離する。
+// 機能: N54～N60。返金額の入力・承認と、代表者本人による口座確認を分けて管理する。
 declare(strict_types=1);
 namespace Jmrc\Club;
 
@@ -10,7 +10,8 @@ use PDO;
 
 final class ClubRefundAccount
 {
-    public function __construct(private readonly PDO $db, private readonly ?string $key) {}
+    public function __construct(private readonly PDO $db, private readonly ?string $key,
+        private readonly bool $amountsEnabled=false) {}
 
     private function query(string $sql,array $args=[]): \PDOStatement
     {
@@ -20,19 +21,21 @@ final class ClubRefundAccount
     }
 
     /** 兼任者も明示された有効な役職で判定。事務局相当の権限や申請者というだけでは許可しない。 */
-    private function roles(?int $club=null,bool $lock=false): array
+    private function roles(?int $club=null,bool $lock=false,bool $approver=false): array
     {
         $scope=$club===null ? "r.code='OFFICE' AND g.scope_type='global'"
             : "r.code='CLUB_REP' AND g.scope_type='club' AND g.scope_club_id=?";
+        if($approver){$scope="r.code='APPROVER' AND g.scope_type='global'";}
+        $permission=$approver?'club.registration.approve':'club.registration.write';
         return $this->query("SELECT g.id,g.user_id FROM portal_user_role_grants g
             JOIN portal_roles r ON r.id=g.role_id
-            JOIN portal_role_permissions p ON p.role_id=r.id AND p.permission_code='club.registration.write'
+            JOIN portal_role_permissions p ON p.role_id=r.id AND p.permission_code=?
             JOIN users u ON u.id=g.user_id AND u.email_verified=1
             JOIN portal_account_controls c ON c.user_id=u.id AND c.status='active'
             WHERE $scope AND g.status='active' AND g.revoked_at IS NULL
             AND (g.approved_by IS NOT NULL OR g.bootstrap_approval_ref IS NOT NULL)
             AND g.valid_from<=UTC_TIMESTAMP(6) AND (g.valid_until IS NULL OR UTC_TIMESTAMP(6)<g.valid_until)"
-            .($lock?' FOR UPDATE':''),$club===null?[]:[$club])->fetchAll(PDO::FETCH_KEY_PAIR);
+            .($lock?' FOR UPDATE':''),$club===null?[$permission]:[$permission,$club])->fetchAll(PDO::FETCH_KEY_PAIR);
     }
 
     /** 未充当の振込は、事務局が指定した申請・請求と元の入金を毎回照合する。 */
@@ -54,7 +57,7 @@ final class ClubRefundAccount
     private function target(int $refund,bool $lock): ?array
     {
         $suffix=$lock?' FOR UPDATE':'';
-        $f=$this->query("SELECT f.id refund,f.status refund_status,f.payment_id,f.amount_yen,p.account_id,
+        $f=$this->query("SELECT f.id refund,f.status refund_status,f.payment_id,f.amount_yen,f.requested_by,f.row_version,p.account_id,
             p.received_at,p.amount_yen received,b.purpose_code bank_purpose
             FROM portal_refunds f JOIN portal_payments p ON p.id=f.payment_id AND p.status='confirmed'
             JOIN portal_bank_accounts b ON b.id=p.account_id
@@ -175,7 +178,79 @@ final class ClubRefundAccount
             $row=$this->item($actor,(int)$id,$office,false);
             if($row){$rows[]=$row;}
         }
-        return ['office'=>$office,'items'=>$rows];
+        // 承認者だけの人には口座・代表者の照合記録を返さない。
+        $approver=$this->amountsEnabled && in_array($actor,array_map('intval',$this->roles(null,false,true)),true);
+        $pending=[];
+        if($approver){
+            $ids=$this->query("SELECT id FROM portal_refunds WHERE status='requested' AND requested_by<>?
+                AND confirmed_by IS NULL AND paid_at IS NULL ORDER BY id",[$actor])->fetchAll(PDO::FETCH_COLUMN);
+            foreach($ids as $id){
+                $item=$this->target((int)$id,false);
+                if(isset($item['id']) && $item['refund_status']==='requested'){
+                    $pending[]=array_intersect_key($item,array_flip(['refund','payment_id','received','amount_yen','name_full','year','row_version']));
+                }
+            }
+        }
+        return ['office'=>$office,'items'=>$rows,'amounts'=>$this->amountsEnabled,'pending'=>$pending];
+    }
+
+    /** 同じ入金の申請を直列化する。処理中は別の申請を作らず、支払済みの金額も差し引く。 */
+    private function checkBalance(int $payment,int $amount,?int $current):void
+    {
+        $balance=$this->query("SELECT amount_yen FROM portal_payments WHERE id=? AND status='confirmed' FOR UPDATE",[$payment])->fetchColumn();
+        if(!$balance){throw new HttpFailure(422,'確認済みの入金番号を指定してください。');}
+        foreach($this->query("SELECT id,status,amount_yen FROM portal_refunds WHERE payment_id=? AND status<>'rejected' FOR UPDATE",[$payment]) as $row){
+            if((int)$row['id']===$current){continue;}
+            if($row['status']!=='paid'){throw new HttpFailure(409,'この入金には処理中の返金があります。');}
+            $balance-=(int)$row['amount_yen'];
+        }
+        if($amount>$balance){throw new HttpFailure(422,'返金額が入金の残額を超えています。');}
+    }
+
+    /** N60。既存の承認者と事務局の役職を毎回照合する。申請者自身の承認は禁止。 */
+    public function amount(int $actor,string $action,array $input):void
+    {
+        if(!$this->amountsEnabled || !in_array($action,['propose','approve'],true)){
+            throw new HttpFailure(403,'返金額の登録・承認はまだ利用できません。');
+        }
+        $approve=$action==='approve';
+        $id=static function(string $key)use($input):int{
+            $v=filter_var($input[$key]??null,FILTER_VALIDATE_INT,['options'=>['min_range'=>1]]);
+            if(!$v){throw new HttpFailure(422,'番号と返金額を正の整数で入力してください。');}
+            return $v;
+        };
+        $this->db->beginTransaction();
+        try{
+            if(!in_array($actor,array_map('intval',$this->roles(null,true,$approve)),true)){
+                throw new HttpFailure(403,'この役職では操作できません。');
+            }
+            $payment=$id('payment');
+            $amount=$id('amount');
+            $refund=$approve?$id('refund'):null;
+            if(($input['checked']??null)!=='1'){throw new HttpFailure(422,'入金番号と金額を確認してください。');}
+            $this->checkBalance($payment,$amount,$refund);
+            if(!$approve){
+                $this->query("INSERT INTO portal_refunds(payment_id,amount_yen,requested_by,reason)
+                    VALUES(?,?,?,'クラブ会費の返金')",[$payment,$amount,$actor]);
+                $refund=(int)$this->db->lastInsertId();
+            }
+            // 対象外の入金は仮の行もロールバック。未充当の二重振込は照合が済むまで承認させない。
+            $row=$this->target($refund,true);
+            if(!$row || (int)$row['payment_id']!==$payment || (int)$row['amount_yen']!==$amount){
+                throw new HttpFailure(422,'返金対象のクラブ会費と金額を確認してください。');
+            }
+            if($approve){
+                if((int)$row['requested_by']===$actor){throw new HttpFailure(403,'自分で入力した金額は承認できません。');}
+                if(!isset($row['id'])){throw new HttpFailure(409,'事務局で返金先のクラブを照合してください。');}
+                $updated=$this->query("UPDATE portal_refunds SET status='approved',confirmed_by=?,row_version=row_version+1
+                    WHERE id=? AND status='requested' AND paid_at IS NULL AND confirmed_by IS NULL AND row_version=?",
+                    [$actor,$refund,$id('version')]);
+                if($updated->rowCount()!==1){throw new HttpFailure(409,'一覧を開き直し、承認状況を確認してください。');}
+            }
+            $this->query("INSERT INTO portal_audit_events(actor_user_id,action,entity_type,entity_id,request_id,changes_redacted,occurred_at)
+                VALUES(?,?,'club_refund',?,?,'{}',UTC_TIMESTAMP(6))",[$actor,$approve?'CLUB_REFUND_APPROVED':'CLUB_REFUND_REQUESTED',$refund,bin2hex(random_bytes(16))]);
+            $this->db->commit();
+        }catch(\Throwable $e){$this->db->rollBack();throw $e;}
     }
 
     /** 照会・更新は全てCSRF検証済みのPOST。返金完了・代表交代・同時送信と直列化する。 */

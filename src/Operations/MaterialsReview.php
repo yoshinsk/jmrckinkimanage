@@ -32,7 +32,10 @@ final class MaterialsReview
         $state['fees']=array_values(array_filter($state['fees'],static fn($r)=>$r['item']==='member_fee'));
         foreach($state['ledger'] as &$r){if($r['source']==='portal_fee_example'&&$r['item']!=='member_fee'){$r['source']='manual';}}unset($r);
         $state['club']=array_intersect_key($state['club'],self::CLUB_FIELDS+['same_contact'=>true,'region_other'=>true]);
-        $state+=['departments'=>[],'budget_status'=>[],'month_approved'=>[],'refunds'=>[],'terms'=>[]];$state['schema']=2;return $state;
+        $state+=['departments'=>[],'budget_status'=>[],'month_approved'=>[],'refunds'=>[],'terms'=>[]];$state['schema']=2;
+        // 変更前の確認用セッションもF19の集計方法に合わせる。
+        foreach($state['refunds'] as $key=>$refund){$state['refunds'][$key]['included_in_totals']=true;}
+        return $state;
     }
     /** 実在情報を含まない入力例。会社名は任意、連絡先の省略は兼任選択時だけ。 */
     public static function sampleClub():array
@@ -114,7 +117,7 @@ final class MaterialsReview
             else{
                 $b=$state['balances'][$month]??['current'=>[],'previous'=>[]];
                 if(isset($state['closed'][$month])||!AccountingReview::balance($b['current'],$b['previous'])['balanced']){throw new HttpFailure(409,'未確定の月と貸借一致を確認してください');}
-                foreach($state['refunds'] as $r){if(substr($r['date'],0,7)===$month){throw new HttpFailure(409,'返金の集計方法が未確定のため承認を保留します');}}
+                foreach($state['refunds'] as $r){if(substr($r['date'],0,7)===$month){throw new HttpFailure(409,'この確認画面では返金を含む月の承認を保留しています');}}
                 $state['month_approved'][$month]=true;
             }$state['month']=$month;
         }elseif(in_array($action,['balance','close'],true)){

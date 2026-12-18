@@ -9,12 +9,12 @@ use Jmrc\Operations\MaterialsReview as Materials;
 $auth=jmrc_auth();$actor=$auth->requireIdentity()['id'];$auth->requirePermission('profiles.correct');
 header("Content-Security-Policy: default-src 'self'; script-src 'none'; style-src 'self'; img-src 'self' data:; frame-ancestors 'none'; base-uri 'none'; form-action 'self'");
 $text=static function(array $in,string $key,string $default=''):string{$v=$in[$key]??$default;if(!is_string($v)){throw new HttpFailure(422,'入力の形式を確認してください');}return $v;};
-$sections=['budget'=>'年度予算','income'=>'収支報告・監査出力','balance'=>'貸借対照表','csv'=>'CSVの形式確認','club'=>'クラブ申請の入力項目','notice'=>'通知文面','roles'=>'会計の承認・任期'];
+$sections=['budget'=>'年度予算','income'=>'収支報告・監査出力','split'=>'年会費と入会金の内訳','balance'=>'貸借対照表','csv'=>'CSVの形式確認','club'=>'クラブ申請の入力項目','notice'=>'通知文面','roles'=>'会計の承認・任期'];
 $section=$text($_GET,'section','budget');if(!isset($sections[$section])){throw new HttpFailure(404,'確認画面がありません');}
 $state=$_SESSION['jmrc_accounting_review']??null;
 if(!is_array($state)||!in_array($state['schema']??null,[1,2],true)||($state['owner']??null)!==$actor||time()-($state['created']??0)>=7200){$state=Materials::initial($actor);}
 $state=Materials::upgrade($state);
-$error='';$preview=null;
+$error='';$preview=null;$split=null;
 if($_SERVER['REQUEST_METHOD']==='POST'){
     $auth->verifyCsrf($_POST['_csrf']??null);
     try{
@@ -31,6 +31,8 @@ if($_SERVER['REQUEST_METHOD']==='POST'){
             elseif($kind==='payment_core'){$year=$text($_POST,'payment_year');$preview=(new \Jmrc\Bank\PaymentCoreCsv())->parse($bytes,$encoding,$year===''?null:Accounting::year($year),$text($_POST,'name_header')===''?null:$text($_POST,'name_header'),new DateTimeImmutable('now',new DateTimeZone('Asia/Tokyo')));}
             else{throw new HttpFailure(422,'CSVの種類を選択してください');}
             // アップロード内容や個人情報をセッション・業務表・ログに保存しない。再取込・照合・入金には接続しない。
+        }elseif($action==='fee_split' && $section==='split'){
+            $split=\Jmrc\Operations\AccountingWorkflow::feeSplit($_POST);
         }else{
             $state=Materials::apply($state,$_POST,$bytes);$_SESSION['jmrc_accounting_review']=$state;
             header('Location: /manage/accounting-review.php?section='.$section.'&saved=1',true,303);exit;
@@ -40,6 +42,7 @@ if($_SERVER['REQUEST_METHOD']==='POST'){
 $_SESSION['jmrc_accounting_review']=$state;
 $year=Accounting::year($_GET['year']??$state['year']);$budget=$state['budgets'][$year]??Accounting::budget([]);
 $start=$text($_GET,'start',$year.'-01-01');$end=$text($_GET,'end',$year.'-12-31');$report=Accounting::report($state['ledger'],$budget,$year,$start,$end);
+$report=\Jmrc\Operations\AccountingWorkflow::withRefunds($report,$state['refunds']);
 $month=$text($_GET,'month',$state['month']);Accounting::date($month.'-01');
 $balanceInput=$state['balances'][$month]??['current'=>[],'previous'=>[]];$balance=Accounting::balance($balanceInput['current'],$balanceInput['previous']);
 $download=$text($_GET,'download');
@@ -48,13 +51,13 @@ if($download!==''){
     $rows=[['操作確認専用・正式帳票ではありません']];
     if($download==='budget'){$rows=[['年度','科目コード','予算額（円）']];foreach($budget as $key=>$value){$rows[]=[$year,$key,$value];}foreach($state['departments'][$year]??[] as $name=>$amount){$rows[]=[$year,'department:'.$name,$amount];}}
     elseif($download==='income'){
-        $rows[]=['年度',$year,'期間',$start,$end];if($state['refunds']){$rows[]=['返金は集計外です。収支の確定値として使用しないでください'];}$rows[]=['科目','区分','期間実績','年初からの累計','年度予算','残額','執行率（%）'];
+        $rows[]=['年度',$year,'期間',$start,$end];$rows[]=['科目','区分','期間実績','年初からの累計','年度予算','残額','執行率（%）'];
         foreach($report['items'] as $item){$rows[]=[$item['label'],$item['kind']==='income'?'収入':'支出',$item['period'],$item['ytd'],$item['budget'],$item['remaining'],$item['rate']];}$rows[]=['収入合計',$report['income']];$rows[]=['支出合計',$report['expense']];$rows[]=['収支差額',$report['net']];
     }elseif($download==='audit'){
         $rows[]=['期間',$start,$end];$rows[]=['確認用明細ID','連携元','登録日','適用日','項目','費目明細','備考','金額'];
-        foreach($report['audit'] as $r){$rows[]=[$r['key'],$r['source'],$r['registered_at'],$r['date'],Accounting::ITEMS[$r['item']][0],$r['detail'],$r['memo'],$r['amount']];}
+        foreach($report['audit'] as $r){$rows[]=[$r['key'],$r['source'],$r['registered_at'],$r['date'],$report['items'][$r['item']]['label'],$r['detail'],$r['memo'],$r['amount']];}
     }elseif($download==='refunds'){
-        $rows[]=['返金の表示確認用・集計外'];$rows[]=['元の明細ID','項目','適用日','金額'];foreach($state['refunds'] as $r){$o=$r['original'];$rows[]=[$o['key'],Accounting::ITEMS[$o['item']][0],$o['date'],$o['amount']];$rows[]=[$r['key'],'返金（支出・集計外）',$r['date'],$r['amount']];}
+        $rows[]=['返金の明細（支出合計には正の金額を加算）'];$rows[]=['元の明細ID','項目','適用日','金額'];foreach($state['refunds'] as $r){$o=$r['original'];$rows[]=[$o['key'],Accounting::ITEMS[$o['item']][0],$o['date'],$o['amount']];$rows[]=[$r['key'],'返金（支出明細）',$r['date'],$r['amount']];}
     }elseif($download==='balance'){
         $rows[]=['対象月',$month,'状態',isset($state['closed'][$month])?'確認用に確定':'未確定'];$rows[]=['科目','区分','比較残高','現在額','差額'];foreach($balance['items'] as $r){$rows[]=[$r['label'],$r['kind'],$r['previous'],$r['current'],$r['difference']];}$rows[]=['貸借の差額',$balance['difference']];
     }elseif(in_array($download,['yucho','payment_core'],true)){
@@ -73,11 +76,30 @@ $hidden=static function(string $action)use($auth,$state,$e):void{echo '<input ty
 require_once __DIR__.'/_office-layout.php';jmrc_office_header('予算・会計と追加資料の確認');
 ?>
 <link rel="stylesheet" href="/manage/assets/accounting-review.css?v=20261113">
-<aside class="office-readonly"><strong>事務局専用の検証画面です</strong><p>最初に表示する会費は架空の例です。操作した内容は本番の会費・入金・資格に反映されません。正式な会計科目・返金の計算方法・承認担当者を確認中です。会計・クラブ入力は架空データで試してください。</p><p>入力結果はこのサインイン中だけ保持します。2時間経過後の再表示、サインアウト、初期化で利用できなくなります。予算は終了前に「予算をCSVに保存」で手元に保存すると、次回読み込めます。</p></aside>
+<aside class="office-readonly"><strong>事務局専用の検証画面です</strong><p>最初に表示する会費は架空の例です。操作した内容は本番の会費・入金・資格に反映されません。返金額は事務局が入力し、別の承認者が承認します。この画面では返金を承認できません。会計・クラブ入力は架空データで試してください。</p><p>入力結果はこのサインイン中だけ保持します。2時間経過後の再表示、サインアウト、初期化で利用できなくなります。予算は終了前に「予算をCSVに保存」で手元に保存すると、次回読み込めます。</p></aside>
 <nav class="office-actions" aria-label="追加資料の確認項目"><?php foreach($sections as $key=>$label):?><span class="operation-pair"><a class="office-button <?=$key===$section?'':'secondary'?>" href="?section=<?=$e($key)?>"><?=$e($label)?></a><?php jmrc_review_help('「'.$label.'」の確認画面を開きます。実際の会計記録は変わりません。'); ?></span><?php endforeach;?></nav>
-<?php if($state['refunds']):?><p class="accounting-error" role="status">返金は集計外です。表示中の収支合計・差額を確定値として使用しないでください。</p><?php endif;?>
+<?php if($state['refunds']):?><p class="accounting-error" role="status">返金した日を基準に支出合計に加えました。元の収入額は変わりません。</p><?php endif;?>
 <?php if($error!==''):?><p role="alert" class="accounting-error"><?=$e($error)?></p><?php endif;?>
 <?php if(isset($_GET['saved'])):?><p role="status" class="office-success">確認用データに反映しました。正式登録・入金・送信はしていません。</p><?php endif;?>
+<?php if($section==='split'):
+    // 登録例に金額をあらかじめ割り振らない。入力エラーのときも本人が入力した値を残す。
+    $value=static fn($key)=>$e(is_string($_POST[$key]??null)?$_POST[$key]:'');
+?>
+<section class="office-panel"><h2>一部だけ入金されたときの内訳を試す</h2>
+<p>年会費と入会金をまとめて請求したときは、入金のたびに事務局が内訳を決めます。先にどちらに充てるかは決まっていません。</p>
+<p>例として年会費2万円、入会金1万円に対し、12月に1万円だけ入金された場合を試してください。充てない方には0を入力します。計算結果は台帳に保存されません。</p>
+<?php if($split):?>
+<div class="office-success" role="status"><p><?=$e($split['date'])?>の入金 <?=$yen($split['received'])?>の内訳は年会費<?=$yen($split['annual'])?>、入会金<?=$yen($split['joining'])?>です。</p>
+<p>残りは年会費<?=$yen($split['annual_left'])?>、入会金<?=$yen($split['joining_left'])?>です。次の入金では、この残額を未入金額として入力してください。</p></div>
+<?php endif;?>
+<form class="office-form" method="post">
+<?php $hidden('fee_split'); ?>
+<label class="office-field">今回の入金日<input type="date" name="paid_on" required value="<?=$value('paid_on')?>"></label>
+<?php foreach(['annual_due'=>'入金前の年会費の未入金額','joining_due'=>'入金前の入会金の未入金額','received'=>'今回の入金額','annual'=>'年会費に充てる額','joining'=>'入会金に充てる額'] as $key=>$label):?>
+<label class="office-field"><?=$label?>（円）<input required inputmode="numeric" name="<?=$key?>" value="<?=$value($key)?>"></label>
+<?php endforeach;?>
+<button class="office-button">内訳と残額を確認する</button></form></section>
+<?php endif;?>
 <?php if($section==='budget'):?>
 <section class="office-panel"><h2>年度・科目ごとの予算</h2><ol><li>年度と予算額を入力します。空欄は未入力、0は予算0円です。</li><li>「確認用予算に反映する」を押すと、下の表に残額と執行率が表示されます。</li><li>終了前に予算をCSVへ保存してください。入力は事務局、承認は事務局長の担当です。下の操作例で確認できます。正式承認には接続せず、年度途中の補正は行いません。</li></ol>
 <form method="get" class="office-form"><input type="hidden" name="section" value="budget"><div class="office-field"><span class="operation-pair"><label for="view-year">表示する年度</label><?php jmrc_review_help('確認したい予算の年度を西暦で入力します。'); ?></span><input id="view-year" name="year" type="number" min="2000" max="2099" value="<?=$year?>"></div><div class="office-submit"><span class="operation-pair"><button class="office-button secondary">年度を表示する</button><?php jmrc_review_help('指定した年度の予算を表示します。金額は変わりません。'); ?></span></div></form>

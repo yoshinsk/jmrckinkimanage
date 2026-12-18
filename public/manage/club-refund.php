@@ -9,10 +9,17 @@ $auth=jmrc_auth();
 $actor=$auth->requireIdentity()['id'];
 header('Cache-Control: no-store, private');
 header('Referrer-Policy: no-referrer');
-$service=new \Jmrc\Club\ClubRefundAccount(jmrc_db(),jmrc_auth_config()['data_key']??null);
+$service=new \Jmrc\Club\ClubRefundAccount(jmrc_db(),jmrc_auth_config()['data_key']??null,(jmrc_auth_config()['club_refund_amounts_enabled']??false)===true);
 $view=null;
 if($_SERVER['REQUEST_METHOD']==='POST'){
     $auth->verifyCsrf($_POST['_csrf']??null);
+    if(in_array($_POST['action']??null,['propose','approve'],true)){
+        $service->amount($actor,$_POST['action'],$_POST);
+        $_SESSION['refund_approved']=$_POST['action']==='approve';
+        $_SESSION['refund_notice']=$_POST['action']==='approve'?'返金額を承認しました。振込はまだです。':'金額を登録しました。返金先を照合し、別の承認者に確認を依頼してください。';
+        header('Location: /manage/club-refund.php',true,303);
+        exit;
+    }
     $id=filter_var($_POST['refund']??null,FILTER_VALIDATE_INT,['options'=>['min_range'=>1]]);
     if(!$id || !is_string($_POST['action']??null)){throw new \Jmrc\Auth\HttpFailure(422,'返金と操作を選んでください。');}
     $view=$service->act($actor,$id,$_POST['action'],$_POST);
@@ -29,9 +36,9 @@ if($_SERVER['REQUEST_METHOD']==='POST'){
     }
 }elseif($_SERVER['REQUEST_METHOD']!=='GET'){throw new \Jmrc\Auth\HttpFailure(405,'POST required');}
 $listing=$service->listing($actor);
-if(!$listing['office'] && !$listing['items']){throw new \Jmrc\Auth\HttpFailure(403,'現在、確認できる返金用口座はありません。');}
+if(!$listing['office'] && !$listing['items'] && !$listing['pending'] && !($_SESSION['refund_approved']??false)){throw new \Jmrc\Auth\HttpFailure(403,'現在、確認できる返金用口座はありません。');}
 $notice=$_SESSION['refund_notice']??null;
-unset($_SESSION['refund_notice']);
+unset($_SESSION['refund_notice'],$_SESSION['refund_approved']);
 $e=static fn($s)=>htmlspecialchars((string)$s,ENT_QUOTES,'UTF-8');
 $csrf=$auth->csrfToken();
 ?>
@@ -42,7 +49,32 @@ $csrf=$auth->csrfToken();
 <a href="/manage/">マイページへ戻る</a><h1>クラブの返金用口座</h1>
 <p>JMRC近畿からクラブへ返金するときに使います。ここで口座を確認しても、お金は振り込まれません。</p>
 <?php if($notice):?><p role="status" class="office-success"><?=$e($notice)?></p><?php endif;?>
-<?php if(!$listing['items']):?><p>現在、返金先を確認できるクラブはありません。</p><?php endif;?>
+<?php if($listing['office']):?>
+<p>代表者の本人確認は今回の返金だけに有効です。会員名簿の閲覧権限は増えません。</p>
+<?php if($listing['amounts']):?>
+<section class="office-panel"><h2>返金額を登録する</h2>
+<form method="post" class="office-form">
+<input type="hidden" name="_csrf" value="<?=$e($csrf)?>">
+<label class="office-field">返金する入金の番号<input required inputmode="numeric" name="payment"></label>
+<label class="office-field">返金額（円）<input required inputmode="numeric" name="amount"></label>
+<label><input required type="checkbox" name="checked" value="1">入金番号と金額を確認しました</label>
+<button class="office-button" name="action" value="propose">返金額を登録する</button>
+</form></section>
+<?php else:?><p>返金額は事務局が入力し、別の承認者が承認します。ポータルでの金額の登録と承認は準備中です。</p><?php endif;?>
+<?php endif;?>
+<?php foreach($listing['pending'] as $approval):?>
+<section class="office-panel"><h2>返金額の承認　<?=$e($approval['name_full'])?>（<?=$e($approval['year'])?>年度）</h2>
+<p>返金番号 <?=$e($approval['refund'])?>　入金番号 <?=$e($approval['payment_id'])?>　入金額 <?=number_format((int)$approval['received'])?>円</p>
+<form method="post" class="office-form">
+<input type="hidden" name="_csrf" value="<?=$e($csrf)?>">
+<?php foreach(['refund'=>'refund','payment'=>'payment_id','amount'=>'amount_yen','version'=>'row_version'] as $field=>$key):?>
+<input type="hidden" name="<?=$field?>" value="<?=$e($approval[$key])?>">
+<?php endforeach;?>
+<label><input required type="checkbox" name="checked" value="1">返金先と返金額 <?=number_format((int)$approval['amount_yen'])?>円を確認しました</label>
+<button class="office-button" name="action" value="approve">返金額を承認する</button>
+</form></section>
+<?php endforeach;?>
+<?php if(!$listing['items'] && !$listing['pending']):?><p>現在、返金先を確認できるクラブはありません。</p><?php endif;?>
 <?php foreach($listing['items'] as $row):
     $request=$row['request'];
     $show=$view && $view['row']['refund']===$row['refund'];
@@ -51,6 +83,7 @@ $csrf=$auth->csrfToken();
 <h2><?=$row['unmatched']?'返金先の照合が必要です':$e($row['name']).'（'.$e($row['year']).'年度）'?></h2>
 <p>返金番号 <?=$e($row['refund'])?>　返金額 <?=number_format((int)$row['amount_yen'])?>円</p>
 <?php if($listing['office']):?>
+<p><?=$row['refund_status']==='approved'?'返金額は承認済みです。':'返金額は未承認です。まだ振り込まないでください。'?></p>
 <p>返金対象の入金番号 <?=$e($row['payment_id'])?>　入金額 <?=number_format((int)$row['received'])?>円</p>
 <?php endif;?>
 <form class="office-form" method="post" autocomplete="off">

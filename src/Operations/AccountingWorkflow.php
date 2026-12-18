@@ -45,7 +45,52 @@ final class AccountingWorkflow
     {
         AccountingReview::date($date);return $term['start']<=$date&&$date<=$term['end'];
     }
-    /** F14は元明細を残し返金全額を負数で別項目へ保持。集計符号はF19待ちのため集計外とする。 */
+    /** N61。1回の入金につき事務局が指定した内訳だけを検算する。前回の残額より多くは充当しない。 */
+    public static function feeSplit(array $in):array
+    {
+        $date=$in['paid_on']??'';
+        if(!is_string($date)){throw new HttpFailure(422,'入金日を確認してください。');}
+        AccountingReview::date($date);
+        $v=[];
+        foreach(['annual_due','joining_due','received','annual','joining'] as $key){
+            $v[$key]=AccountingReview::money($in[$key]??null);
+        }
+        if(!$v['received'] || $v['annual']+$v['joining']!==$v['received']){
+            throw new HttpFailure(422,'年会費と入会金に分けた金額の合計を、今回の入金額に合わせてください。');
+        }
+        if($v['annual']>$v['annual_due'] || $v['joining']>$v['joining_due']){
+            throw new HttpFailure(422,'年会費と入会金は、それぞれの未入金額を超えていないか確認してください。');
+        }
+        return ['date'=>$date,'annual_left'=>$v['annual_due']-$v['annual'],'joining_left'=>$v['joining_due']-$v['joining']]+$v;
+    }
+
+    /** F19。元の収入は維持し、返金日の支出合計に正の額を加える。監査用明細では負数を保つ。 */
+    public static function withRefunds(array $report,array $refunds):array
+    {
+        $period=$ytd=0;
+        foreach($refunds as $r){
+            $date=AccountingReview::date($r['date']);
+            if(substr($date,0,4)!==(string)$report['year'] || $date>$report['end']){continue;}
+            $amount=AccountingReview::money(-$r['amount']);
+            $ytd+=$amount;
+            if($date<$report['start']){continue;}
+            $period+=$amount;
+            $report['audit'][]=['key'=>$r['key'],'source'=>'refund','registered_at'=>$r['registered_at']??'',
+                'date'=>$date,'item'=>'refund','detail'=>'返金','memo'=>$r['source_key'],'amount'=>-$amount];
+        }
+        if($ytd){
+            $report['items']['refund']=['label'=>'返金','kind'=>'expense','period'=>$period,'ytd'=>$ytd,
+                'budget'=>null,'remaining'=>null,'rate'=>null];
+            $report['expense']+=$period;
+            $report['expense_ytd']+=$ytd;
+            $report['net']-=$period;
+            $report['net_ytd']-=$ytd;
+            usort($report['audit'],static fn($a,$b)=>[$a['date'],$a['key']]<=>[$b['date'],$b['key']]);
+        }
+        return $report;
+    }
+
+    /** F14。元明細と返金額を分け、元の収入額を超えた返金を拒否する。 */
     public static function refund(array $ledger,array $refunds,array $in,string $key):array
     {
         $source=$in['refund_source']??null;$date=$in['refund_date']??null;
@@ -55,6 +100,6 @@ final class AccountingWorkflow
         $original=$matches[0];$amount=AccountingReview::money($in['refund_amount']??null);AccountingReview::date($date);
         $already=0;foreach($refunds as $r){if($r['source_key']===$source){$already+=abs($r['amount']);}}
         if($amount<=0||$already+$amount>$original['amount']||$date<$original['date']||count($refunds)>=2000){throw new HttpFailure(422,'返金日・金額・既存の返金を確認してください');}
-        return ['key'=>$key,'source_key'=>$source,'original'=>$original,'date'=>$date,'amount'=>-$amount,'kind'=>'expense','included_in_totals'=>false];
+        return ['key'=>$key,'source_key'=>$source,'original'=>$original,'date'=>$date,'amount'=>-$amount,'kind'=>'expense','included_in_totals'=>true,'registered_at'=>(new \DateTimeImmutable('now',new \DateTimeZone('Asia/Tokyo')))->format('Y-m-d')];
     }
 }

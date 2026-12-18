@@ -5,8 +5,15 @@ declare(strict_types=1);
 (function()use($db,$office,$finance,$rep,$payment,$cyId,$cipher,$invoice,$fixtureConfig){
     $url='/manage/club-refund.php';
     $other=new Browser();$other->login(3);
-    $db->exec("INSERT INTO portal_refunds(payment_id,amount_yen,requested_by,reason) VALUES($payment,500,7,'架空返金')");
-    $id=(int)$db->lastInsertId();
+    require_once '/srv/auth/src/Club/ClubRefundAccount.php';
+    $off=new \Jmrc\Club\ClubRefundAccount($db,null);
+    try{$off->amount(7,'propose',[]);throw new RuntimeException('本番既定値で返金入力を許可');}
+    catch(\Jmrc\Auth\HttpFailure $e){check('N60 設定なしでは金額入力と承認を閉じる',$e->status===403&&!$off->listing(7)['amounts']);}
+    $propose=static fn($b,$n)=>$b->request($url,['action'=>'propose','payment'=>$payment,'amount'=>$n,'checked'=>'1','_csrf'=>identity($b)['csrf']])['status'];
+    check('N60 財務・代表者は登録不可',$propose($finance,500)===403&&$propose($rep,500)===403);
+    check('N60 金額ゼロ・入金超過を拒否',$propose($office,0)===422 && $propose($office,9001)===422);
+    check('N60 事務局の申請だけ1件登録',$propose($office,'５００')===303 && $propose($office,500)===409);
+    $id=(int)$db->query("SELECT id FROM portal_refunds WHERE payment_id=$payment AND amount_yen=500 AND requested_by=7")->fetchColumn();
     $post=static fn($b,$action,$args=[])=>$b->request($url,$args+['action'=>$action,'refund'=>$id,'_csrf'=>identity($b)['csrf']]);
     check('N54 事務局だけに依頼画面',str_contains($office->request($url)['body'],'代表者に口座の確認を依頼する')&&$rep->request($url)['status']===403);
     check('N54 未認証・CSRF・財務委員・本人による依頼を拒否',(new Browser())->request($url)['status']===401&&$office->request($url,['action'=>'request','refund'=>$id])['status']===400&&$post($finance,'request')['status']===403&&$post($rep,'request')['status']===403);
@@ -25,7 +32,17 @@ declare(strict_types=1);
     $db->exec("UPDATE portal_user_role_grants SET status='revoked',revoked_at=UTC_TIMESTAMP(6) WHERE user_id=2 AND scope_club_id=3");
     check('N54 代表権を失うと旧依頼の閲覧不可',$post($rep,'view')['status']===403);
     $db->exec("UPDATE portal_user_role_grants SET status='active',revoked_at=NULL WHERE user_id=2 AND scope_club_id=3");
-    $db->exec("UPDATE portal_refunds SET status='approved' WHERE id=$id");
+    $approval=['amount'=>'500','payment'=>$payment,'checked'=>'1','version'=>'1'];
+    check('N60 兼任者の自己承認・財務承認を拒否',$post($office,'approve',$approval)['status']===403&&$post($finance,'approve',$approval)['status']===403);
+    $db->exec("INSERT INTO portal_user_role_grants(user_id,role_id,scope_type,status,valid_from,granted_by,approved_by)
+        VALUES(3,4,'global','active',UTC_TIMESTAMP()-INTERVAL 1 DAY,1,1)");
+    $grant=(int)$db->lastInsertId();
+    $page=$other->request($url)['body'];
+    check('N60 承認者は金額を確認でき、口座を開けない',str_contains($page,'返金額を承認する')&&!str_contains($page,'0044444')&&$post($other,'view')['status']===403);
+    check('N60 金額変更と古い版を拒否',$post($other,'approve',['amount'=>'510']+$approval)['status']===422&&$post($other,'approve',['version'=>'2']+$approval)['status']===409);
+    check('N60 別人の承認は一度だけ、記録を保持',$post($other,'approve',$approval)['status']===303&&$post($other,'approve',$approval)['status']===409&&
+        (int)$db->query("SELECT confirmed_by FROM portal_refunds WHERE id=$id AND status='approved' AND paid_at IS NULL")->fetchColumn()===3);
+    $db->exec("DELETE FROM portal_user_role_grants WHERE id=$grant");
     $result=static fn()=>['checked'=>'1','version'=>$db->query("SELECT confirmed_at FROM portal_club_refund_accounts WHERE refund_id=$id")->fetchColumn()];
     $old=$result();
     check('N58 財務と代表者は振込を記録できない',$post($finance,'paid',$old)['status']===403 && $post($rep,'retry',$old)['status']===403);
@@ -39,6 +56,7 @@ declare(strict_types=1);
         (int)$db->query("SELECT count(*) FROM portal_club_refund_reviews WHERE refund_id=$id AND step IN ('paid','retry') AND actor_id=7")->fetchColumn()===2);
     check('N54 返金後は閲覧と再入力も停止',$post($office,'view')['status']===403&&$post($rep,'confirm',$data)['status']===403&&$rep->request($url)['status']===403);
     check('N55 監査に口座を書かない',(int)$db->query("SELECT count(*) FROM portal_audit_events WHERE entity_type='club_refund' AND changes_redacted LIKE '%0044444%'")->fetchColumn()===0);
+    check('N60 返金済みの分を再申請できない',$propose($office,8501)===422);
     // 既存の入金に充当せずに二度目の振込を再現する。
     $db->exec("INSERT INTO portal_payments(account_id,source_type,source_key,received_at,amount_yen,payer_name_cipher,status,confirmed_by,confirmed_at)
         SELECT account_id,source_type,'fixture-duplicate',received_at,amount_yen,payer_name_cipher,status,confirmed_by,confirmed_at FROM portal_payments WHERE id=$payment");
@@ -71,7 +89,7 @@ declare(strict_types=1);
         $act($office,'verify',['email'=>$db->query('SELECT email FROM users WHERE id=2')->fetchColumn()]+$info)['status']===422 &&
         $act($office,'verify',['checked'=>'0']+$info)['status']===422 && $act($finance,'verify',$info)['status']===403);
     check('N56 本人を登録後に別途依頼',$act($office,'verify',$info)['status']===303 && $act($other,'view')['status']===403 && $act($office,'request')['status']===303);
-    check('N56 本人だけに旧口座を表示、一般の代表権は付与しない',str_contains($act($other,'view')['body'],'0123456') && $act($rep,'view')['status']===403 &&
+    check('N59 本人だけに旧口座を表示、一般の代表権は付与しない',str_contains($act($other,'view')['body'],'0123456') && $act($rep,'view')['status']===403 &&
         !(int)$db->query("SELECT count(*) FROM portal_user_role_grants WHERE user_id=3 AND scope_club_id=3 AND status='active'")->fetchColumn());
     $db->exec("UPDATE portal_refunds SET status='rejected' WHERE id=$refund;DELETE FROM portal_club_intakes WHERE id=$intake;
         UPDATE portal_user_role_grants SET status='active',revoked_at=NULL WHERE user_id=2 AND scope_club_id=3");
