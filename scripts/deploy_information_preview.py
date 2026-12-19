@@ -221,6 +221,9 @@ PROFILES['club-activity-mail-20261218']=(CLUB_ACTIVITY_MAIL,CLUB_ACTIVITY_MAIL[1
 # 再送機能の依存先を先に配置し、元の画面を戻してから新設ファイルを撤去する。
 CLUB_RESEND = ['src/Mail/ClubActivityMail.php', 'src/Mail/ClubMailResend.php', 'public/manage/_club-mail-history.php', 'public/manage/club-mail-resend.php', 'public/manage/club-register.php', 'public/manage/club-finance.php']
 PROFILES['club-resend-20261218']=(CLUB_RESEND,[CLUB_RESEND[0],*CLUB_RESEND[4:]])
+# 更新の事務局照合と入金日時の表示だけを差し替える。台帳や受付設定は保護する。
+CLUB_ROSTER_REVIEW = ['public/manage/club-register.php','public/manage/club-finance.php']
+PROFILES['club-roster-20261219']=(CLUB_ROSTER_REVIEW,CLUB_ROSTER_REVIEW)
 CLUB_ACCOUNT_LINK = ['public/entry/clubregist.php','public/entry/login.php']
 PROFILES['club-account-link-20261214']=(CLUB_ACCOUNT_LINK,CLUB_ACCOUNT_LINK)
 
@@ -315,7 +318,7 @@ class Release:
         require(all(state['flags'][k] is False for k in ['license_self_service_enabled',
                 'insurance_intents_enabled', 'yucho_import_enabled']), 'Held feature enabled')
         require(state['years'] == '2027\tshadow', 'Year source mode changed')
-        if self.profile in ['invite-sender-20261215', 'operation-help-20261215', 'entry-help-20261215', 'portal-contact-20261216', 'club-jaf-20261216', 'club-refund-20261216', 'club-refund-20261217', 'club-bank-20261217', 'club-refund-20261218', 'club-followup-20261218', 'club-activity-mail-20261218', 'club-resend-20261218']:
+        if self.profile in ['invite-sender-20261215', 'operation-help-20261215', 'entry-help-20261215', 'portal-contact-20261216', 'club-jaf-20261216', 'club-refund-20261216', 'club-refund-20261217', 'club-bank-20261217', 'club-refund-20261218', 'club-followup-20261218', 'club-activity-mail-20261218', 'club-resend-20261218','club-roster-20261219']:
             require(all(state['flags'][k] is True for k in ['club_intake_enabled','staff_role_requests_enabled',
                     'staff_invitations_enabled']), 'Club or staff settings changed')
             require(not state['flags']['temporary_intake_enabled'] and not state['flags']['license_export_enabled'],

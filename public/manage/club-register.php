@@ -9,6 +9,10 @@ use Jmrc\Club\ClubIntakeService;
 use Jmrc\Club\ClubIntakePolicy;
 use Jmrc\Club\ClubRegistrationData;
 use Jmrc\Club\ClubFeePolicy;
+use Jmrc\Club\ClubRoster;
+
+// テスト24。2027年度の更新では、申請者向けの検索結果と事務局が使う前年度名簿を分ける。
+$useRoster=static fn(array $r):bool=>(int)$r['year']===2027 && $r['registration_kind']==='renewal';
 $auth=jmrc_auth();$user=$auth->requireIdentity();$db=jmrc_db();$config=jmrc_auth_config();$service=new ClubIntakeService($db,$config);
 $office=$service->isOffice($user['id']);$staff=(new \Jmrc\Club\ClubDuties($db))->allowed($user['id'],'read');$json=($_GET['format']??'')==='json';$quote=null;$record=null;$values=[];$reuse=null;
 $closure=new \Jmrc\Club\ClubReviewClosure($db,$config);
@@ -49,7 +53,12 @@ if($_SERVER['REQUEST_METHOD']==='POST'){
     elseif($action==='link'){
         $target=$text($_POST,'target_ref');$club=0;$legacy=0;$roster='';
         if($target!==''){if(!preg_match('/^(portal|legacy|roster2026):([1-9][0-9]{0,18})$/D',$target,$m)){throw new HttpFailure(422,'照合するクラブを選択してください');}if($m[1]==='portal'){$club=(int)$m[2];}elseif($m[1]==='legacy'){$legacy=(int)$m[2];}else{$roster=$m[2];}}
-        $out=$service->link($user['id'],$number($_POST,'id'),$number($_POST,'row_version'),$club,$text($_POST,'fixed_code'),($_POST['checked']??'')==='1',$legacy,$roster);
+        $id=$number($_POST,'id');
+        // 古い画面や直接送信で他地区の台帳IDに接続しない。版・権限・番号の再検査は従来どおりlinkで行う。
+        if($office && $useRoster($service->read($user['id'],$id)) && !ClubRoster::find($roster)){
+            throw new HttpFailure(409,'2026年度の近畿の名簿からクラブを選んでください。見つからない場合は前年度の登録資料を確認してください。');
+        }
+        $out=$service->link($user['id'],$id,$number($_POST,'row_version'),$club,$text($_POST,'fixed_code'),($_POST['checked']??'')==='1',$legacy,$roster);
     }elseif($action==='issue'){
         $r=$service->read($user['id'],$number($_POST,'id'));if(!$r['club_year_id']){throw new HttpFailure(409,'申請後のクラブ照合が必要です');}
         $out=(new \Jmrc\Billing\BillingService($db))->issueClub($user['id'],(int)$r['club_year_id']);
@@ -166,13 +175,22 @@ foreach($groups as $group=>$labels):?><fieldset><legend><?=$e($group)?></legend>
 <div class="office-submit"><button class="office-button secondary" name="action" value="quote" formnovalidate>会費だけ確認する</button><button class="office-button" name="action" value="<?=$record?'update':'submit'?>" <?=!($record?$reviewOpen:$open)||($record&&$record['review_state']==='linked')?'disabled':''?>><?=$record?($record['review_state']==='returned'?'訂正して再申請する':'申請内容を訂正する'):'申請を提出する'?></button></div></form></section>
 <?php if($office&&$record&&in_array($record['review_state'],['submitted','renewal_review'],true)):?><section class="office-panel"><h2>申請の差し戻し</h2><p>番号や区分が誤っている場合は、理由を記載して差し戻します。申請者が訂正して再申請するまで、年度登録へ接続できません。<?=($config['club_return_mail_enabled']??false)===true?'申請者の登録メールに確認の案内を送り、support@jmrc-kinki.com に控えを送ります。理由はメールに載せません。':'メールは自動送信されません。申請者に個別に連絡してください。'?></p><form method="post" class="office-form" aria-label="申請の差し戻し"><?php $hidden('return');?><div class="office-field office-wide"><label for="return-reason">訂正してほしい項目と理由</label><textarea id="return-reason" name="reason" required maxlength="2000"></textarea></div><div class="office-submit"><button class="office-button secondary" <?=$reviewOpen?'':'disabled'?>>理由を添えて差し戻す</button></div></form></section><?php endif;?>
 <?php if($office&&$record&&in_array($record['review_state'],['submitted','renewal_review'],true)):
-// 先頭50件の外も番号・名称で検索する。同じ5桁の別クラブは候補に残し、選択は事務局に委ねる。
-$reviewCandidates=array_column($candidates,null,'ref');
+$official=$useRoster($record);
 $normalize=static fn($v)=>mb_strtolower(trim(\Jmrc\Input\TextInput::normalize((string)$v)),'UTF-8');
 $matchFields=['jaf_number'=>'candidate_jaf_number','club_name'=>'name','club_short'=>'short_name'];
-foreach(array_keys($matchFields) as $field){
-    $term=$normalize($record['data'][$field]??'');
-    if($term!==''&&mb_strlen($term)<=128){$reviewCandidates+=array_column($service->candidates($user['id'],$term),null,'ref');}
+$reviewCandidates=[];
+if($official){
+    // 名簿の6桁で選び、接続時に旧台帳の重複・削除・既存の内部IDを再確認する。
+    foreach(ClubRoster::rows() as $row){
+        $ref='roster2026:'.$row['code'];
+        $reviewCandidates[$ref]=['ref'=>$ref]+$row+ClubFeePolicy::candidateFields($row['code']);
+    }
+}else{
+    $reviewCandidates=array_column($candidates,null,'ref');
+    foreach(array_keys($matchFields) as $field){
+        $term=$normalize($record['data'][$field]??'');
+        if($term!==''&&mb_strlen($term)<=128){$reviewCandidates+=array_column($service->candidates($user['id'],$term),null,'ref');}
+    }
 }
 $matches=[];
 foreach($reviewCandidates as $ref=>$candidate){
@@ -186,9 +204,13 @@ foreach($reviewCandidates as $ref=>$candidate){
     }
     if($reasons){$matches[$ref]=implode('・',$reasons);}
 }
-?><section class="office-panel"><h2>提出後の事務局照合</h2><p>更新・再加入は旧台帳または2026年度名簿の候補を選択します。名簿にだけあるクラブは、事務局が番号・申請者を照合した後にポータルへ接続します。旧台帳は変更しません。番号が空欄のときは、JAFから回答が届いてから、下の欄にその番号を入力してください。仮の番号は使わないでください。これは入金後の年度承認とは別の、登録情報の接続です。</p>
-<form method="post" class="office-form"><?php $hidden('link');?><div class="office-field office-wide"><label for="target-ref">照合した既存クラブ（新規は未選択）</label><p id="target-hint"><?=count($matches)?>件の候補があります。番号が同じでも別のクラブの場合があります。名称と登録履歴を確かめて選んでください。</p>
-<select id="target-ref" name="target_ref" aria-describedby="target-hint"><option value="">新規クラブ（既存クラブを選ばない）</option>
+?><section class="office-panel"><h2>提出後の事務局照合</h2>
+<?php if($official):?>
+<p>更新の申請が、前年度と同じクラブから届いたかを確認します。2026年度の近畿の名簿（<?=count($reviewCandidates)?>件）から、クラブ名・略称・6桁のコードを確認して選んでください。申請内容と一致する項目があるクラブを先に表示します。</p>
+<p>名簿にないときは、別のクラブを選ばず、前年度の登録資料を確認してください。照合が済んだら、会費の請求に進みます。年度承認は入金を確認した後に行います。</p>
+<?php else:?><p>更新・再加入は旧台帳または2026年度名簿の候補を選択します。名簿にだけあるクラブは、事務局が番号・申請者を照合した後にポータルへ接続します。旧台帳は変更しません。番号が空欄のときは、JAFから回答が届いてから、下の欄にその番号を入力してください。仮の番号は使わないでください。これは入金後の年度承認とは別の、登録情報の接続です。</p><?php endif;?>
+<form method="post" class="office-form"><?php $hidden('link');?><div class="office-field office-wide"><label for="target-ref">照合した既存クラブ<?=$official?"（2026年度の近畿の名簿）":"（新規は未選択）"?></label><p id="target-hint">申請と一致する項目があるクラブは<?=count($matches)?>件です。番号が同じでも別のクラブの場合があります。名称と登録履歴を確かめて選んでください。</p>
+<select id="target-ref" name="target_ref" aria-describedby="target-hint" <?=$official?"required":""?>><option value=""><?=$official?"前年度のクラブを選んでください":"新規クラブ（既存クラブを選ばない）"?></option>
 <?php foreach(array_keys($matches+$reviewCandidates) as $ref):$c=$reviewCandidates[$ref];?><option value="<?=$e($c['ref'])?>"><?=$e(isset($matches[$ref])?'【'.$matches[$ref].'】 ':'')?><?=$e($c['name'].' ／ '.$c['short_name'].' ／ '.$c['code'])?></option><?php endforeach;?></select></div><div class="office-field"><label for="fixed-code">JAFが決めた登録番号（5桁）</label><input id="fixed-code" name="fixed_code" inputmode="numeric" maxlength="5" pattern="[0-9]{5}" <?=$awaitingJaf?'required':''?>></div><div class="office-field office-wide"><label><input type="checkbox" name="checked" value="1" required>申請者・クラブ・区分・登録履歴・コードを照合しました<?php if(($record['data']['jaf_kind']??'')!=='business'):?>。JAFの登録・更新が完了していることも確認しました<?php endif;?></label></div><div class="office-submit"><button class="office-button" <?=$reviewOpen?'':'disabled'?>>照合結果を年度登録へ接続する</button></div></form></section><?php endif;?>
 <section class="office-panel"><h2 id="club-list-title"><?=$listOffice?'事務局の申請一覧':'自分の申請一覧'?></h2><?php if($staff):?><p><a href="?all=1#club-list-title">事務局：提出済み申請を確認する</a></p><?php endif;?>
 <search><form method="get" action="/manage/club-register.php#club-list-title" class="office-form" aria-labelledby="club-list-title">

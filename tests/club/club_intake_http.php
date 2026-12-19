@@ -185,15 +185,23 @@ use Jmrc\Input\TextInput as TextInput;
     check('近畿以外の旧候補は資格根拠ではない参考情報として保持',in_array('legacy:'.($legacyId+1),array_column($candidates,'ref'),true));
     check('旧近畿候補のIDを直接送っても流用を拒否',$post($owner,array_replace($form,['jaf_number'=>'99991','request_key'=>bin2hex(random_bytes(24)),'registration_kind'=>'renewal','candidate_ref'=>'legacy:'.$legacyId]))['status']===422);
     check('候補検索でもローマ数字を英字に変換しない',!in_array('legacy:'.$legacyId,array_column($service->candidates(1,'ABC III'),'ref'),true));
-    $renew=$post($owner,array_replace($form,['jaf_number'=>'99991','request_key'=>bin2hex(random_bytes(24)),'registration_kind'=>'renewal','candidate_ref'=>'']));$renew=json_decode($renew['body'],true);$rid=(int)$renew['id'];
+    $renew=$post($owner,array_replace($form,['jaf_number'=>'27018','club_name'=>'関西医科大学自動車部','club_short'=>'KMUAC','jaf_kind'=>'associate','request_key'=>bin2hex(random_bytes(24)),'registration_kind'=>'renewal','candidate_ref'=>'']));$renew=json_decode($renew['body'],true);$rid=(int)$renew['id'];
     check('更新選択は事務局確認待ちで保存し権限を自動付与しない',$renew['review_state']==='renewal_review'&&$renew['club_year_id']===null&&(int)$renew['joining_yen']===0);
-    check('更新の確認チェックなしは接続できない',$post($office,['action'=>'link','id'=>$rid,'row_version'=>1,'target_ref'=>'legacy:'.$legacyId,'fixed_code'=>'99991'])['status']===409);
-    $db->exec("INSERT INTO jmrc_affiliated_clubs(club_code,name,short_name,branch_name,format_status,join_date) VALUES('299991','架空ＡＢＣ　Ⅲ','候補','架空','架空','2020-01-01')");
+    check('更新の確認チェックなしは接続できない',$post($office,['action'=>'link','id'=>$rid,'row_version'=>1,'target_ref'=>'roster2026:327018','fixed_code'=>'27018'])['status']===409);
+    $db->exec("INSERT INTO jmrc_affiliated_clubs(club_code,name,short_name,branch_name,format_status,join_date) VALUES('227018','架空ＡＢＣ　Ⅲ','候補','架空','架空','2020-01-01')");
     $candidate=(int)$db->lastInsertId();
-    $choices=$office->request($path.'?id='.$rid)['body'];
+    // 架空の旧台帳には同じ末尾5桁の他地区クラブと、名簿に載った対象クラブを用意する。
+    $db->exec("UPDATE jmrc_affiliated_clubs SET club_code='327018' WHERE id=$legacyId");
+    $choices=$office->request($path.'?q=99999&id='.$rid)['body'];
     check('照合欄に候補と一致理由を表示し自動接続しない',str_contains($choices,'id="target-hint"')&&str_contains($choices,'名称一致')&&str_contains($choices,'JAF番号一致'));
+    preg_match('/<select id="target-ref"[^>]*>(.*?)<\/select>/s',$choices,$select);
+    preg_match_all('/value="roster2026:([0-9]{6})"/',$select[1]??'',$options);
+    $codes=array_column(\Jmrc\Club\ClubRoster::rows(),'code');
+    check('更新照合は検索条件によらず公式90件だけでKMUACが先頭',count($options[1])===90&&!array_diff($codes,$options[1])&&$options[1][0]==='327018'&&str_contains($select[1],'KMUAC')&&!str_contains($select[1],'legacy:')&&!str_contains($select[1],' selected'));
+    check('同じ5桁の別クラブも6桁ごとに残す',in_array('227089',$options[1],true)&&in_array('327089',$options[1],true));
+    check('名簿外の他地区IDの直接送信を拒否',$post($office,['action'=>'link','id'=>$rid,'row_version'=>1,'target_ref'=>'legacy:'.$candidate,'fixed_code'=>'27018','checked'=>'1'])['status']===409);
     $db->exec("DELETE FROM jmrc_affiliated_clubs WHERE id=$candidate");
-    $linked=$office->request($path,['action'=>'link','id'=>$rid,'row_version'=>1,'target_ref'=>'legacy:'.$legacyId,'fixed_code'=>'99991','checked'=>'1','_csrf'=>identity($office)['csrf']]);
+    $linked=$office->request($path,['action'=>'link','id'=>$rid,'row_version'=>1,'target_ref'=>'roster2026:327018','fixed_code'=>'27018','checked'=>'1','_csrf'=>identity($office)['csrf']]);
     check('接続完了と請求への案内を一度だけ表示',$linked['status']===303&&str_contains($office->request($path.'?id='.$rid)['body'],'年度登録に接続しました。')
         &&!str_contains($office->request($path.'?id='.$rid)['body'],'年度登録に接続しました。'));
     check('旧クラブは照合後にだけ新台帳へ接続',$linked['status']===303&&(int)$db->query('SELECT COUNT(*) FROM portal_clubs WHERE legacy_affiliated_id='.$legacyId)->fetchColumn()===1);
