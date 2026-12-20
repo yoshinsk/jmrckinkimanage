@@ -18,6 +18,10 @@ try {
     check('保留中もCSRF欠落は拒否',$layoutOffice->request('/manage/billing.php?format=json',['action'=>'confirm','id'=>1])['status']===400);
     check('保留中の新規本人申請は既存サービスで拒否',submitMember($layoutMember,['member_type'=>'general','competition_type'=>'国内B','official_type'=>'コースB1','year'=>(int)gmdate('Y')+1,'club_year_id'=>101,'identifier_id'=>101])['status']===422);
     check('受付保留の確認で既存の申請・入金・承認を更新しない',$layoutState()===$layoutBefore);
+    check('M7 受付停止時も本人がライセンスの確認場所を把握できる',str_contains($layoutMember->request('/manage/memberships.php')['body'],'既存のJAFライセンス情報を確認する'));
+    check('M7 画面からの所属再確認なしの送信を拒否',$layoutMember->request('/manage/memberships.php',[
+        '_csrf'=>identity($layoutMember)['csrf'],'request_key'=>bin2hex(random_bytes(24)),'member_type'=>'general'
+    ])['status']===422);
     // 資格の参照先が切替済みでも、本人受付の開始前にはフォームを表示しない。
     $db->exec("UPDATE portal_years SET source_mode='portal',member_self_open_at=UTC_TIMESTAMP()+INTERVAL 5 YEAR");
     $html=$layoutMember->request('/manage/memberships.php')['body'];

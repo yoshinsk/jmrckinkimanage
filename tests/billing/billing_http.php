@@ -27,6 +27,10 @@ $member=new Browser();$member->login(3);$host=new Browser();$host->login(2);$fin
 $s=submitMember($member,['member_type'=>'general','competition_type'=>'国内B','official_type'=>'コースB1','year'=>$nowYear,'club_year_id'=>900,'identifier_id'=>101]);
 check('請求用General申請',$s['status']===201);
 $mid=(int)json_decode($s['body'],true)['id'];
+// M5。別年度の受付や正本の切替だけでは本人の会費請求を開かない。
+$db->exec("UPDATE portal_years SET member_self_open_at=UTC_TIMESTAMP()+INTERVAL 1 DAY WHERE year=$nowYear");
+check('M5 開始前の直接請求は拒否',billPost($member,'issue',$mid)['status']===409);
+$db->exec("UPDATE portal_years SET member_self_open_at=UTC_TIMESTAMP()-INTERVAL 30 DAY WHERE year=$nowYear");
 check('会費マスター未設定は請求停止',billPost($member,'issue',$mid)['status']===422);
 $db->exec("INSERT INTO portal_fee_rules(year,purpose_code,member_type,amount_yen,charge_unit,valid_from,valid_until,enabled)
     VALUES($nowYear,'membership_fee','general',2000,'year',UTC_TIMESTAMP()-INTERVAL 1 DAY,UTC_TIMESTAMP()+INTERVAL 60 DAY,1),
@@ -35,6 +39,26 @@ $db->exec("INSERT INTO portal_fee_rules(year,purpose_code,member_type,amount_yen
 check('口座未設定は請求停止',billPost($member,'issue',$mid)['status']===422);
 $db->exec("INSERT INTO portal_bank_accounts(purpose_code,display_name,details_cipher,payment_url,enabled,updated_by)
     VALUES('membership_fee','架空ゆうちょ銀行','synthetic-account','https://example.invalid/pay',1,1)");
+$accountId=(int)$db->lastInsertId();
+$bankBox=new \Jmrc\Card\SecretBox(jmrc_auth_config()['data_key']);
+$bankChange=$db->prepare('UPDATE portal_bank_accounts SET details_cipher=? WHERE id=?');
+$bankChange->execute([$bankBox->seal("【保険料振込先】\n架空銀行A <script>例</script>",'jmrc:bank-account:v1:'.$accountId),$accountId]);
+// 本番の2027年度にも、実行年が異なる検証環境にも対応する。
+$plan='/manage/preparation.php?section=member_opening';
+check('M6 一般本人に設定を見せない',$member->request($plan)['status']===403);
+check('M6 設定変更のPOST不可',$finance->request($plan,['action'=>'open'])['status']===405);
+if(in_array(2027,[$nowYear,$future,$future+1],true)){
+    $checkPlan=static fn()=>json_decode($finance->request($plan.'&format=json')['body'],true)['data'];
+    $snapshot=$checkPlan();
+    check('M6 事務局の確認画面は件数だけを返す',!$snapshot['writes_enabled']&&!$snapshot['opening_authorized']
+        &&$snapshot['bank_ready']&&!str_contains(json_encode($snapshot,JSON_UNESCAPED_UNICODE),'架空銀行A')
+        &&str_contains($finance->request($plan)['body'],'年度資格の判定'));
+    $db->exec("INSERT INTO portal_bank_accounts(purpose_code,display_name,details_cipher,enabled,updated_by)
+        VALUES('membership_fee','重複検証','unavailable',1,1)");
+    $duplicateBank=(int)$db->lastInsertId();
+    check('M6 振込先が複数なら要確認',!$checkPlan()['bank_ready']);
+    $db->exec("DELETE FROM portal_bank_accounts WHERE id=$duplicateBank");
+}
 check('旧管理者だけでは他人へ請求不可',billPost($admin,'issue',$mid)['status']===403);
 $r=billPost($member,'issue',$mid);$i=json_decode($r['body'],true);$iid=(int)($i['id']??0);
 check('本人の年度会費2000円請求',$r['status']===200 && (int)$i['amount_yen']===2000);
@@ -42,11 +66,18 @@ check('請求レスポンスに暗号文なし',!str_contains($r['body'],'synthe
 check('請求再送は同一ID',(int)json_decode(billPost($member,'issue',$mid)['body'],true)['id']===$iid);
 $db->exec("UPDATE portal_fee_rules SET amount_yen=2500 WHERE year=$nowYear");
 check('発行済み会費はマスター変更でも2000円',(int)billState($member,$iid)['amount_yen']===2000);
+$bankChange->execute([$bankBox->seal('架空銀行B','jmrc:bank-account:v1:'.$accountId),$accountId]);
+$guidePath='/manage/billing.php?invoice='.$iid;
+$billHtml=$member->request($guidePath)['body'];
+check('M5 請求時の口座だけを本人向けに表示',str_contains($billHtml,'架空銀行A &lt;script&gt;')&&str_contains($billHtml,'【請求額の振込先】')&&!str_contains($billHtml,'架空銀行B'));
+check('M5 他人の口座を取得できずJSONにも返さない',$admin->request($guidePath)['status']===403
+    &&!str_contains(json_encode(billState($member,$iid),JSON_UNESCAPED_UNICODE),'架空銀行A'));
 check('本人による入金自己承認を拒否',billPost($member,'confirm',$iid,['amount'=>2000,'reference'=>'SELF'])['status']===403);
 check('CSRFなし入金拒否',$finance->request('/manage/billing.php?format=json',['action'=>'confirm','id'=>$iid,'amount'=>2000,'reference'=>'CSRF'])['status']===400);
 $key=bin2hex(random_bytes(24));
 $partial=billPost($finance,'confirm',$iid,['amount'=>700,'reference'=>'BANK-1','operation'=>$key]);
 check('一部入金を確認',$partial['status']===200 && (int)json_decode($partial['body'],true)['balance_yen']===1300);
+check('M5 一部入金後の振込案内は残額のみ',str_contains($member->request($guidePath)['body'],'残額 1,300 円'));
 check('一部入金の再送は重複なし',billPost($finance,'confirm',$iid,['amount'=>700,'reference'=>'BANK-1','operation'=>$key])['status']===200 && (int)$db->query("SELECT COUNT(*) FROM portal_payments WHERE source_key='BANK-1'")->fetchColumn()===1);
 check('同じ銀行取引の二重登録拒否',billPost($finance,'confirm',$iid,['amount'=>700,'reference'=>'BANK-1'])['status']===409);
 check('不足入金では未払い・無効',!billState($member,$iid)['eligibility']['paid'] && !billState($member,$iid)['eligibility']['active']);
@@ -54,6 +85,8 @@ check('他クラブ承認権限のない本人を拒否',billPost($admin,'approv
 check('所属クラブ代表がGeneral承認',billPost($host,'approve',$mid)['status']===200);
 check('承認だけでは有効にならない',!billState($member,$iid)['eligibility']['active']);
 $full=billPost($finance,'confirm',$iid,['amount'=>1500,'reference'=>'BANK-2']);$f=json_decode($full['body'],true);
+$paidHtml=$member->request($guidePath)['body'];
+check('M5 完済後の再振込と決済リンクを防止',str_contains($paidHtml,'追加の支払いは不要')&&!str_contains($paidHtml,'架空銀行A')&&!str_contains($paidHtml,'決済ページへ'));
 check('過入金は未充当200円',$full['status']===200 && (int)$f['unallocated_yen']===200);
 check('承認と満額入金で有効',billState($member,$iid)['eligibility']['active']);
 check('有効状態を同じ取引で保存',$db->query("SELECT status FROM portal_memberships WHERE id=$mid")->fetchColumn()==='active');

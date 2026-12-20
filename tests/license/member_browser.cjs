@@ -51,11 +51,16 @@ async function run(engine,name,device,uid){
    const license=(await json(owner.c,'licenses.php?format=json')).licenses.at(-1);
    check(prefix+' 指定種別と発行日を期限と分離',license.license_types.join(',')==='国内B'&&license.issued_on==='2026-01-01'&&license.expires_on===null);
    await navigate(p,'memberships.php');const form=p.getByRole('form',{name:'General申請',exact:true});await form.getByLabel('年度',{exact:true}).selectOption(String(new Date().getUTCFullYear()));await form.getByLabel('所属クラブ',{exact:true}).selectOption('900');await form.getByLabel('登録済みライセンス',{exact:true}).selectOption(String(license.id));await form.getByRole('group',{name:'競技ライセンスの種類（必須・複数選択可）',exact:true}).getByLabel('国内B',{exact:true}).check();await form.getByRole('group',{name:'審判員ライセンスの種類（必須・複数選択可）',exact:true}).getByLabel('なし',{exact:true}).check();
+   // M3。以前の所属に頼らず、選び直したクラブの確認を必須にする。
+   const confirmClub=form.locator('[name=club_checked]');
+   check(prefix+' 所属未確認のまま送信できない',await confirmClub.evaluate(el=>el.required && !el.checkValidity()));
+   await confirmClub.check();
    const initial=await form.evaluate(f=>Object.fromEntries(new FormData(f)));await layout(p,'general-form');await submit(p,form.getByRole('button',{name:'Generalを申請',exact:true}));
    check(prefix+' General申請の受理表示',(await p.getByRole('status').innerText()).includes('申請を受け付けました'));
    let mine=await json(owner.c,'memberships.php?format=json');const membership=mine.memberships.find(m=>m.member_type==='general');assert.ok(membership);
    const repeated=await owner.c.request.post('https://web/manage/memberships.php?format=json',{form:initial});check(prefix+' 同じ申請の再送で重複しない',repeated.status()===200 && (await repeated.json()).id===membership.id);
    await navigate(p,'billing.php');await submit(p,p.getByRole('form',{name:`申請番号 ${membership.id} の請求`,exact:true}).getByRole('button'));let invoicePath=await p.getByRole('link',{name:'最新の資格・入金明細を表示',exact:true}).getAttribute('href');
+   check(prefix+' 未払いの本人だけに振込先を表示',await p.getByRole('heading',{name:'請求発行時の振込先'}).isVisible());
    // 先行HTTP試験が当年会費を2,500円に変更済み。表示金額を固定の2,000円にしないことも確認する。
    let invoice=await json(owner.c,'billing.php'+invoicePath+'&format=json');check(prefix+' 一度だけ請求し入金前は無効',Number(invoice.amount_yen)===2500 && invoice.balance_yen===2500 && !invoice.eligibility.active);
    await navigate(p,'billing.php');await submit(p,p.getByRole('form',{name:`申請番号 ${membership.id} の請求`,exact:true}).getByRole('button'));check(prefix+' 請求の再表示でも同じ請求ID',(await p.getByRole('link',{name:'最新の資格・入金明細を表示',exact:true}).getAttribute('href'))===invoicePath);
@@ -78,9 +83,11 @@ async function run(engine,name,device,uid){
    await navigate(finance.p,'billing.php');const reverse=finance.p.getByRole('form',{name:'充当の訂正',exact:true});await reverse.getByLabel('元の充当ID',{exact:true}).fill(String(invoice.allocations[0].id));await reverse.getByLabel('訂正理由',{exact:true}).fill('スマートフォンでの架空入金訂正');await submit(finance.p,reverse.getByRole('button'));
    const reversed=await json(owner.c,'billing.php'+invoicePath+'&format=json');check(prefix+' 入金訂正で資格が無効に戻る',reversed.balance_yen===1000 && !reversed.eligibility.active && reversed.allocations.some(a=>a.reverses_id!==null));
    await navigate(p,'billing.php'+invoicePath);await layout(p,'reversed-invoice');
+   check(prefix+' 入金訂正後は残額を案内',(await p.locator('main').innerText()).includes('残額 1,000 円'));
    await navigate(finance.p,'billing.php');const reallocate=finance.p.getByRole('form',{name:'訂正後の再充当',exact:true});await reallocate.getByLabel('請求ID',{exact:true}).fill(String(invoice.id));await reallocate.getByLabel('入金ID',{exact:true}).fill(String(invoice.allocations[0].payment_id));await reallocate.getByLabel('充当額',{exact:true}).fill('1000');await submit(finance.p,reallocate.getByRole('button'));
    invoice=await json(owner.c,'billing.php'+invoicePath+'&format=json');check(prefix+' 同じ請求への再充当で資格を再判定',invoice.balance_yen===0 && invoice.eligibility.active);
    await navigate(p,'billing.php'+invoicePath);check(prefix+' 請求額と資格を画面で確認',await p.locator('[data-amount=total]').innerText()==='2,500 円' && await p.locator('[data-state=active]').innerText()==='有効');await layout(p,'paid-invoice');
+   check(prefix+' 完済後は振込先も決済リンクも表示しない',(await p.locator('main').innerText()).includes('追加の支払いは不要')&&await p.getByText('決済ページへ').count()===0&&await p.getByText('請求発行時の振込先').count()===0);
    await navigate(finance.p,'billing.php'+invoicePath);await layout(finance.p,'finance-invoice',false);await layout(office.p,'office-invoices',false);
    await navigate(p,'memberships.php');const temp=p.getByRole('form',{name:'Temporary申請',exact:true});await temp.getByLabel('イベント',{exact:true}).selectOption('101');await submit(p,temp.getByRole('button'));mine=await json(owner.c,'memberships.php?format=json');check(prefix+' Temporaryは主催承認待ち',mine.memberships.some(m=>m.member_type==='temporary' && m.application_status==='submitted' && !m.eligibility.active));
    const csrf=await p.locator('[name=_csrf]').first().inputValue();const duplicate=await owner.c.request.post('https://web/manage/memberships.php?format=json',{form:{_csrf:csrf,member_type:'temporary',event_id:102,request_key:crypto.randomBytes(24).toString('hex')}});check(prefix+' Temporaryの同日別イベント申請を拒否',duplicate.status()===409);await layout(p,'applications');

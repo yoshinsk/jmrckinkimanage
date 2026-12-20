@@ -111,6 +111,7 @@ def main():
     review_paths+=['src/Profile/ClubMemberView.php']
     review_paths+=['src/Club/ClubDuties.php','tests/club/club_duties_http.php','tests/auth/seed.php','tests/auth/run_http.php']
     review_paths+=['tests/club/club_readiness_http.php','tests/club/club_refund_http.php','design/phase2/024_club_refund_accounts.sql','src/Club/ClubRefundAccount.php','public/manage/club-refund.php']
+    review_paths+=['design/phase2/028_general_fee_2027.sql','tests/billing/member_opening.lab.php']
     review_paths+=['design/phase2/027_club_office_records.sql','src/Club/ClubOfficeRecords.php']
     review_paths+=['design/phase2/025_club_refund_reviews.sql','design/phase2/026_club_refund_followup.sql','src/Mail/ClubReturnNotice.php','src/Mail/ClubActivityMail.php','src/Mail/ClubMailResend.php', 'public/manage/_club-mail-history.php', 'public/manage/club-mail-resend.php']
     review_paths+=['tests/auth/review_members_xlsx.php']
@@ -268,6 +269,20 @@ function send_mail(...$args): bool {
         db_sql((ROOT/'design/phase2/020_club_joining_charges.sql').read_text(encoding='utf-8'))
         db_sql((ROOT/'design/phase2/026_club_refund_followup.sql').read_text(encoding='utf-8'))
         db_sql((ROOT/'design/phase2/027_club_office_records.sql').read_text(encoding='utf-8'))
+        # M5。入口を開かず料金だけ準備し、二回適用、年度境界、既存設定の保全と復元を確認する。
+        rule=(ROOT/'design/phase2/028_general_fee_2027.sql').read_text(encoding='utf-8')
+        trial=db_sql("""START TRANSACTION;
+          INSERT INTO portal_years(year,valid_from,valid_until,club_open_at,club_close_at,staff_open_at,member_self_open_at,source_mode,policy_version)
+          VALUES(2027,'2026-12-31 15:00:00','2027-12-31 15:00:00','2026-12-01','2027-03-31','2026-12-01','2026-12-31 15:00:00','shadow','trial');
+          """+rule+rule+"""
+          SELECT COUNT(*),MIN(amount_yen),MIN(charge_unit),MIN(enabled),MIN(valid_from<='2026-12-31 14:59:59.999999'),
+            MIN(valid_from='2026-12-31 15:00:00'),MIN(valid_until='2027-12-31 15:00:00') FROM portal_fee_rules WHERE year=2027;
+          UPDATE portal_fee_rules SET enabled=0 WHERE year=2027;
+          """+rule+"""SELECT COUNT(*),SUM(enabled) FROM portal_fee_rules WHERE year=2027;
+          ROLLBACK;
+          SELECT COUNT(*) FROM portal_fee_rules WHERE year=2027;""")
+        assert trial.stdout.decode().splitlines()[1::2]==['1\t2000\tyear\t1\t0\t1\t1','1\t0','0'],trial.stdout
+        print('M5 2027 fee and rollback PASS',flush=True)
         validate_fee_receipts()
         db_sql((ROOT/'design/phase2/015_license_details.sql').read_text(encoding='utf-8'))
         db_sql((ROOT/'design/phase2/016_license_registered_name.sql').read_text(encoding='utf-8'))
@@ -361,6 +376,9 @@ function send_mail(...$args): bool {
         assert b'successful' in nginx.stderr
         print('Testing login, logout and permission boundaries over HTTPS',flush=True)
         result=docker('exec','--user','www-data',NAMES[1],'php','/srv/tests/run_http.php',timeout=180)
+        boundary=docker('exec','-i','--user','www-data',NAMES[1],'php',data=(ROOT/'tests/billing/member_opening.lab.php').read_bytes())
+        assert boundary.stdout.count(b'PASS')==6,boundary.stdout
+        print('Member opening boundaries PASS 6',flush=True)
         report=json.loads(result.stdout)
         split=json.loads(docker('exec',NAMES[1],'php','/srv/tests/club_split_http.php',timeout=60).stdout)
         report['club_split_validation']=split

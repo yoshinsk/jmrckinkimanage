@@ -25,6 +25,42 @@ final class PreparationService
         }
     }
 
+    /** M5・M6。2027年度の切替前は予定時刻、開始後は現在時刻に適用する料金と口座を調べる。 */
+    public function memberOpening(int $actor,?\DateTimeImmutable $now=null):array
+    {
+        $this->access($actor);
+        $y=$this->query('SELECT source_mode,member_self_open_at,valid_from,valid_until FROM portal_years WHERE year=2027',[])->fetch(PDO::FETCH_ASSOC);
+        if(!$y){throw new HttpFailure(404,'2027年度が設定されていません。');}
+        $utc=new \DateTimeZone('UTC');
+        $time=($now??new \DateTimeImmutable('now',$utc))->setTimezone($utc)->format('Y-m-d H:i:s.u');
+        $scheduled='2026-12-31 15:00:00.000000';
+        $target=max($scheduled,$time);
+        $local=static fn($value)=>$value===null?'未設定':(new \DateTimeImmutable($value,$utc))->setTimezone(new \DateTimeZone('Asia/Tokyo'))->format('Y/m/d H:i:s');
+        $fees=$this->query("SELECT amount_yen,charge_unit FROM portal_fee_rules WHERE year=2027 AND member_type='general'
+            AND purpose_code='membership_fee' AND enabled=1 AND valid_from<=? AND ?<valid_until",[$target,$target])->fetchAll(PDO::FETCH_ASSOC);
+        $banks=$this->query("SELECT id,details_cipher FROM portal_bank_accounts WHERE purpose_code='membership_fee'
+            AND (year=2027 OR year IS NULL) AND enabled=1 AND (valid_from IS NULL OR valid_from<=?)
+            AND (valid_until IS NULL OR ?<valid_until)",[$target,$target])->fetchAll(PDO::FETCH_ASSOC);
+        // N35・N36。旧明細は支払済みとみなさず、会費の二重請求を避けるために照合する件数だけを示す。
+        $legacy=$this->scalar("SELECT COUNT(*) FROM jmrc_entry_fees f JOIN jmrc_entries e ON e.id=f.entry_id
+            JOIN jmrc_events ev ON ev.id=e.event_id WHERE YEAR(ev.event_date)=2027 AND f.amount>0
+            AND (f.item_name LIKE 'JMRC個人入会金%' OR f.item_name LIKE 'JMRC個人会員費%')",[]);
+        $clubs=$this->scalar("SELECT COUNT(*) FROM portal_club_years cy JOIN portal_club_categories cc ON cc.category_digit=cy.category_digit
+            WHERE cy.year=2027 AND cy.status='approved' AND cy.shortfall_suspended_at IS NULL AND cc.enabled=1",[]);
+        $period=$y['member_self_open_at']!==null && $y['member_self_open_at']<=$time && $time<$y['valid_until'];
+        return [
+            'scheduled_jst'=>$local($y['member_self_open_at']),'check_jst'=>$local($target),
+            'dates_match'=>$y['member_self_open_at']===$scheduled && $y['valid_from']===$scheduled && $y['valid_until']==='2027-12-31 15:00:00.000000',
+            'portal_source'=>$y['source_mode']==='portal','form_open'=>$period && $y['source_mode']==='portal',
+            'fee_count'=>count($fees),'fee_ready'=>count($fees)===1 && (int)$fees[0]['amount_yen']===2000 && $fees[0]['charge_unit']==='year',
+            'bank_count'=>count($banks),'bank_ready'=>count($banks)===1
+                && \Jmrc\Billing\BillingService::transferDetails((int)$banks[0]['id'],$banks[0]['details_cipher'],$this->config)!==null,
+            'legacy_fee_count'=>$legacy,'eligible_clubs'=>$clubs,
+            'license_enabled'=>($this->config['license_self_service_enabled']??false)===true,
+            'opening_authorized'=>false,'writes_enabled'=>false,
+        ];
+    }
+
     /** 設定は許可した真偽値だけを公開。鍵・接続先・口座本文・個人情報を返さない。 */
     public function overview(int $actor): array
     {

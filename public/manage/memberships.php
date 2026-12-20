@@ -36,6 +36,7 @@ if ($_SERVER['REQUEST_METHOD']!=='GET') { throw new \Jmrc\Auth\HttpFailure(405,'
 $categories=$db->query('SELECT category_digit,name FROM portal_club_categories WHERE enabled=1 ORDER BY category_digit')->fetchAll();
 $licenses=(new \Jmrc\License\LicenseService($db,jmrc_auth_config()))->listing($user['id']);
 $clubs=$db->query("SELECT cy.id,cy.year,COALESCE(cy.name_full,c.name_full) AS name_full,COALESCE(cy.name_short,c.name_short) AS name_short,cy.display_code FROM portal_club_years cy JOIN portal_clubs c ON c.id=cy.club_id
+    JOIN portal_club_categories cc ON cc.category_digit=cy.category_digit AND cc.enabled=1
     WHERE cy.status='approved' AND cy.shortfall_suspended_at IS NULL ORDER BY cy.year DESC,c.fixed_code")->fetchAll();
 $mine=$db->prepare('SELECT m.id,m.member_type,m.year,m.status,m.participation_date,d.competition_type,d.official_type,a.status AS application_status
     FROM portal_memberships m JOIN portal_applications a ON a.id=m.application_id LEFT JOIN portal_membership_declarations d ON d.membership_id=m.id WHERE m.user_id=? ORDER BY m.id DESC');
@@ -54,6 +55,9 @@ header('Content-Type: text/html; charset=utf-8');
 $openYears=$db->query("SELECT year FROM portal_years WHERE source_mode='portal' AND member_self_open_at IS NOT NULL
     AND member_self_open_at<=UTC_TIMESTAMP(6) AND UTC_TIMESTAMP(6)<valid_until ORDER BY year DESC")->fetchAll(PDO::FETCH_COLUMN);
 $clubs=array_filter($clubs,static fn($club)=>in_array($club['year'],$openYears));
+// 過去に登録した発行日なしのライセンスは参照用に残し、新規申請で選択させない。
+$usable=array_filter($licenses,static fn($license)=>!empty($license['issued_on']));
+$canRegister=(jmrc_auth_config()['license_self_service_enabled']??false)===true;
 $types=[];
 if($reuse){foreach($licenses as $license){foreach($license['license_types'] as $type){$types[$license['kind']][]=$type;}}}
 $events=$db->query("SELECT e.id,e.title,e.participation_date FROM portal_events e
@@ -81,21 +85,26 @@ jmrc_office_header('個人会員の申請','会員情報');
 <nav class="office-actions" aria-label="申請の確認先"><a class="office-button secondary" href="#applications">申請状況を確認</a><a class="office-button secondary" href="/manage/billing.php">会費・入金状況へ</a></nav>
 <section class="office-panel" aria-labelledby="general-heading"><h2 id="general-heading">General</h2>
 <p>JAF競技・審判員ライセンスと、券面の発行日の登録が必要です。運転免許証だけでは加入できません。発行日が未登録の場合は「既存のJAFライセンス情報を確認する」から入力してください。</p>
+<?php if(!$usable || count($usable)<count($licenses)):?>
+<p class="office-readonly"><?=$licenses?'発行日が未登録のライセンスは申請に使えません。':'申請に使えるライセンスがまだありません。'?>
+<?php if($canRegister):?><a href="/manage/licenses.php?reuse=entry">ライセンス情報を開く</a>を押して、券面の発行日を登録してください。保存したら、この画面に戻ります。
+<?php else:?>現在は本人による登録を停止しています。受付開始後にライセンス情報を開き、券面の発行日を登録してください。<?php endif;?></p>
+<?php endif;?>
 <?php if($openYears): ?>
 <form method="post" class="office-form" aria-label="General申請">
 <input type="hidden" name="_csrf" value="<?=$esc(jmrc_auth()->csrfToken())?>"><input type="hidden" name="request_key" value="<?=bin2hex(random_bytes(24))?>"><input type="hidden" name="member_type" value="general">
 <div class="office-field"><label for="general-year">年度</label><select id="general-year" name="year" required><option value="">年度を選択</option><?php foreach($openYears as $year): ?><option value="<?=$esc($year)?>"><?=$esc($year)?>年度</option><?php endforeach; ?></select></div>
 <div class="office-field office-wide"><label for="club-year">所属クラブ</label><select id="club-year" name="club_year_id" required aria-describedby="club-help"><option value="">所属クラブを選択</option><?php foreach($clubs as $club): ?><option value="<?=$esc($club['id'])?>"><?=$esc($club['year'].' '.$club['name_short'].'（'.$club['name_full'].'）')?></option><?php endforeach; ?></select><p id="club-help" class="office-help">上で選択した年度の所属クラブを選んでください。以前の所属先は自動で選ばれません。</p><label><input type="checkbox" name="club_checked" value="1" required>年度と所属クラブが正しいことを確認しました</label></div>
-<div class="office-field office-wide"><label for="license-id">登録済みライセンス</label><select id="license-id" name="identifier_id" required><option value="">ライセンスを選択</option><?php foreach($licenses as $license): ?><option value="<?=$esc($license['id'])?>"><?=$license['kind']==='jaf_competition'?'競技ライセンス':'審判員ライセンス'?></option><?php endforeach; ?></select></div>
+<div class="office-field office-wide"><label for="license-id">登録済みライセンス</label><select id="license-id" name="identifier_id" required><option value="">ライセンスを選択</option><?php foreach($usable as $license): ?><option value="<?=$esc($license['id'])?>"><?=$license['kind']==='jaf_competition'?'競技ライセンス':'審判員ライセンス'?>（発行日 <?=$esc($license['issued_on'])?>）</option><?php endforeach; ?></select></div>
 <p class="office-help office-wide">JAFライセンス番号は競技・審判員で共通です。両方の種類を選んでください。保有しない側は「なし」だけを選びます。旧自由記載は自動変換しません。</p>
 <?php foreach(['competition_type'=>['jaf_competition','競技ライセンスの種類'],'official_type'=>['jaf_official','審判員ライセンスの種類']] as $field=>[$kind,$title]):?>
 <fieldset class="license-form office-wide"><legend><?=$esc($title)?>（必須・複数選択可）</legend>
 <?php foreach(array_merge(['なし'],\Jmrc\License\LicenseTypes::options($kind)) as $index=>$label):$control=$field.'-'.$index;?>
 <div class="license-choice"><input id="<?=$esc($control)?>" type="checkbox" name="<?=$field?>[]" value="<?=$esc($label)?>" <?=in_array($label,$types[$kind]??[],true)?'checked':''?>><label for="<?=$esc($control)?>"><?=$esc($label)?></label></div>
 <?php endforeach;?></fieldset><?php endforeach;?>
-<?php if(!$licenses): ?><p class="office-readonly office-wide">申請に使用できるライセンスが登録されていません。事務局へ確認してください。</p><?php endif; ?>
-<?php if(!$clubs): ?><p class="office-readonly office-wide">選択できる承認済みクラブがありません。事務局へ確認してください。</p><?php endif; ?>
-<div class="office-submit"><button type="submit" class="office-button" <?=$licenses && $clubs?'':'disabled'?>>Generalを申請</button></div>
+
+<?php if(!$clubs): ?><p class="office-readonly office-wide">選択できるクラブがまだありません。所属先の代表者に年度登録の状況を確認してください。別のクラブを代わりに選ばないでください。</p><?php endif; ?>
+<div class="office-submit"><button type="submit" class="office-button" <?=$usable && $clubs?'':'disabled'?>>Generalを申請</button></div>
 </form>
 <?php else: ?><p class="office-readonly">Generalの申請受付は準備中です。</p><?php endif; ?>
 </section>

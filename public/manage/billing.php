@@ -32,7 +32,9 @@ if ($_SERVER['REQUEST_METHOD']==='POST') {
 } elseif ($_SERVER['REQUEST_METHOD']!=='GET') { throw new \Jmrc\Auth\HttpFailure(405,'POST required'); }
 if (isset($_GET['invoice'])) { $result=$service->read($user['id'],(int)$_GET['invoice']); }
 if ($json) { header('Content-Type: application/json; charset=utf-8');echo json_encode($result,JSON_UNESCAPED_UNICODE|JSON_THROW_ON_ERROR);exit; }
-$s=$db->prepare('SELECT id,year,member_type FROM portal_memberships WHERE user_id=? ORDER BY year DESC,id');$s->execute([$user['id']]);$members=$s->fetchAll();
+$s=$db->prepare("SELECT m.id,m.year,m.member_type,
+    (y.source_mode='portal' AND y.member_self_open_at<=UTC_TIMESTAMP(6) AND UTC_TIMESTAMP(6)<y.valid_until) AS can_issue
+    FROM portal_memberships m JOIN portal_years y ON y.year=m.year WHERE m.user_id=? ORDER BY m.year DESC,m.id");$s->execute([$user['id']]);$members=$s->fetchAll();
 $staff=jmrc_auth()->can('billing.confirm');
 $s=$db->prepare("SELECT i.id,i.invoice_no,COALESCE(m.year,cy.year) AS year,COALESCE(m.member_type,'club') AS member_type FROM portal_invoices i
  JOIN portal_invoice_charge_targets ch ON ch.invoice_id=i.id LEFT JOIN portal_memberships m ON m.id=ch.membership_id
@@ -60,12 +62,25 @@ jmrc_office_header('会費・入金状況','会費・入金');
 <section class="office-panel" aria-labelledby="invoice-heading"><h2 id="invoice-heading">請求 <?=$e($result['invoice_no'])?></h2><p class="office-meta">請求ID #<?=$e($result['id'])?></p>
 <div class="office-columns"><dl class="office-definition office-amounts"><dt>請求額</dt><dd data-amount="total"><?=number_format((int)$result['amount_yen'])?> 円</dd><dt>確認済み充当額</dt><dd data-amount="paid"><?=number_format((int)$result['paid_yen'])?> 円</dd><dt>残額</dt><dd data-amount="balance"><?=number_format((int)$result['balance_yen'])?> 円</dd></dl>
 <?php if(isset($result['eligibility'])): ?><section aria-labelledby="eligibility-heading"><h3 id="eligibility-heading">入金・承認・資格</h3><dl class="office-definition"><dt>入金</dt><dd data-state="paid"><?=$result['eligibility']['paid']?'確認済み':'未完了'?></dd><dt>承認</dt><dd data-state="approved"><?=$result['eligibility']['approved']?'承認済み':'未完了'?></dd><dt>資格</dt><dd data-state="active"><?=$result['eligibility']['active']?'有効':'現在は無効'?></dd></dl></section><?php endif; ?></div>
-<nav class="office-actions" aria-label="請求の確認"><a class="office-button secondary" href="?invoice=<?=$e($result['id'])?>">最新の資格・入金明細を表示</a><?php if($portalReady && !empty($result['payment_url_snapshot'])): ?><a class="office-button" href="<?=$e($result['payment_url_snapshot'])?>">決済ページへ</a><?php endif; ?></nav>
+<?php
+// 支払済み・取り消し・切替前は、振込や決済の操作を促さない。
+$payable=$portalReady && $result['status']==='issued' && (int)$result['balance_yen']>0;
+if(!empty($result['membership_id'])):
+    $payable=$payable && (int)$result['payer_user_id']===(int)$user['id'] && (bool)array_filter($members,static fn($m)=>$m['can_issue'] && (int)$m['id']===(int)$result['membership_id']);
+    if($payable):
+        $guide=$service->readInvoiceForTransfer($user['id'],(int)$result['id'],jmrc_auth_config()); ?>
+<h3>請求発行時の振込先</h3>
+<?php if($guide!==null):?><p class="office-readonly"><?=nl2br($e($guide))?></p>
+<p>未払いの場合は、残額 <?=number_format((int)$result['balance_yen'])?> 円をお支払いください。すでに支払った場合は、もう一度振り込まず、事務局に確認してください。</p>
+<?php else:?><p role="alert">振込先を確認できません。振り込む前に事務局にお問い合わせください。</p><?php endif;?>
+<?php elseif((int)$result['balance_yen']===0 && $result['status']==='finalized'):?><p class="office-readonly">全額の入金を確認しました。追加の支払いは不要です。</p>
+<?php endif;endif;?>
+<nav class="office-actions" aria-label="請求の確認"><a class="office-button secondary" href="?invoice=<?=$e($result['id'])?>">最新の資格・入金明細を表示</a><?php if($payable && !empty($result['payment_url_snapshot'])): ?><a class="office-button" href="<?=$e($result['payment_url_snapshot'])?>">決済ページへ</a><?php endif; ?></nav>
 <?php if(isset($result['allocations'])): ?><h3>入金明細</h3><?php if(!$result['allocations']): ?><p>入金の充当はまだありません。</p><?php else: ?><ul class="office-records"><?php foreach($result['allocations'] as $al): ?><li><strong>充当ID #<?=$e($al['id'])?></strong><dl class="office-definition"><dt>入金ID</dt><dd><?=$e($al['payment_id'])?></dd><dt>充当額</dt><dd><?=number_format((int)$al['amount_yen'])?> 円</dd><dt>記録日時（UTC）</dt><dd><?=$e($al['created_at'])?></dd><?php if($al['reverses_id']!==null): ?><dt>訂正対象の充当ID</dt><dd><?=$e($al['reverses_id'])?></dd><?php endif; ?></dl></li><?php endforeach; ?></ul><?php endif; ?><?php endif; ?>
 </section><?php endif; ?>
 <section class="office-panel" aria-labelledby="fees-heading"><h2 id="fees-heading">申請した会員の会費</h2>
 <?php if(!$members): ?><p>対象となる個人会員の申請はまだありません。</p><?php else: ?><ul class="office-records"><?php foreach($members as $m): ?><li><h3><?=$e($m['year'].'年度 '.($typeLabels[$m['member_type']]??$m['member_type']))?></h3><p class="office-meta">申請番号 #<?=$e($m['id'])?></p>
-<?php if($portalReady): ?><form method="post" action="/manage/billing.php" class="office-form" aria-label="申請番号 <?=$e($m['id'])?> の請求"><input type="hidden" name="_csrf" value="<?=$e(jmrc_auth()->csrfToken())?>"><input type="hidden" name="action" value="issue"><input type="hidden" name="id" value="<?=$e($m['id'])?>"><div class="office-submit"><button class="office-button" type="submit">請求を表示・発行</button></div></form><?php endif; ?>
+<?php if($m['can_issue']): ?><form method="post" action="/manage/billing.php" class="office-form" aria-label="申請番号 <?=$e($m['id'])?> の請求"><input type="hidden" name="_csrf" value="<?=$e(jmrc_auth()->csrfToken())?>"><input type="hidden" name="action" value="issue"><input type="hidden" name="id" value="<?=$e($m['id'])?>"><div class="office-submit"><button class="office-button" type="submit">請求を表示・発行</button></div></form><?php endif; ?>
 </li><?php endforeach; ?></ul><?php endif; ?></section>
 <section id="invoices" class="office-panel" aria-labelledby="invoices-heading"><h2 id="invoices-heading">発行済みの請求</h2><p class="office-help">直近100件を表示します。</p>
 <?php if(!$invoices): ?><p>発行済みの請求はありません。</p><?php else: ?><ul class="office-list"><?php foreach($invoices as $i): ?><li><a href="?invoice=<?=$e($i['id'])?>"><strong><?=$e($i['invoice_no'])?></strong><small><?=$e($i['year'].'年度 '.($typeLabels[$i['member_type']]??$i['member_type']).' / 請求ID #'.$i['id'])?></small></a></li><?php endforeach; ?></ul><?php endif; ?></section>

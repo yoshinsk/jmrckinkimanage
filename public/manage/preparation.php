@@ -8,9 +8,10 @@ $service=new \Jmrc\Operations\PreparationService(jmrc_db(),jmrc_auth_config());$
 if ($_SERVER['REQUEST_METHOD']!=='GET') { header('Allow: GET');http_response_code(405);exit('この画面は確認専用です'); }
 $integer=static function(string $key):int { $v=filter_var($_GET[$key]??null,FILTER_VALIDATE_INT,['options'=>['min_range'=>1]]);if (!$v) { throw new \Jmrc\Auth\HttpFailure(422,'確認する番号を入力してください'); }return $v; };
 $section=$_GET['section']??'overview';
-if (!is_string($section) || !in_array($section,['overview','club_opening','club','event','privacy','membership'],true)) { throw new \Jmrc\Auth\HttpFailure(422,'確認する項目を選択してください'); }
+if (!is_string($section) || !in_array($section,['overview','member_opening','club_opening','club','event','privacy','membership'],true)) { throw new \Jmrc\Auth\HttpFailure(422,'確認する項目を選択してください'); }
 $data=null;
 if ($section==='overview') { $data=$service->overview($actor); }
+elseif($section==='member_opening'){$data=$service->memberOpening($actor);}
 elseif($section==='club_opening'){$data=$service->clubOpening($actor,isset($_GET['year'])?$integer('year'):2027);}
 elseif (isset($_GET['id'])) {
     $id=$integer('id');
@@ -23,14 +24,14 @@ elseif (isset($_GET['id'])) {
 }
 if (($_GET['format']??null)==='json') { header('Content-Type: application/json; charset=utf-8');echo json_encode(['section'=>$section,'data'=>$data],JSON_UNESCAPED_UNICODE|JSON_THROW_ON_ERROR);exit; }
 $e=static fn($v)=>htmlspecialchars((string)$v,ENT_QUOTES,'UTF-8');
-$labels=['overview'=>'年度・入金先の設定','club_opening'=>'クラブ受付の日程・手順','club'=>'クラブ請求の事前確認','event'=>'既存イベントとの接続','privacy'=>'個人情報の保存先','membership'=>'照会時点の個人会員資格'];
+$labels=['overview'=>'年度・入金先の設定','member_opening'=>'個人会員の受付準備','club_opening'=>'クラブ受付の日程・手順','club'=>'クラブ請求の事前確認','event'=>'既存イベントとの接続','privacy'=>'個人情報の保存先','membership'=>'照会時点の個人会員資格'];
 require_once __DIR__.'/_office-layout.php';jmrc_office_header('運用開始前の確認');
 ?>
 <p class="office-readonly" role="status">確認専用です。この画面では受付開始、請求発行、入金、資格変更、個人情報の削除を行いません。</p>
 <p class="office-intro">現在の登録・設定から、準備状況を確認します。機能の操作確認にある架空データとは別です。未確定の条件は保留として表示します。</p>
 <nav class="office-actions" aria-label="確認する項目"><?php foreach ($labels as $key=>$label): ?><a class="office-button secondary" href="?section=<?=$e($key)?>"><?=$e($label)?></a><?php endforeach; ?><a class="office-button secondary" href="staff-roles.php">役職の申請・承認</a></nav>
 <section class="office-panel"><h2><?=$e($labels[$section])?></h2>
-<?php if (!in_array($section,['overview','club_opening'],true)): ?>
+<?php if (!in_array($section,['overview','member_opening','club_opening'],true)): ?>
 <form method="get" class="office-form"><input type="hidden" name="section" value="<?=$e($section)?>">
 <div class="office-field"><label for="target-id"><?=$section==='club'?'ポータルのクラブID':($section==='event'?'既存エントリーのイベントID':'共通ユーザーID')?></label><input id="target-id" name="id" type="number" min="1" required value="<?=$e($_GET['id']??'')?>"></div>
 <?php if ($section==='club'): ?>
@@ -49,6 +50,22 @@ require_once __DIR__.'/_office-layout.php';jmrc_office_header('運用開始前�
 <?php foreach ($data['accounts'] as $account): ?><article class="office-history"><h3>口座設定 #<?=$e($account['id'])?> / <?=$e($account['purpose_code'])?></h3><p>年度：<?=$e($account['year']??'共通')?> / 設定：<?=$account['enabled']?'有効':'無効'?></p><p>決済URL：<?=$account['has_payment_url']?'登録あり':'未登録'?> / CSV取込元：<?=$account['source_id']===null?'未対応':'#'.$e($account['source_id']).($account['source_enabled']?' 有効':' 無効')?></p><p>有効期間：<?=$e($account['valid_from']??'開始指定なし')?> ～ <?=$e($account['valid_until']??'終了指定なし')?>（UTC）</p></article><?php endforeach; ?>
 <?php if ($data['accounts_truncated']): ?><p>口座設定は先頭200件を表示しています。</p><?php endif; ?>
 <p>「クラブ受付の日程・手順」で、新規入会・再加入と更新の受付状況を確認できます。</p>
+<?php elseif ($data && $section==='member_opening'): ?>
+<h3>2027年度の個人会員（General）</h3>
+<p role="status" class="office-readonly"><?=$data['form_open']?'本人申請の受付期間中です。':'現在、本人申請は受け付けていません。'?></p>
+<dl class="office-definition">
+<dt>本人受付の開始日時（日本時間）</dt><dd><?=$e($data['scheduled_jst'])?>。<?=$data['dates_match']?'予定どおりです。':'開始日時と年度の期間を確認してください。'?></dd>
+<dt>年度資格の判定</dt><dd><?=$data['portal_source']?'ポータルに切替済み':'切替前です。日時の設定だけでは受付は始まりません。'?></dd>
+<dt>ライセンスの本人登録</dt><dd><?=$data['license_enabled']?'登録できます。':'停止中です。新規の方が発行日を登録できません。'?></dd>
+<dt>選択できるクラブ</dt><dd><?=$e($data['eligible_clubs'])?>件。年度承認済みで、停止していないクラブを数えています。</dd>
+<dt>既存エントリーの個人会費</dt><dd><?=$e($data['legacy_fee_count'])?>件。<?=$data['legacy_fee_count']?'支払い状況を照合してください。同じ人に重ねて請求しないでください。':'照合対象の明細はありません。'?></dd>
+</dl>
+<h3>会費と振込先</h3><p><?=$e($data['check_jst'])?>（日本時間）に有効な設定を確認しています。</p>
+<dl class="office-definition">
+<dt>年会費</dt><dd><?=$data['fee_ready']?'年額2,000円です。':'設定は'.$e($data['fee_count']).'件です。年額2,000円の設定が1件だけになるよう確認してください。'?></dd>
+<dt>個人会費の振込先</dt><dd><?=$data['bank_ready']?'1件の振込案内を読み取れました。':'口座の設定は'.$e($data['bank_count']).'件です。口座の重複や未登録、案内の内容を確認してください。'?></dd>
+</dl>
+<p>この画面で設定を確認しても、受付は始まりません。本人申請から入金、会員証の表示まで試した後、運営側が開始を決めます。</p>
 <?php elseif ($data && $section==='club_opening'):
 $dateText=static fn($value)=>$value?(new DateTimeImmutable($value))->format('Y/m/d H:i:s').'（日本時間）':'未設定'; ?>
 <?php // 練習用の認証情報を含めず、確認先だけを固定のHTTPSリンクで案内する。 ?>

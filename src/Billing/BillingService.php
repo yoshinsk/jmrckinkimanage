@@ -108,8 +108,10 @@ final class BillingService
             if ($old) { return $this->invoice($old['invoice_id']); }
             $application=$this->one('SELECT status FROM portal_applications WHERE id=? FOR UPDATE',[$m['application_id']]);
             if (!in_array($application['status'],['submitted','approved'],true) || $m['status']==='suspended') { throw new HttpFailure(409,'現在の申請状態では請求できません'); }
-            $year=$this->one("SELECT source_mode,valid_until FROM portal_years WHERE year=? FOR UPDATE",[$m['year']]);
-            if ($year['source_mode']!=='portal' || $year['valid_until']<=gmdate('Y-m-d H:i:s.u')) { throw new HttpFailure(409,'この年度の会費は受付対象外です'); }
+            // 別年度が受付中でも、この申請の年度が開始前なら新しい請求を作らない。
+            $year=$this->one("SELECT year FROM portal_years WHERE year=? AND source_mode='portal'
+                AND member_self_open_at<=UTC_TIMESTAMP(6) AND UTC_TIMESTAMP(6)<valid_until FOR UPDATE",[$m['year']]);
+            if (!$year) { throw new HttpFailure(409,'この年度の会費は受付対象外です'); }
             if ($m['member_type']==='temporary') {
                 $event=$this->one("SELECT participation_date FROM portal_events WHERE id=? AND status='published' FOR UPDATE",[$m['event_id']]);
                 $today=(new \DateTimeImmutable('now',new \DateTimeZone('Asia/Tokyo')))->format('Y-m-d');
@@ -215,7 +217,29 @@ final class BillingService
         });
     }
 
-    /** 本人または会計担当だけに請求の公開情報を返す。口座暗号文や他人の個人情報を返さない。 */
+    /** 口座情報をJSONには返さず、支払う本人の画面でだけ復号する。 */
+    public function readInvoiceForTransfer(int $actor,int $invoice,array $config):?string
+    {
+        // 必ず請求の閲覧権限を再確認。個人請求の残額があるときだけ発行時の原文を表示する。
+        $item=$this->read($actor,$invoice);
+        if((int)$item['payer_user_id']!==$actor||!$item['membership_id']||$item['status']!=='issued'||!$item['balance_yen']){return null;}
+        $bank=$this->one("SELECT account_id,account_snapshot_cipher FROM portal_invoices WHERE id=? AND status='issued'",[$invoice]);
+        if(!$bank){return null;}
+        $text=self::transferDetails((int)$bank['account_id'],$bank['account_snapshot_cipher'],$config);
+        return $text===null?null:str_replace('【保険料振込先】','【請求額の振込先】',$text);
+    }
+
+    /** 準備確認と実際の案内で同じ読取条件を使う。平文や別の口座での代用はしない。 */
+    public static function transferDetails(int $account,?string $cipher,array $config):?string
+    {
+        if(!str_starts_with($cipher??'','gcm1:')){return null;}
+        try{
+            $plain=(new \Jmrc\Card\SecretBox($config['data_key']??null))->open($cipher,'jmrc:bank-account:v1:'.$account);
+            return trim($plain)===''?null:$plain;
+        }catch(HttpFailure){return null;}
+    }
+
+    /** 本人・担当権限を確認し、最新の入金と資格を読み直す。 */
     public function read(int $actor,int $invoice): array
     {
         $row=$this->invoice($invoice);$this->actor($actor);

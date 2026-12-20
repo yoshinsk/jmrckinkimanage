@@ -59,7 +59,7 @@ async function verify(engine,device) {
     check('自分の解除ボタンなし',await p.locator('input[value=revoke]').count()===0);
     // 各画面のボタンと入力欄に説明があり、横スクロールせずに開けることを確認する。
     for(const path of ['','club-register.php','club-finance.php','profile-correct.php','bank-settings.php',
-        'preparation.php','memberships.php','licenses.php','editor.php','billing.php','bank.php',
+        'preparation.php','preparation.php?section=member_opening','memberships.php','licenses.php','editor.php','billing.php','bank.php',
         'insurance.php','license-export.php','review.php?screen=clubs','accounting-review.php',
         'accounting-review.php?section=income','information-preview.php?section=information']) {
       const response=await p.goto(origin+'/manage/'+path);
