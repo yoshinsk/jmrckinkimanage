@@ -106,6 +106,15 @@ $testBilling=new \Jmrc\Billing\BillingService($db);
 $testBilling->reverse(7,$alloc,bin2hex(random_bytes(24)),'不足分の入金訂正試験');
 $state=clubRead($rep,$cyId)['eligibility'];
 check('N63 不足分の保留中は承認とクラブ資格を維持',$state['refund_hold']&&$state['approved']&&$state['active']);
+// 期限と手動停止の境界を架空DBだけで再現し、後続の再入金試験用に元に戻す。
+$sfInvoice=(int)$sf['invoice_id'];
+$sfId=(int)$db->query("SELECT refund_id FROM portal_refund_shortfalls WHERE invoice_id=$sfInvoice")->fetchColumn();
+$stop=static fn($b)=>$b->request('/manage/club-refund.php',['action'=>'suspend','refund'=>$sfId,'checked'=>'1','remaining'=>'200','_csrf'=>identity($b)['csrf']])['status'];
+check('N64 当日中の停止を拒否',$stop($office)===409);
+$db->exec("UPDATE portal_invoices SET due_at=UTC_TIMESTAMP()-INTERVAL 1 DAY WHERE id=$sfInvoice");
+check('N64 期限超過だけでは停止せず、他の役職は停止不可',clubRead($rep,$cyId)['eligibility']['active']&&$stop($finance)===403);
+check('N64 事務局の明示停止だけ有効で年度承認は保持',$stop($office)===303&&!clubRead($rep,$cyId)['eligibility']['active']&&clubRead($rep,$cyId)['eligibility']['approved']&&$stop($office)===409);
+$db->exec("UPDATE portal_club_years SET shortfall_suspended_at=NULL,suspended_by=NULL,suspension_invoice_id=NULL WHERE id=$cyId");
 check('N63 再入金で保留解除',billPost($finance,'confirm',(int)$sf['invoice_id'],['amount'=>200,'reference'=>'DEF-3'])['status']===200
     &&!clubRead($rep,$cyId)['eligibility']['refund_hold']);
 $audit=(int)$db->query("SELECT COUNT(*) FROM portal_audit_events WHERE action='CLUB_APPROVED'")->fetchColumn();

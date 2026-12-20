@@ -7,6 +7,7 @@ use PDO;
 use Jmrc\Auth\HttpFailure;
 use Jmrc\Billing\BillingService;
 use Jmrc\Card\SecretBox;
+require_once __DIR__.'/ClubOfficeRecords.php';
 final class ClubOperations
 {
     public const FILTERS=['all'=>'すべて','uninvoiced'=>'請求前','unpaid'=>'入金待ち・不足','approval'=>'年度承認待ち','ready'=>'年度登録済み','inactive'=>'差し戻し・不承認'];
@@ -46,7 +47,7 @@ final class ClubOperations
         if($invoice){$bank=$this->one('SELECT account_id,account_snapshot_cipher FROM portal_invoices WHERE id=?',[$invoice['id']]);$guide=$this->guide($bank);}
         $stage=!in_array($r['status'],['pending','approved'],true)?'inactive':(!$invoice?'uninvoiced':(!$state['paid']?'unpaid':(!$state['approved']?'approval':($state['ready']?'ready':'unpaid'))));
         $allocations=$invoice?$this->run('SELECT al.id,al.payment_id,al.amount_yen,al.reverses_id,al.reason,al.created_at,al.created_by FROM portal_allocations al WHERE al.invoice_line_id=? ORDER BY al.id',[$invoice['invoice_line_id']])->fetchAll(PDO::FETCH_ASSOC):[];
-        $payments=$invoice?$this->run("SELECT DISTINCT p.id,p.amount_yen,p.received_at,p.confirmed_at,p.source_key,COALESCE((SELECT SUM(a.amount_yen) FROM portal_allocations a WHERE a.payment_id=p.id),0) AS allocated_yen FROM portal_payments p JOIN portal_allocations al ON al.payment_id=p.id WHERE al.invoice_line_id=? ORDER BY p.id",[$invoice['invoice_line_id']])->fetchAll(PDO::FETCH_ASSOC):[];
+        $payments=$invoice?$this->run("SELECT DISTINCT p.id,p.amount_yen,p.received_at,p.confirmed_at,p.passbook_on,p.source_type,p.source_key,COALESCE((SELECT SUM(a.amount_yen) FROM portal_allocations a WHERE a.payment_id=p.id),0) AS allocated_yen FROM portal_payments p JOIN portal_allocations al ON al.payment_id=p.id WHERE al.invoice_line_id=? ORDER BY p.id",[$invoice['invoice_line_id']])->fetchAll(PDO::FETCH_ASSOC):[];
         foreach($payments as &$p){$p['unallocated_yen']=(int)$p['amount_yen']-(int)$p['allocated_yen'];}unset($p);
         $splitPayments=[];
         if($caps['correct']&&isset($invoices['annual'],$invoices['joining']) && !str_starts_with($charge,'refund-')&&(int)$invoices['annual']['account_id']===(int)$invoices['joining']['account_id']){
@@ -74,10 +75,12 @@ final class ClubOperations
             $billing->issueClub($actor,$cy);return $this->read($actor,$intake);
         }
         $invoice=$r['invoice']?:throw new HttpFailure(409,'先にクラブ会費の請求を発行してください');
-        if($action==='confirm'){
+        if($action==='correct_dates'){
+            (new ClubOfficeRecords($this->db,$this->config))->correct($actor,(int)$invoice['invoice_line_id'],$in);
+        }elseif($action==='confirm'){
             if(!$r['capabilities']['confirm']){throw new HttpFailure(403,'入金確認の権限が必要です');}
             if(!$r['guide']['ready']){throw new HttpFailure(409,'請求時の振込先情報を事務局で確認してください');}
-            $billing->confirm($actor,(int)$invoice['id'],$this->number($in,'amount'),$this->text($in,'reference'),$this->text($in,'operation'),$this->text($in,'received_on'));
+            $billing->confirm($actor,(int)$invoice['id'],$this->number($in,'amount'),$this->text($in,'reference'),$this->text($in,'operation'),$this->text($in,'received_on'),($in['passbook_on']??'')===''?null:$this->text($in,'passbook_on'));
         }elseif($action==='reverse'){
             if(!$r['capabilities']['correct']){throw new HttpFailure(403,'入金訂正の権限が必要です');}
             $id=$this->number($in,'allocation');

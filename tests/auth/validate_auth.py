@@ -111,6 +111,7 @@ def main():
     review_paths+=['src/Profile/ClubMemberView.php']
     review_paths+=['src/Club/ClubDuties.php','tests/club/club_duties_http.php','tests/auth/seed.php','tests/auth/run_http.php']
     review_paths+=['tests/club/club_readiness_http.php','tests/club/club_refund_http.php','design/phase2/024_club_refund_accounts.sql','src/Club/ClubRefundAccount.php','public/manage/club-refund.php']
+    review_paths+=['design/phase2/027_club_office_records.sql','src/Club/ClubOfficeRecords.php']
     review_paths+=['design/phase2/025_club_refund_reviews.sql','design/phase2/026_club_refund_followup.sql','src/Mail/ClubReturnNotice.php','src/Mail/ClubActivityMail.php','src/Mail/ClubMailResend.php', 'public/manage/_club-mail-history.php', 'public/manage/club-mail-resend.php']
     review_paths+=['tests/auth/review_members_xlsx.php']
     review_paths+=['design/phase2/021_club_identity.sql','scripts/ClubIdentityDatabase.php','scripts/club_identity_database.php','tests/club/identity_database.php','tests/club/club_identity_http.php']
@@ -266,6 +267,7 @@ function send_mail(...$args): bool {
         db_sql((ROOT/'design/phase2/025_club_refund_reviews.sql').read_text(encoding='utf-8'))
         db_sql((ROOT/'design/phase2/020_club_joining_charges.sql').read_text(encoding='utf-8'))
         db_sql((ROOT/'design/phase2/026_club_refund_followup.sql').read_text(encoding='utf-8'))
+        db_sql((ROOT/'design/phase2/027_club_office_records.sql').read_text(encoding='utf-8'))
         validate_fee_receipts()
         db_sql((ROOT/'design/phase2/015_license_details.sql').read_text(encoding='utf-8'))
         db_sql((ROOT/'design/phase2/016_license_registered_name.sql').read_text(encoding='utf-8'))

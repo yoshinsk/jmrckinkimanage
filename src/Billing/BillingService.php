@@ -10,6 +10,7 @@ use PDOException;
 use Jmrc\Auth\HttpFailure;
 require_once __DIR__.'/../Club/ClubDuties.php';
 
+require_once __DIR__.'/../Club/ClubOfficeRecords.php';
 final class BillingService
 {
     // N63。既存の共通ビューを変更せず、返金後の不足分にも同じ入金確認・逆仕訳を適用する。
@@ -143,26 +144,29 @@ final class BillingService
     }
 
     /** 入金確認と必要額の充当。過入金は未充当残で保持し、別請求/返金へ自動で移さない。 */
-    public function confirm(int $actor,int $invoice,int $amount,string $reference,string $operation,?string $receivedOn=null): array
+    public function confirm(int $actor,int $invoice,int $amount,string $reference,string $operation,?string $receivedOn=null,?string $passbook=null): array
     {
         // 旧呼出しの確認時刻記録を維持し、新画面の銀行入金日だけを日本時間0時として明示保存する。
         $receivedAt=$receivedOn===null?null:$this->receivedAt($receivedOn);
-        return $this->tx(function (?array &$notice) use ($actor,$invoice,$amount,$reference,$operation,$receivedAt): array {
+        return $this->tx(function (?array &$notice) use ($actor,$invoice,$amount,$reference,$operation,$receivedAt,$passbook,$receivedOn): array {
+            if($passbook!==null&&($receivedOn===null||\Jmrc\Club\ClubOfficeRecords::day($passbook)<$receivedOn)){
+                throw new HttpFailure(422,'通帳の確認日は入金日以降にしてください。');
+            }
             $ch=$this->lockInvoice($invoice);$this->actor($actor);$this->permission($actor,'billing.confirm');$this->clubRecorder($actor,$ch,'billing.confirm');
             if ($amount<=0 || $amount>1000000000 || !preg_match('/^[A-Za-z0-9_.:-]{1,100}$/D',$reference)) { throw new HttpFailure(422,'入金額と取引番号を確認してください'); }
             $this->key($operation);
             $prior=$this->one('SELECT * FROM portal_allocations WHERE operation_key=?',[$operation]);
             if ($prior) {
                 $p=$this->one('SELECT * FROM portal_payments WHERE id=?',[$prior['payment_id']]);
-                if ((int)$prior['invoice_line_id']!==(int)$ch['invoice_line_id'] || (int)$p['amount_yen']!==$amount || $p['source_key']!==$reference || ($receivedAt!==null&&$p['received_at']!==$receivedAt)) { throw new HttpFailure(409,'処理キーが別の入金で使用済みです'); }
+                if ((int)$prior['invoice_line_id']!==(int)$ch['invoice_line_id'] || (int)$p['amount_yen']!==$amount || $p['source_key']!==$reference || ($passbook!==null&&$p['passbook_on']!==$passbook) || ($receivedAt!==null&&$p['received_at']!==$receivedAt)) { throw new HttpFailure(409,'処理キーが別の入金で使用済みです'); }
                 return $this->invoice($invoice);
             }
             $i=$this->invoice($invoice);
             if (!in_array($i['status'],['issued','finalized'],true) || $i['balance_yen']<=0) { throw new HttpFailure(409,'この請求は追加入金の充当対象ではありません'); }
             // source_keyは振込名義のIDではなく、担当者が確認した銀行取引を識別する番号。
             if ($this->one("SELECT id FROM portal_payments WHERE account_id=? AND source_type='manual' AND source_key=?",[$i['account_id'],$reference])) { throw new HttpFailure(409,'この銀行取引は登録済みです'); }
-            $this->run("INSERT INTO portal_payments(account_id,source_type,source_key,received_at,amount_yen,payer_name_cipher,status,confirmed_by,confirmed_at)
-                VALUES (?,'manual',?,COALESCE(?,UTC_TIMESTAMP(6)),?,'','confirmed',?,UTC_TIMESTAMP(6))",[$i['account_id'],$reference,$receivedAt,$amount,$actor]);
+            $this->run("INSERT INTO portal_payments(account_id,source_type,source_key,received_at,amount_yen,payer_name_cipher,status,confirmed_by,confirmed_at,passbook_on)
+                VALUES (?,'manual',?,COALESCE(?,UTC_TIMESTAMP(6)),?,'','confirmed',?,UTC_TIMESTAMP(6),?)",[$i['account_id'],$reference,$receivedAt,$amount,$actor,$passbook]);
             $payment=(int)$this->db->lastInsertId();
             $allocated=min($amount,$i['balance_yen']);
             $this->run('INSERT INTO portal_allocations(payment_id,invoice_line_id,amount_yen,operation_key,created_by) VALUES (?,?,?,?,?)',[$payment,$ch['invoice_line_id'],$allocated,$operation,$actor]);

@@ -74,7 +74,7 @@ final class MembershipService
     private function changeDestination(int $id,int $year): array
     {
         return $this->one("SELECT cy.club_id FROM portal_club_years cy JOIN portal_club_categories c ON c.category_digit=cy.category_digit
-            WHERE cy.id=? AND cy.year=? AND cy.status='approved' AND c.enabled=1 FOR UPDATE",[$id,$year])
+            WHERE cy.id=? AND cy.year=? AND cy.status='approved' AND cy.shortfall_suspended_at IS NULL AND c.enabled=1 FOR UPDATE",[$id,$year])
             ?: throw new HttpFailure(422,'同じ年度の承認済み変更先クラブを選択してください');
     }
 
@@ -106,7 +106,7 @@ final class MembershipService
             $m=$this->one("SELECT m.*,a.status AS approval,f.id AS affiliation_id,cy.club_id FROM portal_memberships m
                 JOIN portal_applications a ON a.id=m.application_id JOIN portal_affiliations f ON f.membership_id=m.id AND f.valid_until IS NULL
                 JOIN portal_club_years cy ON cy.id=f.club_year_id JOIN portal_club_categories cc ON cc.category_digit=cy.category_digit
-                WHERE m.id=? AND m.member_type='general' AND cy.status='approved' AND cc.enabled=1 FOR UPDATE",[$membershipId]);
+                WHERE m.id=? AND m.member_type='general' AND cy.status='approved' AND cy.shortfall_suspended_at IS NULL AND cc.enabled=1 FOR UPDATE",[$membershipId]);
             if (!$m) { throw new HttpFailure(404,'承認対象がありません'); }
             $grant=$this->one("SELECT g.id FROM portal_user_role_grants g JOIN portal_role_permissions p ON p.role_id=g.role_id JOIN portal_roles r ON r.id=g.role_id
                 WHERE g.user_id=? AND p.permission_code='club.affiliations.approve' AND ((g.scope_type='global' AND r.code IN ('OFFICE','FINANCE','COMMITTEE','APPROVER')) OR (g.scope_type='club' AND g.scope_club_id=?))
@@ -144,7 +144,7 @@ final class MembershipService
             $this->openYear($year);
             $club = $this->one("SELECT cy.id FROM portal_club_years cy
                 JOIN portal_club_categories cc ON cc.category_digit=cy.category_digit
-                WHERE cy.id=? AND cy.year=? AND cy.status='approved' AND cc.enabled=1 FOR UPDATE",[$clubYearId,$year]);
+                WHERE cy.id=? AND cy.year=? AND cy.status='approved' AND cy.shortfall_suspended_at IS NULL AND cc.enabled=1 FOR UPDATE",[$clubYearId,$year]);
             if (!$club) { throw new HttpFailure(422,'承認済みの年度クラブを選択してください'); }
             $license = $this->one("SELECT * FROM portal_identifiers WHERE id=? AND user_id=?
                 AND kind IN ('jaf_competition','jaf_official') AND OCTET_LENGTH(value_cipher)>0 FOR UPDATE",[$identifierId,$actorId]);
@@ -247,7 +247,7 @@ final class MembershipService
         $event=$this->one("SELECT e.*,cy.club_id AS organizer_club_id FROM portal_events e
             JOIN portal_club_years cy ON cy.id=e.organizer_club_year_id AND cy.year=e.year
             JOIN portal_club_categories cc ON cc.category_digit=cy.category_digit
-            WHERE e.id=? AND e.status='published' AND cy.status='approved' AND cc.enabled=1 FOR UPDATE",[$id]);
+            WHERE e.id=? AND e.status='published' AND cy.status='approved' AND cy.shortfall_suspended_at IS NULL AND cc.enabled=1 FOR UPDATE",[$id]);
         return $event ?: throw new HttpFailure(422,'承認済み主催クラブの公開イベントを選択してください');
     }
 

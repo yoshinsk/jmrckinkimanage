@@ -33,7 +33,7 @@ if ($_SERVER['REQUEST_METHOD']!=='GET') { throw new \Jmrc\Auth\HttpFailure(405,'
 $categories=$db->query('SELECT category_digit,name FROM portal_club_categories WHERE enabled=1 ORDER BY category_digit')->fetchAll();
 $licenses=(new \Jmrc\License\LicenseService($db,jmrc_auth_config()))->listing($user['id']);
 $clubs=$db->query("SELECT cy.id,cy.year,COALESCE(cy.name_full,c.name_full) AS name_full,COALESCE(cy.name_short,c.name_short) AS name_short,cy.display_code FROM portal_club_years cy JOIN portal_clubs c ON c.id=cy.club_id
-    WHERE cy.status='approved' ORDER BY cy.year DESC,c.fixed_code")->fetchAll();
+    WHERE cy.status='approved' AND cy.shortfall_suspended_at IS NULL ORDER BY cy.year DESC,c.fixed_code")->fetchAll();
 $mine=$db->prepare('SELECT m.id,m.member_type,m.year,m.status,m.participation_date,d.competition_type,d.official_type,a.status AS application_status
     FROM portal_memberships m JOIN portal_applications a ON a.id=m.application_id LEFT JOIN portal_membership_declarations d ON d.membership_id=m.id WHERE m.user_id=? ORDER BY m.id DESC');
 $mine->execute([$user['id']]); $mine=$mine->fetchAll();
@@ -57,7 +57,7 @@ if($reuse){foreach($licenses as $license){foreach($license['license_types'] as $
 $events=$db->query("SELECT e.id,e.title,e.participation_date FROM portal_events e
     JOIN portal_years y ON y.year=e.year JOIN portal_club_years cy ON cy.id=e.organizer_club_year_id AND cy.year=e.year
     JOIN portal_club_categories cc ON cc.category_digit=cy.category_digit
-    WHERE e.status='published' AND cy.status='approved' AND cc.enabled=1 AND y.source_mode='portal'
+    WHERE e.status='published' AND cy.status='approved' AND cy.shortfall_suspended_at IS NULL AND cc.enabled=1 AND y.source_mode='portal'
     AND y.member_self_open_at IS NOT NULL AND y.member_self_open_at<=UTC_TIMESTAMP(6) AND UTC_TIMESTAMP(6)<y.valid_until
     AND e.participation_date>=DATE(UTC_TIMESTAMP()+INTERVAL 9 HOUR)
     AND DATE(e.ends_at-INTERVAL 1 MICROSECOND+INTERVAL 9 HOUR)=e.participation_date

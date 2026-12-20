@@ -23,6 +23,12 @@ if($_SERVER['REQUEST_METHOD']==='POST'){
         exit;
     }
     $id=filter_var($_POST['refund']??null,FILTER_VALIDATE_INT,['options'=>['min_range'=>1]]);
+    if($id && ($_POST['action']??null)==='suspend'){
+        $service->suspend($actor,$id,$_POST);
+        $_SESSION['refund_notice']='事務局の確認により対象年度のクラブ資格を停止しました。年度承認と請求履歴は残ります。';
+        header('Location: /manage/club-refund.php',true,303);
+        exit;
+    }
     if($id && ($_POST['action']??null)==='assess'){
         $service->assess($actor,$id,$_POST);
         $_SESSION['refund_notice']=(int)$_POST['shortage']>0?'不足分を請求しました。クラブの会費画面で「返金後の年会費不足分」を開き、振込を確認してください。':'年会費に不足がないことを記録しました。';
@@ -85,6 +91,16 @@ $csrf=$auth->csrfToken();
 <button class="office-button" name="action" value="correct">訂正して再申請する</button>
 </form></section>
 <?php endforeach;?>
+<?php foreach($listing['overdue'] as $late):?>
+<section class="office-panel"><h2>期限後の入金確認　<?=$e($late['name_full'])?>（<?=$e($late['year'])?>年度）</h2>
+<p>請求番号 <?=$e($late['invoice_no'])?>　支払期限 <?=$e((new DateTimeImmutable($late['due_at'],new DateTimeZone('UTC')))->setTimezone(new DateTimeZone('Asia/Tokyo'))->format('Y/m/d'))?>　未入金 <?=number_format((int)$late['remaining'])?>円</p>
+<p>期限だけでは停止しません。入金があれば会費画面で記録してください。停止すると、新規登録と所属承認ができません。入金後も自動で復帰しません。</p>
+<form method="post" class="office-form">
+<input type="hidden" name="_csrf" value="<?=$e($csrf)?>"><input type="hidden" name="refund" value="<?=$e($late['refund_id'])?>">
+<input type="hidden" name="remaining" value="<?=$e($late['remaining'])?>">
+<label><input type="checkbox" required name="checked" value="1">銀行明細を確認し、上記のクラブの資格を停止すると決めました</label>
+<button class="office-button" name="action" value="suspend">この年度の資格を停止する</button></form></section>
+<?php endforeach;?>
 <?php foreach($listing['reviews'] as $review):?>
 <section class="office-panel"><h2>返金後の年会費を確認　<?=$e($review['name_full'])?>（<?=$e($review['year'])?>年度）</h2>
 <p>返金番号 <?=$e($review['id'])?>　入金番号 <?=$e($review['payment_id'])?>　返金済み <?=number_format((int)$review['amount_yen'])?>円</p>
@@ -92,6 +108,8 @@ $csrf=$auth->csrfToken();
 <form method="post" class="office-form">
 <input type="hidden" name="_csrf" value="<?=$e($csrf)?>">
 <input type="hidden" name="refund" value="<?=$e($review['id'])?>">
+<label class="office-field">支払期限（不足があるときだけ必須）<input type="date" name="due_on"></label>
+<p>この請求の期限を選んでください。クラブの会費画面と請求書発行メールに表示します。期限を過ぎても自動では停止しません。</p>
 <label class="office-field">年会費の不足額（円）<input name="shortage" required inputmode="numeric"></label>
 <label><input type="checkbox" required name="checked" value="1">元の請求と入金、返金を照合し、不足額を確認しました</label>
 <button class="office-button" name="action" value="assess">確認を記録し、不足があれば請求する</button>

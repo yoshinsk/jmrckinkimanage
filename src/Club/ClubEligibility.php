@@ -13,7 +13,7 @@ final class ClubEligibility
     /** 先行受付に必要なreadyと年度内のactiveを分離。移行証跡のない旧approvedも入金済み扱いしない。 */
     public function evaluate(int $id,?DateTimeImmutable $at=null): array
     {
-        $s=$this->db->prepare("SELECT cy.status,a.status AS approval,cc.enabled,y.source_mode,y.valid_from,y.valid_until,
+        $s=$this->db->prepare("SELECT cy.status,cy.shortfall_suspended_at,a.status AS approval,cc.enabled,y.source_mode,y.valid_from,y.valid_until,
             ch.amount_yen,i.status AS invoice_status,COALESCE((SELECT SUM(al.amount_yen) FROM portal_allocations al
             JOIN portal_payments p ON p.id=al.payment_id WHERE al.invoice_line_id=ch.invoice_line_id AND p.status='confirmed'),0) AS paid_yen
             FROM portal_club_years cy JOIN portal_applications a ON a.id=cy.application_id
@@ -33,7 +33,9 @@ final class ClubEligibility
         if($hold&&!$approved){$paid=false;}
         $ready=$paid && $approved && $r['status']==='approved' && (int)$r['enabled']===1 && in_array($r['source_mode'],['shadow','portal'],true);
         $time=($at??new DateTimeImmutable('now',new DateTimeZone('UTC')))->setTimezone(new DateTimeZone('UTC'))->format('Y-m-d H:i:s.u');
-        return ['club_year_id'=>$id,'paid'=>$paid,'refund_hold'=>$hold,'approved'=>$approved,'ready'=>$ready,
+        $stopped=$r['shortfall_suspended_at']!==null && $time>=$r['shortfall_suspended_at'];
+        $ready=$ready&&!$stopped;
+        return ['club_year_id'=>$id,'shortfall_suspended'=>$stopped,'paid'=>$paid,'refund_hold'=>$hold,'approved'=>$approved,'ready'=>$ready,
             'active'=>$ready && $r['source_mode']==='portal' && $r['valid_from']<=$time && $time<$r['valid_until'],'valid_from'=>$r['valid_from'],'valid_until'=>$r['valid_until']]+$renewal;
     }
 }

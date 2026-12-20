@@ -37,6 +37,10 @@ final class ClubActivityMail
             'payment'=>'入金を確認しました。ポータルで今回の入金と請求の残額をご確認ください。残額がある場合は、その金額のみお支払いください。年度承認は別の手続きです。',
             'approval'=>'クラブの年度登録を承認しました。ポータルで登録状況をご確認ください。年度開始前の承認では、年度が始まるまで資格は有効になりません。',
         };
+        if($event==='invoice'&&isset($row['refund_id'],$row['due_at'])){
+            $deadline=(new \DateTimeImmutable($row['due_at'],new \DateTimeZone('UTC')))->setTimezone(new \DateTimeZone('Asia/Tokyo'));
+            $text.="\n返金後の年会費不足分の支払期限は".$deadline->format('Y年n月j日')."（日本時間）です。";
+        }
         $url=PortalMailer::ORIGIN.$page;
         return ['JMRC近畿 クラブ登録の'.self::LABELS[$event],
             "JMRC近畿　".(int)$row['year']."年度　{$number}\n\n{$text}\n\n申請したアカウントでサインインしてください。\n{$url}\n\nお問い合わせ先　".self::COPY];
@@ -50,7 +54,7 @@ final class ClubActivityMail
             $args=[$id];
         }else{
             $sql="SELECT t.id intake_id,cy.id year_id,cy.year,a.applicant_user_id,i.id invoice_id,
-                    i.status invoice_status,a.status approval_status,cy.status year_status,
+                    i.status invoice_status,i.due_at,a.status approval_status,cy.status year_status,
                     s.refund_id,j.invoice_id joining
                 FROM portal_club_years cy JOIN portal_applications a ON a.id=cy.application_id AND a.kind='club' AND a.year=cy.year
                 LEFT JOIN portal_club_intakes t ON t.club_year_id=cy.id AND t.application_id=a.id AND t.review_state='linked'

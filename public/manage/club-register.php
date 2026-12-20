@@ -14,6 +14,8 @@ use Jmrc\Club\ClubRoster;
 // テスト24。2027年度の更新では、申請者向けの検索結果と事務局が使う前年度名簿を分ける。
 $useRoster=static fn(array $r):bool=>(int)$r['year']===2027 && $r['registration_kind']==='renewal';
 $auth=jmrc_auth();$user=$auth->requireIdentity();$db=jmrc_db();$config=jmrc_auth_config();$service=new ClubIntakeService($db,$config);
+require_once dirname($authBootstrap).'/Club/ClubOfficeRecords.php';
+$records=new \Jmrc\Club\ClubOfficeRecords($db,$config);
 $office=$service->isOffice($user['id']);$staff=(new \Jmrc\Club\ClubDuties($db))->allowed($user['id'],'read');$json=($_GET['format']??'')==='json';$quote=null;$record=null;$values=[];$reuse=null;
 $closure=new \Jmrc\Club\ClubReviewClosure($db,$config);
 if($_SERVER['REQUEST_METHOD']==='GET'&&!isset($_GET['id'])&&($_GET['reuse']??'')==='entry'){$reuse=(new \Jmrc\Profile\EntryProfile($db))->club($user['id']);if($reuse){$values=$reuse['values'];}}
@@ -22,6 +24,13 @@ $number=static function(array $in,string $key,bool $zero=false):int{$n=filter_va
 $text=static function(array $in,string $key,string $default=''):string{$v=$in[$key]??$default;if(!is_string($v)){throw new HttpFailure(422,'入力形式を確認してください');}return $v;};
 if($_SERVER['REQUEST_METHOD']==='POST'){
     $auth->verifyCsrf($_POST['_csrf']??null);$action=$text($_POST,'action');$out=null;
+    if(in_array($action,['jaf_dates','office_note'],true)){
+        $id=$number($_POST,'id');
+        $records->save($user['id'],$id,$action,$_POST);
+        $_SESSION['office_saved']=[$user['id'],$id,$action];
+        header('Location: /manage/club-register.php?id='.$id.'#office-records',true,303);
+        exit;
+    }
     if($action==='quote'){$values=$_POST;$quote=ClubRegistrationData::quote($db,$number($_POST,'year'),$text($_POST,'jaf_kind'),$text($_POST,'membership_kind'),$text($_POST,'registration_kind'));}
     elseif($action==='submit'){
         // 初回提出でのみ本人の確認を求める。関連団体・企業にはクラブの登録完了を求めない。
@@ -131,6 +140,25 @@ header('Content-Type: text/html; charset=utf-8');
 <nav class="office-actions" aria-label="クラブ手続き"><a class="office-button secondary" href="/manage/club-register.php?reuse=entry">既存エントリーのクラブ情報を使う</a><a class="office-button secondary" href="/manage/club-finance.php">クラブ会費・承認状況</a></nav>
 <?php if($reuse):?><p class="portal-notice" role="status">このアカウントの既存クラブ情報を入力欄へ反映しました。JAF番号・区分・登録方法を確認し、空欄の追加項目を入力してください。既存の代表者連絡先：<?=$e($reuse['rep_contact_reference'])?>。申請や権限の付与はまだ行っていません。</p><?php elseif(($_GET['reuse']??'')==='entry'):?><p class="portal-notice" role="status">このアカウントに紐づく有効な旧クラブ情報はありません。新規入力できます。</p><?php endif;?>
 <?php if($quote):?><section class="office-panel"><h2>選択した区分の会費</h2><p>年会費 <?=number_format($quote['annual_yen'])?>円 ＋ 入会金 <?=number_format($quote['joining_yen'])?>円 ＝ 合計 <?=number_format($quote['total_yen'])?>円</p><p>料金確認だけでは申請・請求・入金記録は作成されません。</p></section><?php endif;?>
+<?php if($record&&$records->allowed($user['id'])):
+$saved=$_SESSION['office_saved']??null;unset($_SESSION['office_saved']);?>
+<section class="office-panel" id="office-records"><h2>事務局の登録記録　<?=$e($record['data']['club_name'])?></h2>
+<?php if($saved&&$saved[0]===$user['id']&&$saved[1]===(int)$record['id']):?><p role="status"><?=$saved[2]==='jaf_dates'?'JAFの日付を保存しました。':'備考を保存しました。'?></p><?php endif;?>
+<form method="post" class="office-form"><?php $hidden('jaf_dates');?>
+<input type="hidden" name="revision" value="<?=$e($record['jaf_revision'])?>">
+<label class="office-field">JAF登録・更新日（当年度）<input type="date" name="current_on" value="<?=$e($record['jaf_current_on'])?>"></label>
+<label class="office-field">JAF初回登録日<input type="date" name="first_on" value="<?=$e($record['jaf_first_on'])?>"></label>
+<p>確認できた日付だけを入力します。保存しても照合や年度承認は行いません。</p>
+<button class="office-button" type="submit">JAFの日付を保存する</button></form>
+<?php if($record['review_state']==='linked'):
+[$noteVersion,$officeNote]=$records->note($user['id'],(int)$record['id']);?>
+<form method="post" class="office-form"><?php $hidden('office_note');?>
+<input type="hidden" name="revision" value="<?=$e($noteVersion)?>">
+<label class="office-field office-wide">事務局専用の備考<textarea name="note" maxlength="2000" rows="4"><?=$e($officeNote)?></textarea></label>
+<p>同じクラブの翌年度にも引き継ぎます。連絡先などが変わったら書き直してください。事務局権限のある人だけが読み書きできます。</p>
+<button class="office-button" type="submit">備考を保存する</button></form>
+<?php else:?><p>照合が済むと、クラブごとの備考を入力できます。</p><?php endif;?></section>
+<?php endif;?>
 <?php if($office&&$record){
     require_once __DIR__.'/_club-mail-history.php';
     jmrc_club_mail_history($db,(int)$user['id'],'intake',(int)$record['id'],(int)$record['id']);

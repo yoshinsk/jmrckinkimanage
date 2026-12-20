@@ -10,6 +10,7 @@ use Jmrc\Auth\HttpFailure;
 use Jmrc\Card\SecretBox;
 use PDO;
 
+require_once __DIR__.'/ClubOfficeRecords.php';
 final class ClubRefundAccount
 {
     public function __construct(private readonly PDO $db, private readonly ?string $key,
@@ -195,6 +196,7 @@ final class ClubRefundAccount
         }
         return ['office'=>$office,'items'=>$rows,'amounts'=>$this->amountsEnabled,'pending'=>$pending,
             'returned'=>$office && $this->amountsEnabled?$this->returned():[],
+            'overdue'=>$office&&$this->amountsEnabled?$this->overdue():[],
             'reviews'=>$office && $this->amountsEnabled?array_map(static function($r){unset($r['account_snapshot_cipher']);return $r;},$this->shortfalls()):[]];
     }
 
@@ -233,6 +235,40 @@ final class ClubRefundAccount
             ($refund===null?' ORDER BY f.id':' AND f.id=? FOR UPDATE'),$refund===null?[]:[$refund])->fetchAll(PDO::FETCH_ASSOC);
     }
 
+    /** N64。期限を過ぎた未納の不足分だけを提示し、表示時には資格を変更しない。 */
+    private function overdue(?int $refund=null):array
+    {
+        return $this->query("SELECT s.refund_id,s.invoice_id,s.club_year_id,cy.name_full,cy.year,i.invoice_no,i.due_at,
+            s.amount_yen-COALESCE((SELECT SUM(a.amount_yen) FROM portal_allocations a
+                JOIN portal_payments p ON p.id=a.payment_id AND p.status='confirmed' WHERE a.invoice_line_id=s.invoice_line_id),0) AS remaining
+            FROM portal_refund_shortfalls s JOIN portal_invoices i ON i.id=s.invoice_id AND i.payer_club_year_id=s.club_year_id
+            JOIN portal_club_years cy ON cy.id=s.club_year_id
+            WHERE i.status='issued' AND i.due_at<UTC_TIMESTAMP(6) AND cy.status='approved' AND cy.shortfall_suspended_at IS NULL".
+            ($refund===null?' ORDER BY i.due_at':' AND s.refund_id=? FOR UPDATE'),$refund===null?[]:[$refund])->fetchAll(PDO::FETCH_ASSOC);
+    }
+
+    /** 年度承認と請求を残す。所属中の会員がいる場合の扱いは運営判断まで保留する。 */
+    public function suspend(int $actor,int $refund,array $input):void
+    {
+        $this->db->beginTransaction();
+        try{
+            if(!$this->amountsEnabled||!in_array($actor,array_map('intval',$this->roles(null,true)),true)){
+                throw new HttpFailure(403,'事務局の確認が必要です。');
+            }
+            $r=$this->overdue($refund)[0]??throw new HttpFailure(409,'期限と入金状況を確認してください。');
+            if(($input['checked']??null)!=='1'||(string)$r['remaining']!==($input['remaining']??null)||(int)$r['remaining']<=0){
+                throw new HttpFailure(409,'未入金額と銀行明細をもう一度確認してください。');
+            }
+            if($this->query("SELECT id FROM portal_affiliations WHERE club_year_id=? AND valid_until IS NULL AND status='approved' LIMIT 1 FOR UPDATE",[$r['club_year_id']])->fetchColumn()){
+                throw new HttpFailure(409,'所属が承認された会員がいます。個人会員の扱いが決まるまで資格停止を保留します。');
+            }
+            $this->query("UPDATE portal_club_years SET shortfall_suspended_at=UTC_TIMESTAMP(6),suspension_invoice_id=?,suspended_by=?,row_version=row_version+1 WHERE id=?",[$r['invoice_id'],$actor,$r['club_year_id']]);
+            $this->query("INSERT INTO portal_audit_events(actor_user_id,action,entity_type,entity_id,request_id,changes_redacted,occurred_at)
+                VALUES(?,'SHORTFALL_SUSPENDED','club_year',?,?,'{}',UTC_TIMESTAMP(6))",[$actor,$r['club_year_id'],'refund:'.$refund]);
+            $this->db->commit();
+        }catch(\Throwable $e){$this->db->rollBack();throw $e;}
+    }
+
     /** 事務局の明示確認で不足分だけを銀行振込で請求。元請求、年度承認、所属は変えない。 */
     public function assess(int $actor,int $refund,array $input):void
     {
@@ -250,9 +286,12 @@ final class ClubRefundAccount
             $amount=(int)$raw;
             $invoice=$line=null;
             if($amount>0){
-                $this->query("INSERT INTO portal_invoices(application_id,invoice_no,payer_club_year_id,status,account_id,account_snapshot_cipher,idempotency_key,issued_at)
-                    VALUES(?,?,?,'issued',?,?,?,UTC_TIMESTAMP(6))",[$row['application_id'],'CLUB-REFUND-'.$refund,$row['club_year_id'],
-                        $row['account_id'],$row['account_snapshot_cipher'],'club-refund:'.$refund]);
+                // 選んだ日本時間の日付の末尾までを期限とし、当日の停止を防ぐ。
+                $day=ClubOfficeRecords::day($input['due_on']??null,true);
+                $due=(new \DateTimeImmutable($day.'T23:59:59.999999+09:00'))->setTimezone(new \DateTimeZone('UTC'))->format('Y-m-d H:i:s.u');
+                $this->query("INSERT INTO portal_invoices(application_id,invoice_no,payer_club_year_id,status,account_id,account_snapshot_cipher,idempotency_key,issued_at,due_at)
+                    VALUES(?,?,?,'issued',?,?,?,UTC_TIMESTAMP(6),?)",[$row['application_id'],'CLUB-REFUND-'.$refund,$row['club_year_id'],
+                        $row['account_id'],$row['account_snapshot_cipher'],'club-refund:'.$refund,$due]);
                 $invoice=(int)$this->db->lastInsertId();
                 $this->query("INSERT INTO portal_invoice_lines(invoice_id,purpose_code,club_year_id,description,quantity,unit_amount_yen,amount_yen)
                     VALUES(?,'club_fee',?,?,1,?,?)",[$invoice,$row['club_year_id'],'年会費不足分（返金番号 '.$refund.'）',$amount,$amount]);

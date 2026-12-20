@@ -127,7 +127,7 @@ final class ClubService
     public function read(int $actor,int $id): array
     {
         $r=$this->one('SELECT cy.*,COALESCE(cy.name_full,c.name_full) AS name_full,COALESCE(cy.name_short,c.name_short) AS name_short FROM portal_club_years cy JOIN portal_clubs c ON c.id=cy.club_id WHERE cy.id=?',[$id])?:throw new HttpFailure(404,'年度登録がありません');$this->requireAccess($actor,(int)$r['club_id']);
-        $r['has_bank_details']=!empty($r['bank_details_cipher']);unset($r['bank_details_cipher']);
+        $r['has_bank_details']=!empty($r['bank_details_cipher']);unset($r['bank_details_cipher'],$r['office_note_cipher'],$r['note_revision'],$r['suspended_by'],$r['suspension_invoice_id']);
         return $r+['eligibility'=>(new ClubEligibility($this->db))->evaluate($id)];
     }
     private function fields(array $input): array

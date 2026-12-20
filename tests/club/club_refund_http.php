@@ -58,10 +58,15 @@ declare(strict_types=1);
     check('N55 監査に口座を書かない',(int)$db->query("SELECT count(*) FROM portal_audit_events WHERE entity_type='club_refund' AND changes_redacted LIKE '%0044444%'")->fetchColumn()===0);
     check('N60 返金済みの分を再申請できない',$propose($office,8501)===422);
     // N63は実際に返金が完了した明細だけ。元の請求と別に不足分を計上し、入金で保留を解く。
-    $assess=['shortage'=>'300','checked'=>'1'];
+    $due=(new DateTimeImmutable('today',new DateTimeZone('Asia/Tokyo')))->format('Y-m-d');
+    $assess=['shortage'=>'300','checked'=>'1','due_on'=>$due];
+    check('N64 不足請求は期限必須・過去日拒否',$post($office,'assess',['due_on'=>'']+$assess)['status']===422&&$post($office,'assess',['due_on'=>'2020-01-01']+$assess)['status']===422);
     check('N63 事務局以外・超過は拒否',$post($finance,'assess',$assess)['status']===403&&$post($office,'assess',['shortage'=>'501']+$assess)['status']===422);
     check('N63 不足分だけを一度請求',$post($office,'assess',$assess)['status']===303&&$post($office,'assess',$assess)['status']===409);
     $charge=(int)$db->query("SELECT invoice_id FROM portal_refund_shortfalls WHERE refund_id=$id")->fetchColumn();
+    $until=$db->query("SELECT due_at FROM portal_invoices WHERE id=$charge")->fetchColumn();
+    $message=\Jmrc\Mail\ClubActivityMail::message('invoice',['year'=>2027,'year_id'=>$cyId,'invoice_id'=>$charge,'refund_id'=>$id,'due_at'=>$until]);
+    check('N64 当日末まで請求に保存しメールに期限を表示',$until===$due.' 14:59:59.999999'&&str_contains($message[1],'支払期限は'));
     check('不足請求の発行を申請者と事務局へ通知',(int)$db->query("SELECT COUNT(*) FROM portal_audit_events
         WHERE entity_type='club_mail_year' AND request_id='club:invoice:$cyId:$charge' AND action='BOTH'")->fetchColumn()===1);
     check('N63 保留・請求額と一部入金',billState($rep,$charge)['balance_yen']===300&&clubRead($rep,$cyId)['eligibility']['refund_hold']
