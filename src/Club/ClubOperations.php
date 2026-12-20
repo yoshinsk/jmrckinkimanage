@@ -107,6 +107,8 @@ final class ClubOperations
         if(!is_string($cipher)||!str_starts_with($cipher,'gcm1:')){return ['ready'=>false,'details'=>null,'notice'=>'振込先の保管形式を事務局で確認してください。'];}
         try{$details=(new SecretBox($this->config['data_key']??null))->open($cipher,'jmrc:bank-account:v1:'.$id);}
         catch(HttpFailure){return ['ready'=>false,'details'=>null,'notice'=>'振込先を読み出せません。事務局で確認してください。'];}
+        // クラブ請求の表示だけを統一し、発行当時の振込先と保険用の原文は保持する。
+        $details=str_replace('【保険料振込先】','【請求額の振込先】',$details);
         return ['ready'=>trim($details)!=='','details'=>$details,'notice'=>trim($details)===''?'振込先の案内が未登録です。':null];
     }
     private function requireBank(int $year):void

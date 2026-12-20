@@ -99,7 +99,7 @@ final class CardService
         $name=trim(implode(' ',array_filter([$profile['last_name']??'',$profile['first_name']??''],static fn($v)=>$v!=='')));
         return ['available'=>true,'can_issue'=>true,'year'=>(int)$m['year'],'name'=>$name,
             'member_number'=>$box->open($n['number_cipher'],'jmrc:member-number:v1:'.$member),
-            'club_abbreviation'=>$basis['club_abbreviation'],
+            'club_abbreviation'=>$state['affiliation_suspended']?'所属停止中':$basis['club_abbreviation'],
             'license_type'=>\Jmrc\License\LicenseTypes::display($basis['types_json'],$basis['license_type'])?:($basis['kind']==='jaf_competition'?'JAF競技':'JAF審判員'),
             'qr_url'=>$this->publicUrl().'#'.$plain];
     }

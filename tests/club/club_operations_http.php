@@ -16,6 +16,7 @@ declare(strict_types=1);
     check('既存CLUBアカウントはentryとportalで同じ本人',identity($clubUser,'entry')['uid']===2&&identity($clubUser)['uid']===2);
     check('既存個人アカウントはentryとportalで同じ本人',identity($person,'entry')['uid']===90071&&identity($person)['uid']===90071);
     $view=$person->request('/manage/memberships.php?reuse=entry')['body'];
+    check('要望28・30 以前の所属を自動選択せずに年度と所属を再確認',!preg_match('/<select id="club-year"[^>]*>(?:(?!<\/select>).)* selected[^>]*>.*?<\/select>/sU',$view)&&str_contains($view,'name="club_checked"')&&!str_contains($view,'変更が必要な場合は'));
     check('N47 本人の競技会名を保持しJAF登録名と区別',str_contains($view,'競技A Ⅲ')&&str_contains($view,'JAFライセンス登録名')&&str_contains($view,'自動で変換することはありません'));
     $view=$person->request('/manage/club-register.php')['body'];
     check('N45・N48 個人アカウントからの申請と5桁の説明',str_contains($view,'個人用アカウントでも')&&str_contains($view,'>JAF登録番号（5桁）</label>')&&str_contains($view,'同じ番号の別クラブ'));
@@ -36,14 +37,15 @@ declare(strict_types=1);
     $a=$make('99972','架空C5本体Ⅲ');$id=(int)$a['id'];$path='/manage/club-finance.php';
     $save=static fn($b,$action,$params)=>$b->request('/manage/club-register.php',$params+['action'=>$action,'id'=>$id,'row_version'=>$a['row_version'],'revision'=>'0','_csrf'=>identity($b)['csrf']])['status'];
     $dates=['first_on'=>'2000-03-01','current_on'=>'2025-12-09'];
-    check('N65 日付の逆転は拒否',$save($office,'jaf_dates',['first_on'=>'2025-12-10']+$dates)===422);
-    check('N65 初回と当年度を別々に保存して古い版を拒否',$save($office,'jaf_dates',$dates)===303&&$save($office,'jaf_dates',$dates)===409);
+    $db->exec("UPDATE portal_club_intakes SET jaf_first_on='1998-11-30' WHERE id=$id");
+    check('N65 当年度の存在しない日は拒否',$save($office,'jaf_dates',['current_on'=>'2025-02-29']+$dates)===422);
+    check('N65 当年度を保存して古い版を拒否',$save($office,'jaf_dates',$dates)===303&&$save($office,'jaf_dates',$dates)===409);
     $note=['note'=>'限定Ａ１２　Ⅲ <script>'];
     check('N67 クラブ代表・財務の直接更新を拒否',$save($clubUser,'office_note',$note)===403&&$save($finance,'office_note',$note)===403);
     check('N67 事務局の保存と競合防止',$save($office,'office_note',$note)===303&&$save($office,'office_note',$note)===409);
     $viewPath='/manage/club-register.php?id='.$id;
     $view=$office->request($viewPath)['body'];
-    check('N65・67 事務局の画面で日付と正規化した備考を表示',str_contains($view,'2000-03-01')&&str_contains($view,'2025-12-09')&&str_contains($view,'限定A12 Ⅲ &lt;script&gt;'));
+    check('N65・67 事務局の画面で日付と正規化した備考を表示',!str_contains($view,'name="first_on"')&&$db->query("SELECT jaf_first_on FROM portal_club_intakes WHERE id=$id")->fetchColumn()==='1998-11-30' &&str_contains($view,'2025-12-09')&&str_contains($view,'限定A12 Ⅲ &lt;script&gt;'));
     check('N67 クラブと他の役職に備考を出さない',!str_contains($clubUser->request($viewPath)['body'],'限定A12')&&!str_contains($finance->request($viewPath)['body'],'限定A12'));
     $get=static fn(Browser $b,int $i)=>$b->request($path.'?format=json&intake='.$i);
     $post=static fn(Browser $b,int $i,string $act,array $data=[])=>$b->request($path.'?format=json',$data+['intake'=>$i,'action'=>$act,'_csrf'=>identity($b)['csrf']]);
@@ -52,7 +54,7 @@ declare(strict_types=1);
     check('クラブ会計のCSRF拒否',$clubUser->request($path,['intake'=>$id,'action'=>'issue'])['status']===400);
     $banks=$db->query("SELECT id,enabled FROM portal_bank_accounts WHERE purpose_code='club_fee'")->fetchAll(PDO::FETCH_ASSOC);$db->exec("UPDATE portal_bank_accounts SET enabled=0 WHERE purpose_code='club_fee'");
     $count=(int)$db->query('SELECT COUNT(*) FROM portal_invoices')->fetchColumn();check('未確定の振込先では請求を発行しない',$post($office,$id,'issue')['status']===409&&(int)$db->query('SELECT COUNT(*) FROM portal_invoices')->fetchColumn()===$count);
-    $bm=new \Jmrc\Bank\BankMasterService($db,$cfg);$bank=$bm->saveAccount(7,['purpose_code'=>'club_fee','year'=>'2027','display_name'=>'架空C5専用口座','details'=>"架空ゆうちょ銀行\n架空店 普通 0000000\n架空口座名義 <script>対象外</script>",'enabled'=>'1','reason'=>'架空の一連確認']);
+    $bm=new \Jmrc\Bank\BankMasterService($db,$cfg);$bank=$bm->saveAccount(7,['purpose_code'=>'club_fee','year'=>'2027','display_name'=>'架空C5専用口座','details'=>"【保険料振込先】\n架空ゆうちょ銀行\n架空店 普通 0000000\n架空口座名義 <script>対象外</script>",'enabled'=>'1','reason'=>'架空の一連確認']);
     $bank=$bm->saveAccount(7,['id'=>$bank['id'],'row_version'=>$bank['row_version'],'purpose_code'=>'club_fee','year'=>'2027','display_name'=>'架空C5専用口座','payment_url'=>'https://example.invalid/club-pay','enabled'=>'1','reason'=>'N32 架空クラブ決済URL']);
     $res=$post($office,$id,'issue');$r=json_decode($res['body'],true);$invoice=(int)$r['invoice']['id'];
     check('shadowでも請求から振込先とクラブ決済URLへ接続',$res['status']===200&&$r['guide']['ready']&&$r['stage']==='unpaid'&&(int)$r['invoice']['amount_yen']===30000&&$r['invoice']['payment_url_snapshot']==='https://example.invalid/club-pay');
@@ -62,6 +64,12 @@ declare(strict_types=1);
     check('口座暗号文をJSONへ返さない',!str_contains($res['body'],'gcm1:')&&!str_contains($res['body'],'account_snapshot_cipher'));
     check('再発行で請求を二重作成しない',(int)json_decode($post($office,$id,'issue')['body'],true)['invoice']['id']===$invoice);
     $html=$clubUser->request($path.'?intake='.$id);check('案内はHTMLエスケープして表示',str_contains($html['body'],'&lt;script&gt;対象外&lt;/script&gt;')&&!str_contains($html['body'],'<script>対象外'));
+    $raw=$db->query("SELECT account_snapshot_cipher,account_id FROM portal_invoices WHERE id=$invoice")->fetch(PDO::FETCH_ASSOC);
+    $original=(new \Jmrc\Card\SecretBox($cfg['data_key']))->open($raw['account_snapshot_cipher'],'jmrc:bank-account:v1:'.$raw['account_id']);
+    check('要望27 発行時の原文を保ち、クラブ請求の見出しとIDだけ変更',str_starts_with($original,'【保険料振込先】')
+        &&$readback['guide']['details']===str_replace('【保険料振込先】','【請求額の振込先】',$original)
+        &&str_contains($html['body'],'【請求額の振込先】')&&str_contains($html['body'],'申請者のID <strong>2</strong>')
+        &&!str_contains($html['body'],'エントラントID')&&!str_contains($html['body'],'【保険料振込先】'));
     try{(new \Jmrc\Club\ClubOperations($db,array_replace($cfg,['club_intake_enabled'=>false])))->execute(7,$id,'confirm',[]);check('保留中は新会計処理も拒否',false);}catch(\Jmrc\Auth\HttpFailure $ex){check('保留中は新会計処理も拒否',$ex->status===503);}
     $day=(new DateTimeImmutable('today',new DateTimeZone('Asia/Tokyo')))->modify('-1 day')->format('Y-m-d');$key=bin2hex(random_bytes(24));$data=['amount'=>'5000','reference'=>'C5-FIRST','operation'=>$key,'received_on'=>$day,'passbook_on'=>$day];
     check('代表者本人の自己入金確認を拒否',$post($clubUser,$id,'confirm',$data)['status']===403);

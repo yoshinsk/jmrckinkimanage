@@ -114,9 +114,13 @@ check('N64 当日中の停止を拒否',$stop($office)===409);
 $db->exec("UPDATE portal_invoices SET due_at=UTC_TIMESTAMP()-INTERVAL 1 DAY WHERE id=$sfInvoice");
 check('N64 期限超過だけでは停止せず、他の役職は停止不可',clubRead($rep,$cyId)['eligibility']['active']&&$stop($finance)===403);
 check('N64 事務局の明示停止だけ有効で年度承認は保持',$stop($office)===303&&!clubRead($rep,$cyId)['eligibility']['active']&&clubRead($rep,$cyId)['eligibility']['approved']&&$stop($office)===409);
-$db->exec("UPDATE portal_club_years SET shortfall_suspended_at=NULL,suspended_by=NULL,suspension_invoice_id=NULL WHERE id=$cyId");
+$restore=static fn($b,$version)=>$b->request('/manage/club-refund.php',['action'=>'restore','refund'=>$sfId,'checked'=>'1','version'=>(string)$version,'_csrf'=>identity($b)['csrf']])['status'];
+$version=static fn()=>(int)$db->query("SELECT row_version FROM portal_club_years WHERE id=$cyId")->fetchColumn();
+check('N68 未入金の停止解除は不可',$restore($office,$version())===409);
 check('N63 再入金で保留解除',billPost($finance,'confirm',(int)$sf['invoice_id'],['amount'=>200,'reference'=>'DEF-3'])['status']===200
     &&!clubRead($rep,$cyId)['eligibility']['refund_hold']);
+check('N68 入金だけでは復帰せず事務局に確認を表示',!clubRead($rep,$cyId)['eligibility']['active']&&str_contains($office->request('/manage/club-refund.php')['body'],'id="restore-'.$cyId.'"'));
+check('N68 財務・古い画面・再実行を拒否し事務局だけ復帰',$restore($finance,$version())===403&&$restore($office,0)===409&&$restore($office,$version())===303&&$restore($office,$version())===409&&clubRead($rep,$cyId)['eligibility']['active']);
 $audit=(int)$db->query("SELECT COUNT(*) FROM portal_audit_events WHERE action='CLUB_APPROVED'")->fetchColumn();
 check('承認再送で監査・通知を重複しない',clubPost($office,'approve',['id'=>$cyId])['status']===200 && (int)$db->query("SELECT COUNT(*) FROM portal_audit_events WHERE action='CLUB_APPROVED'")->fetchColumn()===$audit);
 // 個人会費は個人の請求として別管理し、クラブの入金だけでは本人資格は付与しない。
@@ -126,6 +130,12 @@ $mi=json_decode(billPost($entrant,'issue',$member)['body'],true);$memberInvoice=
 check('クラブ入金だけで個人会費は完了しない',!billState($entrant,$memberInvoice)['eligibility']['paid']);
 check('自クラブ代表が所属承認',billPost($rep,'approve',$member)['status']===200);
 check('個人満額入金でクラブと合わせて資格有効',billPost($office,'confirm',$memberInvoice,['amount'=>2500,'reference'=>'CLUB-MEMBER'])['status']===200 && billState($entrant,$memberInvoice)['eligibility']['active']);
+$last=(int)$db->query('SELECT MAX(id) FROM portal_allocations WHERE invoice_line_id='.(int)$sf['invoice_line_id'])->fetchColumn();
+$testBilling->reverse(7,$last,bin2hex(random_bytes(24)),'所属と資格の分離試験');
+check('N69 所属会員がいても事務局が停止できる',$stop($office)===303);
+$separate=billState($entrant,$memberInvoice)['eligibility'];
+check('N69 個人資格は維持して所属の効力だけを停止',$separate['active']&&!$separate['affiliation_active']&&$separate['affiliation_suspended']);
+check('N69 不足分の再入金後、事務局の復帰操作で所属が戻る',billPost($finance,'confirm',$sfInvoice,['amount'=>200,'reference'=>'DEF-4'])['status']===200&&$restore($office,$version())===303&&billState($entrant,$memberInvoice)['eligibility']['affiliation_active']);
 $allocation=(int)$db->query("SELECT id FROM portal_allocations WHERE payment_id=$payment AND amount_yen>0")->fetchColumn();
 check('クラブ入金訂正が成功',billPost($finance,'reverse',$allocation,['reason'=>'架空クラブ入金の確認訂正'])['status']===200);
 check('クラブ不足で個人資格も直ちに無効',!clubRead($rep,$cyId)['eligibility']['active'] && !billState($entrant,$memberInvoice)['eligibility']['active']);

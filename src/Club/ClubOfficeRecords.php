@@ -79,13 +79,10 @@ final class ClubOfficeRecords
             $revision=filter_var($input['revision']??null,FILTER_VALIDATE_INT,['options'=>['min_range'=>0]]);
             if($revision===false){throw new HttpFailure(422,'画面を開き直してください。');}
             if($action==='jaf_dates'){
-                $first=($input['first_on']??null)===''?null:self::day($input['first_on']??null);
-                $current=($input['current_on']??null)===''?null:self::day($input['current_on']??null);
-                if(($first===null&&$current===null)||($first&&$current&&$first>$current)){
-                    throw new HttpFailure(422,'判明した日付を入力してください。初回登録日は当年度の登録・更新日以前です。');
-                }
-                $changed=$this->query('UPDATE portal_club_intakes SET jaf_first_on=?,jaf_current_on=?,jaf_revision=jaf_revision+1
-                    WHERE id=? AND row_version=? AND jaf_revision=?',[$first,$current,$intake,(int)($input['row_version']??0),$revision]);
+                // N65。以前に記録した初回登録日は変更しない。
+                $current=self::day($input['current_on']??null);
+                $changed=$this->query('UPDATE portal_club_intakes SET jaf_current_on=?,jaf_revision=jaf_revision+1
+                    WHERE id=? AND row_version=? AND jaf_revision=?',[$current,$intake,(int)($input['row_version']??0),$revision]);
             }elseif($action==='office_note'){
                 $a=$this->anchor($intake,true);
                 $raw=$input['note']??null;

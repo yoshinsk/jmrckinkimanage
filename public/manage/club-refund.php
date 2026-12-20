@@ -23,6 +23,12 @@ if($_SERVER['REQUEST_METHOD']==='POST'){
         exit;
     }
     $id=filter_var($_POST['refund']??null,FILTER_VALIDATE_INT,['options'=>['min_range'=>1]]);
+    if($id && ($_POST['action']??null)==='restore'){
+        $service->restore($actor,$id,$_POST);
+        $_SESSION['refund_notice']='クラブ資格の停止を解除しました。承認済みの所属も有効に戻りました。';
+        header('Location: /manage/club-refund.php',true,303);
+        exit;
+    }
     if($id && ($_POST['action']??null)==='suspend'){
         $service->suspend($actor,$id,$_POST);
         $_SESSION['refund_notice']='事務局の確認により対象年度のクラブ資格を停止しました。年度承認と請求履歴は残ります。';
@@ -91,10 +97,21 @@ $csrf=$auth->csrfToken();
 <button class="office-button" name="action" value="correct">訂正して再申請する</button>
 </form></section>
 <?php endforeach;?>
+<?php foreach($listing['restorable'] as $paid):?>
+<section class="office-panel" id="restore-<?=$e($paid['club_year_id'])?>">
+<h2>クラブ資格を戻しますか？</h2>
+<p><?=$e($paid['year'].'年度 '.$paid['name_full'].' ／ 請求番号 '.$paid['invoice_no'])?></p>
+<p>不足分の入金を確認しました。停止を解除すると、承認済みの所属も有効に戻ります。後で確認する場合は、このまま画面を閉じてください。</p>
+<form method="post" class="office-form">
+<input type="hidden" name="_csrf" value="<?=$e($csrf)?>"><input type="hidden" name="refund" value="<?=$e($paid['refund_id'])?>">
+<input type="hidden" name="version" value="<?=$e($paid['row_version'])?>">
+<label><input type="checkbox" required name="checked" value="1">年度、クラブ名、入金を確認しました</label>
+<button class="office-button" name="action" value="restore">この年度のクラブ資格を戻す</button></form></section>
+<?php endforeach;?>
 <?php foreach($listing['overdue'] as $late):?>
 <section class="office-panel"><h2>期限後の入金確認　<?=$e($late['name_full'])?>（<?=$e($late['year'])?>年度）</h2>
 <p>請求番号 <?=$e($late['invoice_no'])?>　支払期限 <?=$e((new DateTimeImmutable($late['due_at'],new DateTimeZone('UTC')))->setTimezone(new DateTimeZone('Asia/Tokyo'))->format('Y/m/d'))?>　未入金 <?=number_format((int)$late['remaining'])?>円</p>
-<p>期限だけでは停止しません。入金があれば会費画面で記録してください。停止すると、新規登録と所属承認ができません。入金後も自動で復帰しません。</p>
+<p>期限だけでは停止しません。入金があれば会費画面で記録してください。停止すると、承認済みの所属も停止します。個人会員の資格は変わりません。入金後も自動で復帰しません。</p>
 <form method="post" class="office-form">
 <input type="hidden" name="_csrf" value="<?=$e($csrf)?>"><input type="hidden" name="refund" value="<?=$e($late['refund_id'])?>">
 <input type="hidden" name="remaining" value="<?=$e($late['remaining'])?>">

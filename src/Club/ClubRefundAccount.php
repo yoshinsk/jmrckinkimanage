@@ -196,6 +196,7 @@ final class ClubRefundAccount
         }
         return ['office'=>$office,'items'=>$rows,'amounts'=>$this->amountsEnabled,'pending'=>$pending,
             'returned'=>$office && $this->amountsEnabled?$this->returned():[],
+            'restorable'=>$office&&$this->amountsEnabled?$this->restorable():[],
             'overdue'=>$office&&$this->amountsEnabled?$this->overdue():[],
             'reviews'=>$office && $this->amountsEnabled?array_map(static function($r){unset($r['account_snapshot_cipher']);return $r;},$this->shortfalls()):[]];
     }
@@ -247,7 +248,47 @@ final class ClubRefundAccount
             ($refund===null?' ORDER BY i.due_at':' AND s.refund_id=? FOR UPDATE'),$refund===null?[]:[$refund])->fetchAll(PDO::FETCH_ASSOC);
     }
 
-    /** 年度承認と請求を残す。所属中の会員がいる場合の扱いは運営判断まで保留する。 */
+    /** N68。停止の原因になった請求が完済され、他の不足分も残っていない年度だけを扱う。 */
+    private function restorable(?int $refund=null):array
+    {
+        return $this->query("SELECT s.refund_id,s.club_year_id,cy.year,cy.name_full,cy.row_version,i.invoice_no
+            FROM portal_club_years cy JOIN portal_refund_shortfalls s
+              ON s.club_year_id=cy.id AND s.invoice_id=cy.suspension_invoice_id
+            JOIN portal_invoices i ON i.id=s.invoice_id AND i.payer_club_year_id=cy.id
+            WHERE cy.shortfall_suspended_at IS NOT NULL AND cy.status='approved' AND i.status='finalized'
+            AND s.amount_yen=(SELECT SUM(a.amount_yen) FROM portal_allocations a JOIN portal_payments p ON p.id=a.payment_id
+              WHERE a.invoice_line_id=s.invoice_line_id AND p.status='confirmed')
+            AND NOT EXISTS(SELECT 1 FROM portal_refund_shortfalls f JOIN portal_invoices b ON b.id=f.invoice_id
+              WHERE f.club_year_id=cy.id AND b.status='issued')".
+            ($refund===null?' ORDER BY cy.year,cy.id':' AND s.refund_id=? FOR UPDATE'),$refund===null?[]:[$refund])->fetchAll(PDO::FETCH_ASSOC);
+    }
+
+    /** 入金と復帰は別の操作。事務局の権限、未納額、停止時の版を再確認してから解除する。 */
+    public function restore(int $actor,int $refund,array $input):void
+    {
+        $this->db->beginTransaction();
+        try{
+            if(!$this->amountsEnabled||!in_array($actor,array_map('intval',$this->roles(null,true)),true)){
+                throw new HttpFailure(403,'事務局の確認が必要です。');
+            }
+            $r=$this->restorable($refund)[0]??throw new HttpFailure(409,'停止理由と入金状況を確認してください。');
+            $state=(new ClubEligibility($this->db))->evaluate((int)$r['club_year_id']);
+            if(($input['checked']??null)!=='1'||($input['version']??null)!==(string)$r['row_version']
+                ||!$state['shortfall_suspended']||!$state['paid']||!$state['approved']||$state['refund_hold']){
+                throw new HttpFailure(409,'最新の入金と年度承認を確認してください。');
+            }
+            $this->query("UPDATE portal_club_years SET shortfall_suspended_at=NULL,suspension_invoice_id=NULL,
+                suspended_by=NULL,row_version=row_version+1 WHERE id=?",[$r['club_year_id']]);
+            if(!(new ClubEligibility($this->db))->evaluate((int)$r['club_year_id'])['ready']){
+                throw new HttpFailure(409,'年度とクラブ区分を確認してください。');
+            }
+            $this->query("INSERT INTO portal_audit_events(actor_user_id,action,entity_type,entity_id,request_id,changes_redacted,occurred_at)
+                VALUES(?,'SHORTFALL_RESTORED','club_year',?,?,'{}',UTC_TIMESTAMP(6))",[$actor,$r['club_year_id'],'refund:'.$refund]);
+            $this->db->commit();
+        }catch(\Throwable $e){$this->db->rollBack();throw $e;}
+    }
+
+    /** N69。年度承認・請求・所属履歴を残し、所属の効力だけをクラブ資格に連動させる。 */
     public function suspend(int $actor,int $refund,array $input):void
     {
         $this->db->beginTransaction();
@@ -258,9 +299,6 @@ final class ClubRefundAccount
             $r=$this->overdue($refund)[0]??throw new HttpFailure(409,'期限と入金状況を確認してください。');
             if(($input['checked']??null)!=='1'||(string)$r['remaining']!==($input['remaining']??null)||(int)$r['remaining']<=0){
                 throw new HttpFailure(409,'未入金額と銀行明細をもう一度確認してください。');
-            }
-            if($this->query("SELECT id FROM portal_affiliations WHERE club_year_id=? AND valid_until IS NULL AND status='approved' LIMIT 1 FOR UPDATE",[$r['club_year_id']])->fetchColumn()){
-                throw new HttpFailure(409,'所属が承認された会員がいます。個人会員の扱いが決まるまで資格停止を保留します。');
             }
             $this->query("UPDATE portal_club_years SET shortfall_suspended_at=UTC_TIMESTAMP(6),suspension_invoice_id=?,suspended_by=?,row_version=row_version+1 WHERE id=?",[$r['invoice_id'],$actor,$r['club_year_id']]);
             $this->query("INSERT INTO portal_audit_events(actor_user_id,action,entity_type,entity_id,request_id,changes_redacted,occurred_at)

@@ -33,9 +33,13 @@ final class Eligibility
             WHERE f.membership_id=? AND f.year=? AND f.status='approved' AND f.valid_until IS NULL
             AND cy.status='approved' AND cc.enabled=1");
         $st->execute([$id,$m['year']]); $club=$st->fetch(PDO::FETCH_ASSOC);
-        $clubReady=$club && (new \Jmrc\Club\ClubEligibility($this->db))->evaluate((int)$club['id'],$at)['ready'];
+        $clubState=$club?(new \Jmrc\Club\ClubEligibility($this->db))->evaluate((int)$club['id'],$at):null;
+        $clubReady=$clubState['ready']??false;
+        // N69。承認済みのGeneralは、不足分によるクラブ停止中も個人資格を別に判定する。
+        $paused=$m['member_type']==='general' && ($clubState['shortfall_suspended']??false)
+            && $clubState['paid'] && $clubState['approved'];
         $ready=$paid && $m['approval']==='approved' && $club!==false && (int)$m['email_verified']===1
-            && $clubReady
+            && ($clubReady || $paused)
             && $m['account_status']==='active' && $m['status']!=='suspended' && $m['source_mode']==='portal';
         if ($m['member_type']==='general') {
             // L05: ライセンスの真偽・期限は本人申告。保有情報は必須だが、旧expires_onで会員資格を失効させない。
@@ -60,7 +64,7 @@ final class Eligibility
         $time=$at->format('Y-m-d H:i:s.u');
         $active=(bool)($ready && $from!==null && $until!==null && $from<=$time && $time<$until);
         return ['membership_id'=>$id,'paid'=>(bool)$paid,'approved'=>$m['approval']==='approved',
-            'ready'=>(bool)$ready,'active'=>$active,'valid_from'=>$from,'valid_until'=>$until];
+            'ready'=>(bool)$ready,'active'=>$active,'affiliation_active'=>$active && $clubReady,'affiliation_suspended'=>$paused,'valid_from'=>$from,'valid_until'=>$until];
     }
 
     /** キャッシュ状態は補助情報。利用時は必ずevaluateも実行し、期間経過/外部訂正を即時反映する。 */

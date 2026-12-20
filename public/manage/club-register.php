@@ -146,9 +146,8 @@ $saved=$_SESSION['office_saved']??null;unset($_SESSION['office_saved']);?>
 <?php if($saved&&$saved[0]===$user['id']&&$saved[1]===(int)$record['id']):?><p role="status"><?=$saved[2]==='jaf_dates'?'JAFの日付を保存しました。':'備考を保存しました。'?></p><?php endif;?>
 <form method="post" class="office-form"><?php $hidden('jaf_dates');?>
 <input type="hidden" name="revision" value="<?=$e($record['jaf_revision'])?>">
-<label class="office-field">JAF登録・更新日（当年度）<input type="date" name="current_on" value="<?=$e($record['jaf_current_on'])?>"></label>
-<label class="office-field">JAF初回登録日<input type="date" name="first_on" value="<?=$e($record['jaf_first_on'])?>"></label>
-<p>確認できた日付だけを入力します。保存しても照合や年度承認は行いません。</p>
+<label class="office-field">JAF登録・更新日（当年度）<input type="date" name="current_on" required value="<?=$e($record['jaf_current_on'])?>"></label>
+<p>この年度のJAF登録または更新が完了した日を入力してください。保存しても照合や年度承認は行いません。</p>
 <button class="office-button" type="submit">JAFの日付を保存する</button></form>
 <?php if($record['review_state']==='linked'):
 [$noteVersion,$officeNote]=$records->note($user['id'],(int)$record['id']);?>
