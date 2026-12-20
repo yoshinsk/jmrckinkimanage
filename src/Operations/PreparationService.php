@@ -238,6 +238,7 @@ final class PreparationService
             ['ライセンス等の識別番号','candidate','SELECT COUNT(*) FROM portal_identifiers WHERE user_id=?'],
             ['会員番号','candidate','SELECT COUNT(*) FROM portal_member_numbers WHERE user_id=?'],
             ['競技・審判員の申告','candidate','SELECT COUNT(*) FROM portal_membership_declarations d JOIN portal_memberships m ON m.id=d.membership_id WHERE m.user_id=?'],
+            ['年度申請の本人・受取人情報（訂正前を含む）','candidate','SELECT COUNT(*) FROM portal_member_profiles p JOIN portal_memberships m ON m.id=p.membership_id WHERE m.user_id=?'],
             ['プロフィール訂正履歴','review','SELECT COUNT(*) FROM portal_profile_changes WHERE user_id=?'],
             ['会員証の照会用記録','review','SELECT COUNT(*) FROM portal_card_tokens t JOIN portal_memberships m ON m.id=t.membership_id WHERE m.user_id=?'],
             ['保険帳票の出力記録','review','SELECT COUNT(*) FROM portal_insurance_export_items i JOIN portal_insurance_requests r ON r.id=i.request_id JOIN portal_memberships m ON m.id=r.membership_id WHERE m.user_id=?'],

@@ -111,6 +111,7 @@ def main():
     review_paths+=['src/Profile/ClubMemberView.php']
     review_paths+=['src/Club/ClubDuties.php','tests/club/club_duties_http.php','tests/auth/seed.php','tests/auth/run_http.php']
     review_paths+=['tests/club/club_readiness_http.php','tests/club/club_refund_http.php','design/phase2/024_club_refund_accounts.sql','src/Club/ClubRefundAccount.php','public/manage/club-refund.php']
+    review_paths+=['src/Profile/MemberProfile.php','design/phase2/029_member_profiles.sql','tests/auth/preparation_http.php']
     review_paths+=['design/phase2/028_general_fee_2027.sql','tests/billing/member_opening.lab.php']
     review_paths+=['design/phase2/027_club_office_records.sql','src/Club/ClubOfficeRecords.php']
     review_paths+=['design/phase2/025_club_refund_reviews.sql','design/phase2/026_club_refund_followup.sql','src/Mail/ClubReturnNotice.php','src/Mail/ClubActivityMail.php','src/Mail/ClubMailResend.php', 'public/manage/_club-mail-history.php', 'public/manage/club-mail-resend.php']
@@ -283,6 +284,7 @@ function send_mail(...$args): bool {
           SELECT COUNT(*) FROM portal_fee_rules WHERE year=2027;""")
         assert trial.stdout.decode().splitlines()[1::2]==['1\t2000\tyear\t1\t0\t1\t1','1\t0','0'],trial.stdout
         print('M5 2027 fee and rollback PASS',flush=True)
+        db_sql((ROOT/'design/phase2/029_member_profiles.sql').read_text(encoding='utf-8'))
         validate_fee_receipts()
         db_sql((ROOT/'design/phase2/015_license_details.sql').read_text(encoding='utf-8'))
         db_sql((ROOT/'design/phase2/016_license_registered_name.sql').read_text(encoding='utf-8'))
@@ -293,8 +295,11 @@ function send_mail(...$args): bool {
                "GRANT SELECT ON jmrckinki_auth_lab.* TO 'auth_runtime'@'%';"
                "GRANT INSERT ON jmrckinki_auth_lab.portal_audit_events TO 'auth_runtime'@'%';"
                "GRANT INSERT ON jmrckinki_auth_lab.audit_logs TO 'auth_runtime'@'%';")
+        db_sql("GRANT INSERT ON jmrckinki_auth_lab.portal_member_profiles TO 'auth_runtime'@'%';")
         # 申請/承認サービスに必要なDMLだけを追加。DDL・他人の識別番号更新は許可しない。
-        for table in ['portal_membership_declarations','portal_applications','portal_memberships','portal_affiliations','portal_invoices','portal_invoice_lines','portal_membership_charges','portal_payments','portal_allocations','portal_club_years','portal_club_charges']:
+        # General申請で必要な3列に限定し、申告済みの種別を上書きさせない。
+        db_sql("GRANT INSERT(membership_id,competition_type,official_type) ON jmrckinki_auth_lab.portal_membership_declarations TO 'auth_runtime'@'%';")
+        for table in ['portal_applications','portal_memberships','portal_affiliations','portal_invoices','portal_invoice_lines','portal_membership_charges','portal_payments','portal_allocations','portal_club_years','portal_club_charges']:
             db_sql(f"GRANT INSERT,UPDATE ON jmrckinki_auth_lab.{table} TO 'auth_runtime'@'%';")
         db_sql("GRANT INSERT,UPDATE ON jmrckinki_auth_lab.portal_editor_drafts TO 'auth_runtime'@'%';GRANT INSERT ON jmrckinki_auth_lab.portal_editor_revisions TO 'auth_runtime'@'%';")
         db_sql("GRANT INSERT,UPDATE (account_cipher,confirmed_at,requested_by,requested_at) ON jmrckinki_auth_lab.portal_club_refund_accounts TO 'auth_runtime'@'%';")

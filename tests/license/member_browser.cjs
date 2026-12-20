@@ -55,9 +55,19 @@ async function run(engine,name,device,uid){
    const confirmClub=form.locator('[name=club_checked]');
    check(prefix+' 所属未確認のまま送信できない',await confirmClub.evaluate(el=>el.required && !el.checkValidity()));
    await confirmClub.check();
+   for(const [key,value] of Object.entries({last_name:'試験',first_name:'花子',postcode:'５３００００１',address:'試験町１　Ⅲ',phone:'0600000000',beneficiary:'試験 次郎',beneficiary_relation:'弟',beneficiary_postcode:'5300002',beneficiary_address:'試験町２',beneficiary_phone:'09000000000'})){
+    await form.locator('[name='+key+']').fill(value);
+   }
    const initial=await form.evaluate(f=>Object.fromEntries(new FormData(f)));await layout(p,'general-form');await submit(p,form.getByRole('button',{name:'Generalを申請',exact:true}));
    check(prefix+' General申請の受理表示',(await p.getByRole('status').innerText()).includes('申請を受け付けました'));
    let mine=await json(owner.c,'memberships.php?format=json');const membership=mine.memberships.find(m=>m.member_type==='general');assert.ok(membership);
+   await p.locator('a[href$="profile='+membership.id+'"]').click();
+   const edit=p.getByRole('form',{name:'登録内容の訂正'});
+   check(prefix+' 本人と受取人の住所を分離',await edit.locator('[name=address]').inputValue()==='試験町1 Ⅲ' && await edit.locator('[name=beneficiary_address]').inputValue()==='試験町2');
+   await layout(p,'profile-edit');await edit.locator('[name=address]').fill('試験町３');
+   await submit(p,edit.getByRole('button',{name:'この年度の登録内容を更新する'}));
+   check(prefix+' 本人訂正後に再表示',await edit.locator('[name=address]').inputValue()==='試験町3');
+   await navigate(p,'memberships.php');
    const repeated=await owner.c.request.post('https://web/manage/memberships.php?format=json',{form:initial});check(prefix+' 同じ申請の再送で重複しない',repeated.status()===200 && (await repeated.json()).id===membership.id);
    await navigate(p,'billing.php');await submit(p,p.getByRole('form',{name:`申請番号 ${membership.id} の請求`,exact:true}).getByRole('button'));let invoicePath=await p.getByRole('link',{name:'最新の資格・入金明細を表示',exact:true}).getAttribute('href');
    check(prefix+' 未払いの本人だけに振込先を表示',await p.getByRole('heading',{name:'請求発行時の振込先'}).isVisible());

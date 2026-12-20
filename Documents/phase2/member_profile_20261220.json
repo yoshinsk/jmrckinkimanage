@@ -1,0 +1,207 @@
+{
+  "対象": "General本人情報と受取人の登録・訂正",
+  "反映前のコミット": "8aee8c27caffe98270b0413a490e3783aca1a982",
+  "既存エントリー": "8262e3290dbf544b14561693f9cb0e5ecb2649ad",
+  "検証": {
+    "HTTP等": 2288,
+    "本人情報": [
+      "M1 不備は一括拒否 住所なし",
+      "M1 不備は一括拒否 郵便番号",
+      "M1 不備は一括拒否 連絡先",
+      "M1 不備は一括拒否 日付",
+      "M1 不備は一括拒否 受取人が本人",
+      "M1 不備は一括拒否 受取人の住所漏れ",
+      "M1 暗号鍵なしで全体を取り消す",
+      "M1 二つの暗号文だけを保存",
+      "M1 本人の明示表示と整形",
+      "M1 申請一覧に受取人を含めない",
+      "M1 他人の照会拒否",
+      "M1 他人の訂正拒否",
+      "M1 CSRFなしの訂正拒否",
+      "M1 本人の訂正",
+      "M1 古い版は拒否",
+      "M1 同じ内容で版を増やさない",
+      "M1 訂正後も申請の再送は初版と照合",
+      "M1 暗号文の付け替えを拒否",
+      "M1 訂正前も棚卸し対象に含める"
+    ],
+    "ダート関係": [
+      "ダートラ資格の基準は有効なGeneral",
+      "ダートラ無効資格の自己申告拒否 suspended",
+      "ダートラ無効資格を会員扱いしない suspended",
+      "ダートラ無効資格の自己申告拒否 unapproved",
+      "ダートラ無効資格を会員扱いしない unapproved",
+      "ダートラ無効資格の自己申告拒否 invoice_cancelled",
+      "ダートラ無効資格を会員扱いしない invoice_cancelled",
+      "L05 ダートラも旧ライセンス期限だけで拒否しない",
+      "L05 ダートラ資格参照はポータルと一致",
+      "ダートラ無効資格の自己申告拒否 year_end",
+      "ダートラ無効資格を会員扱いしない year_end",
+      "ダートラ無効資格の自己申告拒否 club_returned",
+      "ダートラ無効資格を会員扱いしない club_returned",
+      "ダートラWeb割引は500円 championkinki0",
+      "ダートラWeb割引は500円 championkinki1",
+      "ダートラWeb割引は500円 championother0",
+      "ダートラWeb割引は500円 championother1",
+      "ダートラWeb割引は500円 championnone0",
+      "ダートラWeb割引は500円 championnone1",
+      "ダートラWeb割引は500円 middlekinki0",
+      "ダートラWeb割引は500円 middlekinki1",
+      "ダートラWeb割引は500円 middleother0",
+      "ダートラWeb割引は500円 middleother1",
+      "ダートラWeb割引は500円 middlenone0",
+      "ダートラWeb割引は500円 middlenone1",
+      "ダートラWeb割引は500円 openkinki0",
+      "ダートラWeb割引は500円 openkinki1",
+      "ダートラWeb割引は500円 openother0",
+      "ダートラWeb割引は500円 openother1",
+      "ダートラWeb割引は500円 opennone0",
+      "ダートラWeb割引は500円 opennone1",
+      "ダートラWeb割引は500円 closedkinki0",
+      "ダートラWeb割引は500円 closedkinki1",
+      "ダートラWeb割引は500円 closedother0",
+      "ダートラWeb割引は500円 closedother1",
+      "ダートラWeb割引は500円 closednone0",
+      "ダートラWeb割引は500円 closednone1",
+      "最新ダートラ実画面を共通ログインで表示",
+      "ダートラからmanageへ同一ID",
+      "ダートラでも事務局権限を昇格しない",
+      "ダートラ正式年度の会費加算POST拒否",
+      "manageログアウトでダートラも未認証",
+      "ダートラ確認で業務行を増やさない jmrc_entries",
+      "ダートラ確認で業務行を増やさない jmrc_entry_fees",
+      "ダートラ確認で業務行を増やさない portal_invoices",
+      "ダートラ確認で業務行を増やさない portal_memberships"
+    ],
+    "年度境界": 6,
+    "事務局ブラウザー": 72,
+    "クラブ受付ブラウザー": 212,
+    "ライセンス種別の追加を3列に限定した再試験": 190,
+    "本人ブラウザー": 190,
+    "端末": [
+      {
+        "engine": "chromium",
+        "version": "156.0.8078.4",
+        "device": "Pixel 7"
+      },
+      {
+        "engine": "webkit",
+        "version": "27.2",
+        "device": "iPhone 13"
+      }
+    ],
+    "ドメイン": 39,
+    "転送等ブラウザー": 14,
+    "復元照合表数": 79,
+    "追加確認": [
+      "受付保留中の訂正拒否",
+      "本人以外の事務局は本人用情報を取得不可",
+      "実行用DB権限で旧版の更新・削除を拒否"
+    ],
+    "本人ブラウザー追加確認（JavaScript有効）": 56
+  },
+  "反映": {
+    "状態": "PASS",
+    "ファイル": {
+      "src/Profile/MemberProfile.php": {
+        "old_sha256": null,
+        "new_sha256": "2e4819f331129c61437102b435f1b4634c30072c20bfbadcbd0f72feec2c6b40"
+      },
+      "src/Membership/MembershipService.php": {
+        "old_sha256": "36d1a129c8b30587990b0ec4a70aa0c616c1a9d198fbb4e295f0d92cd5c5aed6",
+        "new_sha256": "8c8acb0548e3313cf8d00ba599c6f74458d00f20103171bce9b1b05f04becf09"
+      },
+      "src/Operations/PreparationService.php": {
+        "old_sha256": "d07e4886f39994936041fa7a12be1735a626e32c70cef9da100cd2685fa4d89d",
+        "new_sha256": "20d1829a006c9166b4a90de4349854c9a4e4ef134412a4f164ddb03418f5b680"
+      },
+      "public/manage/assets/operation-help.js": {
+        "old_sha256": "e966dd70c4796173cb5d311717d833e8cd280d58a0b55e81dc6c37f9987f2b71",
+        "new_sha256": "1275f381566c799a932d68cc74584576f95c35685917a859f97987fc1efc1a98"
+      },
+      "public/manage/memberships.php": {
+        "old_sha256": "96f234d2870d762134c8221212b4d025249ccec0dedaf2df539b5e995bbeaa87",
+        "new_sha256": "1e523d76c99c761cea7178a0a0518b67e632881c04cb94191f7d395b3434b678"
+      }
+    },
+    "配置スクリプト": "6c1ec844386926e0f287e620d3d7a3246503d50a91172a18baa62043cb46aa85",
+    "非公開退避": "member-profile-20261220-20261220T065544Z",
+    "DB": {
+      "declaration_insert": [
+        "competition_type",
+        "membership_id",
+        "official_type"
+      ],
+      "folder": "member-profile-ddl-20261220T065532Z",
+      "ddl": "681d108b00573619d463ecb33b2e650f5ea80c37ad55866985d758e9610a97f4",
+      "permissions": [
+        "INSERT"
+      ],
+      "schema": "4476c03c45aa6014602486cf67712fdc99aef51f4f2133c8dc390a4366d566c7"
+    },
+    "照合した保護ファイル数": 717,
+    "照合した既存業務表数": 98,
+    "既存業務件数": {
+      "users": 324,
+      "jmrc_entries": 1204,
+      "jmrc_entry_fees": 1511,
+      "portal_profiles": 290,
+      "portal_applications": 7,
+      "portal_memberships": 0,
+      "portal_invoices": 1,
+      "portal_payments": 0
+    },
+    "既存業務表と保護ファイルは不変": true
+  },
+  "本番読取結果": {
+    "years": [
+      {
+        "year": 2027,
+        "source_mode": "shadow",
+        "member_self_open_at": "2026-12-31 15:00:00.000000"
+      }
+    ],
+    "rows": 0,
+    "member_service": true,
+    "test_id_absent": true,
+    "enabled": false,
+    "declaration_insert": [
+      "competition_type",
+      "membership_id",
+      "official_type"
+    ],
+    "prepare": "0",
+    "privileges": [
+      "INSERT"
+    ],
+    "http": {
+      "https://gymkinki.com/manage/": "302",
+      "https://jmrc-kinki.com/manage/": "303",
+      "https://jmrc-kinki.com/manage/memberships.php": "401",
+      "https://jmrc-kinki.com/entry/": "302",
+      "https://jmrc-kinki.com/entry/login.php": "200"
+    }
+  },
+  "本番クラブ受付とダート": {
+    "new": true,
+    "rejoin": true,
+    "renewal": true,
+    "dirt_open_rows": 0,
+    "entry_final": [
+      200,
+      "https://jmrc-kinki.com/entry/login.php"
+    ],
+    "old_entry_redirect": [
+      302,
+      "https://jmrc-kinki.com/entry/"
+    ]
+  },
+  "保留": [
+    "N70～N73",
+    "個人会員受付",
+    "年度資格の正本切替",
+    "名簿・CSVへの接続",
+    "実メール送信",
+    "削除実行"
+  ]
+}

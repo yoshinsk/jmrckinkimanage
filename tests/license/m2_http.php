@@ -20,13 +20,13 @@ $same=['kind'=>'jaf_official','number'=>'M2JAF15','license_types'=>['計時A2','
 $r=licensePost($owner,$same);$official=json_decode($r['body'],true);
 check('M2 競技と審判員で同じ本人番号を保持',$r['status']===200&&$official['issued_on']==='2027-01-01'&&$official['license_types']===['コースB1','計時A2','技術B3']);
 check('M2 審判員の指定15種を保持',count(\Jmrc\License\LicenseTypes::options('jaf_official'))===15&&count(\Jmrc\License\LicenseTypes::validate('jaf_official',\Jmrc\License\LicenseTypes::options('jaf_official')))===15);
-$declared=['competition_type'=>['国内B','国内A'],'official_type'=>['なし']];$key=bin2hex(random_bytes(24));$membershipService=new \Jmrc\Membership\MembershipService($db,$cfg);
+$declared=['last_name'=>'試験','first_name'=>'太郎','postcode'=>'5300001','address'=>'試験町1','phone'=>'0600000000']+['competition_type'=>['国内B','国内A'],'official_type'=>['なし']];$key=bin2hex(random_bytes(24));$membershipService=new \Jmrc\Membership\MembershipService($db,$cfg);
 $db->exec('UPDATE portal_license_details SET issued_on=NULL WHERE identifier_id='.$id);
 licenseReject('J01 発行日未登録のライセンスで新規Generalを拒否',fn()=>$membershipService->submitGeneral(15,(int)gmdate('Y'),900,$id,$key,$declared),422);
 $db->exec("UPDATE portal_license_details SET issued_on='2024-02-29' WHERE identifier_id=".$id);
 $general=$membershipService->submitGeneral(15,(int)gmdate('Y'),900,$id,$key,$declared);
 $db->exec('UPDATE portal_license_details SET issued_on=NULL WHERE identifier_id='.$id);
-$replay=$membershipService->submitGeneral(15,(int)gmdate('Y'),900,$id,$key,['competition_type'=>['国内A','国内B'],'official_type'=>'なし']);
+$replay=$membershipService->submitGeneral(15,(int)gmdate('Y'),900,$id,$key,['last_name'=>'試験','first_name'=>'太郎','postcode'=>'5300001','address'=>'試験町1','phone'=>'0600000000']+['competition_type'=>['国内A','国内B'],'official_type'=>'なし']);
 check('M2 Generalの複数選択・並び替え再送で二重申請しない',$general['id']===$replay['id']);
 $db->exec("UPDATE portal_license_details SET issued_on='2024-02-29' WHERE identifier_id=".$id);
 check('J01 既存申請の同一再送には発行日必須を遡及しない',$general['id']===$replay['id']);

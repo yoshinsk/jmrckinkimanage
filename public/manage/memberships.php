@@ -3,6 +3,8 @@
 // 機能: 本人のGeneral/Temporary申請を受付し、確定済みクラブ区分と自身の申請状況を表示する。
 declare(strict_types=1);
 require_once __DIR__ . '/_bootstrap.php';
+use Jmrc\Profile\MemberProfile;
+header('Cache-Control: private, no-store');
 $user=jmrc_auth()->requireIdentity();
 $db=jmrc_db();
 $json=($_GET['format']??null)==='json';
@@ -10,7 +12,7 @@ $reuse=($_GET['reuse']??'')==='entry';$entryProfile=$reuse?(new \Jmrc\Profile\En
 if ($_SERVER['REQUEST_METHOD']==='POST') {
     jmrc_auth()->verifyCsrf($_POST['_csrf']??null);
     $key=$_POST['request_key']??null;
-    if (!is_string($key)) { throw new \Jmrc\Auth\HttpFailure(422,'申請キーが必要です'); }
+    if (($_POST['member_type']??null)!=='profile' && !is_string($key)) { throw new \Jmrc\Auth\HttpFailure(422,'申請キーが必要です'); }
     $positive=static function (string $name): int {
         $id=filter_var($_POST[$name]??null,FILTER_VALIDATE_INT,['options'=>['min_range'=>1]]);
         if ($id===false || $id===null) { throw new \Jmrc\Auth\HttpFailure(422,'申請項目を確認してください'); }
@@ -21,10 +23,18 @@ if ($_SERVER['REQUEST_METHOD']==='POST') {
         throw new \Jmrc\Auth\HttpFailure(422,'年度と所属クラブを確認してください。');
     }
     $result=match ($_POST['member_type']??null) {
+        'profile'=>$service->reviseProfile($user['id'],$positive('membership_id'),$positive('revision'),$_POST),
         'general'=>$service->submitGeneral($user['id'],$positive('year'),$positive('club_year_id'),$positive('identifier_id'),$key,$_POST),
         'temporary'=>$service->submitTemporary($user['id'],$positive('event_id'),$key),
         default=>throw new \Jmrc\Auth\HttpFailure(422,'会員区分を選択してください'),
     };
+    if(($_POST['member_type']??null)==='profile'){
+        if($json){
+            header('Content-Type: application/json; charset=utf-8');
+            echo json_encode($result,JSON_THROW_ON_ERROR);exit;
+        }
+        header('Location: /manage/memberships.php?profile='.$result['id'].'&saved='.($result['replayed']?'same':'yes'),true,303);exit;
+    }
     if ($json) {
         http_response_code($result['replayed']?200:201);
         header('Content-Type: application/json; charset=utf-8');
@@ -33,12 +43,32 @@ if ($_SERVER['REQUEST_METHOD']==='POST') {
     header('Location: /manage/memberships.php?submitted=1',true,303); exit;
 }
 if ($_SERVER['REQUEST_METHOD']!=='GET') { throw new \Jmrc\Auth\HttpFailure(405,'POST required'); }
+// 初回と訂正で同じ入力欄を使う。旧アカウントから受取人や所属を補完しない。
+function jmrc_profile_fields(array $values,callable $esc):void
+{
+    foreach(['ご本人の情報'=>MemberProfile::PERSONAL,'見舞金受取人（本人以外）'=>MemberProfile::BENEFICIARY] as $title=>$labels){
+        $personal=$labels===MemberProfile::PERSONAL;
+        ?>
+        <div class="office-wide"><h3><?=$title?></h3><p><?=$personal?'「必須」の欄を入力してください。住所は都道府県から番地、建物名、部屋番号まで記入します。':'受取人を登録する場合は、以下の5欄をすべて入力してください。同居の場合も住所を記入します。'?></p></div>
+        <?php foreach($labels as $name=>$label):
+            $required=in_array($name,MemberProfile::REQUIRED,true);
+            $type=$name==='birthday'?'date':(str_ends_with($name,'phone')?'tel':'text');
+            $address=str_ends_with($name,'address');
+            $id='member-'.$name; ?>
+            <div class="office-field<?=$address?' office-wide':''?>">
+                <label for="<?=$id?>"><?=$esc($label)?><?=$required?'（必須）':''?></label>
+                <input name="<?=$name?>" id="<?=$id?>" type="<?=$type?>" maxlength="<?=$address?300:100?>" autocomplete="off" value="<?=$esc($values[$name]??'')?>"<?=$required?' required':''?>>
+            </div>
+        <?php endforeach;
+    }
+}
+
 $categories=$db->query('SELECT category_digit,name FROM portal_club_categories WHERE enabled=1 ORDER BY category_digit')->fetchAll();
 $licenses=(new \Jmrc\License\LicenseService($db,jmrc_auth_config()))->listing($user['id']);
 $clubs=$db->query("SELECT cy.id,cy.year,COALESCE(cy.name_full,c.name_full) AS name_full,COALESCE(cy.name_short,c.name_short) AS name_short,cy.display_code FROM portal_club_years cy JOIN portal_clubs c ON c.id=cy.club_id
     JOIN portal_club_categories cc ON cc.category_digit=cy.category_digit AND cc.enabled=1
     WHERE cy.status='approved' AND cy.shortfall_suspended_at IS NULL ORDER BY cy.year DESC,c.fixed_code")->fetchAll();
-$mine=$db->prepare('SELECT m.id,m.member_type,m.year,m.status,m.participation_date,d.competition_type,d.official_type,a.status AS application_status
+$mine=$db->prepare('SELECT m.id,m.member_type,m.year,m.status,m.participation_date,EXISTS(SELECT 1 FROM portal_member_profiles p WHERE p.membership_id=m.id) AS has_profile,d.competition_type,d.official_type,a.status AS application_status
     FROM portal_memberships m JOIN portal_applications a ON a.id=m.application_id LEFT JOIN portal_membership_declarations d ON d.membership_id=m.id WHERE m.user_id=? ORDER BY m.id DESC');
 $mine->execute([$user['id']]); $mine=$mine->fetchAll();
 // 保存statusは過去のキャッシュ。日付経過・入金訂正・承認取消を閲覧時にも再評価する。
@@ -73,6 +103,33 @@ $temporaryEnabled=(jmrc_auth_config()['temporary_intake_enabled']??false)===true
 if(!$temporaryEnabled){$events=[];}
 $applicationLabels=['draft'=>'下書き','submitted'=>'申請中','approved'=>'承認済み','rejected'=>'不承認','returned'=>'差戻し','cancelled'=>'取消済み'];
 require_once __DIR__.'/_office-layout.php';
+if(isset($_GET['profile'])){
+    $id=filter_var($_GET['profile'],FILTER_VALIDATE_INT,['options'=>['min_range'=>1]]);
+    $profile=$id?(new MemberProfile($db,jmrc_auth_config()))->own($user['id'],$id):null;
+    if(!$profile){throw new \Jmrc\Auth\HttpFailure(404,'登録情報がありません。');}
+    $item=array_column($mine,null,'id')[$id];
+    $editable=in_array($profile['year'],$openYears)&&in_array($item['application_status'],['submitted','approved','returned'],true);
+    jmrc_office_header('本人と見舞金受取人の登録内容','会員情報');
+    ?>
+    <section class="office-panel"><h2><?=$profile['year']?>年度の登録内容（申請番号 #<?=$id?>）</h2>
+    <?php if(isset($_GET['saved'])):?><p role="status"><?=$_GET['saved']==='same'?'変更はありませんでした。':'登録内容を更新しました。'?></p><?php endif;?>
+    <?php if($editable):?>
+    <p>変更はこの年度の申請だけに反映します。既存エントリーの登録や所属クラブは変わりません。</p>
+    <form method="post" action="/manage/memberships.php" class="office-form" aria-label="登録内容の訂正">
+        <input type="hidden" name="_csrf" value="<?=$esc(jmrc_auth()->csrfToken())?>">
+        <input type="hidden" name="member_type" value="profile">
+        <input type="hidden" name="membership_id" value="<?=$id?>">
+        <input type="hidden" name="revision" value="<?=$profile['revision']?>">
+        <?php jmrc_profile_fields($profile['fields'],$esc); ?>
+        <button type="submit" class="office-button">この年度の登録内容を更新する</button>
+    </form>
+    <?php else:?><p>現在、この申請は変更できません。</p>
+    <dl class="office-definition"><?php foreach(MemberProfile::PERSONAL+MemberProfile::BENEFICIARY as $key=>$label):?>
+    <dt><?=$esc($label)?></dt><dd><?=$esc($profile['fields'][$key])?></dd><?php endforeach;?></dl>
+    <?php endif;?></section>
+    <a href="/manage/memberships.php#applications">申請状況に戻る</a>
+    <?php jmrc_office_footer();exit;
+}
 jmrc_office_header('個人会員の申請','会員情報');
 ?>
 <link rel="stylesheet" href="/manage/assets/licenses.css?v=20261118">
@@ -95,8 +152,13 @@ jmrc_office_header('個人会員の申請','会員情報');
 <input type="hidden" name="_csrf" value="<?=$esc(jmrc_auth()->csrfToken())?>"><input type="hidden" name="request_key" value="<?=bin2hex(random_bytes(24))?>"><input type="hidden" name="member_type" value="general">
 <div class="office-field"><label for="general-year">年度</label><select id="general-year" name="year" required><option value="">年度を選択</option><?php foreach($openYears as $year): ?><option value="<?=$esc($year)?>"><?=$esc($year)?>年度</option><?php endforeach; ?></select></div>
 <div class="office-field office-wide"><label for="club-year">所属クラブ</label><select id="club-year" name="club_year_id" required aria-describedby="club-help"><option value="">所属クラブを選択</option><?php foreach($clubs as $club): ?><option value="<?=$esc($club['id'])?>"><?=$esc($club['year'].' '.$club['name_short'].'（'.$club['name_full'].'）')?></option><?php endforeach; ?></select><p id="club-help" class="office-help">上で選択した年度の所属クラブを選んでください。以前の所属先は自動で選ばれません。</p><label><input type="checkbox" name="club_checked" value="1" required>年度と所属クラブが正しいことを確認しました</label></div>
-<div class="office-field office-wide"><label for="license-id">登録済みライセンス</label><select id="license-id" name="identifier_id" required><option value="">ライセンスを選択</option><?php foreach($usable as $license): ?><option value="<?=$esc($license['id'])?>"><?=$license['kind']==='jaf_competition'?'競技ライセンス':'審判員ライセンス'?>（発行日 <?=$esc($license['issued_on'])?>）</option><?php endforeach; ?></select></div>
+<div class="office-field office-wide"><label for="license-id">登録済みライセンス</label><select id="license-id" name="identifier_id" required><option value="">ライセンスを選択</option><?php foreach($usable as $license): ?><option value="<?=$esc($license['id'])?>"><?=$license['kind']==='jaf_competition'?'競技ライセンス':'審判員ライセンス'?>（発行日 <?=$esc($license['issued_on'])?>）<?=$esc(!empty($license['registered_name'])?' JAFライセンス登録名 '.$license['registered_name']:'')?></option><?php endforeach; ?></select></div>
 <p class="office-help office-wide">JAFライセンス番号は競技・審判員で共通です。両方の種類を選んでください。保有しない側は「なし」だけを選びます。旧自由記載は自動変換しません。</p>
+<?php
+$values=$entryProfile?array_intersect_key($entryProfile,MemberProfile::PERSONAL):[];
+if(!empty($entryProfile['contact_mobile'])){$values['phone']=$entryProfile['contact_mobile'];}
+jmrc_profile_fields($values,$esc);
+?>
 <?php foreach(['competition_type'=>['jaf_competition','競技ライセンスの種類'],'official_type'=>['jaf_official','審判員ライセンスの種類']] as $field=>[$kind,$title]):?>
 <fieldset class="license-form office-wide"><legend><?=$esc($title)?>（必須・複数選択可）</legend>
 <?php foreach(array_merge(['なし'],\Jmrc\License\LicenseTypes::options($kind)) as $index=>$label):$control=$field.'-'.$index;?>
@@ -118,7 +180,7 @@ jmrc_office_header('個人会員の申請','会員情報');
 <?php else: ?><p class="office-readonly"><?=$temporaryEnabled&&$openYears?'現在、申請できるイベントはありません。':'Temporaryの申請受付は準備中です。'?></p><?php endif; ?>
 </section>
 <section id="applications" class="office-panel" aria-labelledby="applications-heading"><h2 id="applications-heading">申請状況</h2>
-<?php if(!$mine): ?><p>個人会員の申請はまだありません。</p><?php else: ?><ul class="office-records"><?php foreach($mine as $item): ?><li><h3><?=$esc($item['year'])?>年度 <?=$item['member_type']==='general'?'General':'Temporary'?></h3><dl class="office-definition"><dt>申請番号</dt><dd>#<?=$esc($item['id'])?></dd><dt>申請</dt><dd><?=$esc($applicationLabels[$item['application_status']]??$item['application_status'])?></dd><dt>資格</dt><dd><?=$item['eligibility']['active']?'有効':($item['status']==='suspended'?'資格停止中':($item['eligibility']['ready']?'有効期間外':'現在は無効'))?></dd><?php if($item['competition_type']!==null): ?><dt>申告した競技種別</dt><dd><?=$esc($item['competition_type'])?></dd><dt>申告した審判員種別</dt><dd><?=$esc($item['official_type'])?></dd><?php endif; ?><?php if($item['participation_date']): ?><dt>参加日</dt><dd><?=$esc($item['participation_date'])?></dd><?php endif; ?></dl></li><?php endforeach; ?></ul><?php endif; ?>
+<?php if(!$mine): ?><p>個人会員の申請はまだありません。</p><?php else: ?><ul class="office-records"><?php foreach($mine as $item): ?><li><h3><?=$esc($item['year'])?>年度 <?=$item['member_type']==='general'?'General':'Temporary'?></h3><dl class="office-definition"><dt>申請番号</dt><dd>#<?=$esc($item['id'])?></dd><dt>申請</dt><dd><?=$esc($applicationLabels[$item['application_status']]??$item['application_status'])?></dd><dt>資格</dt><dd><?=$item['eligibility']['active']?'有効':($item['status']==='suspended'?'資格停止中':($item['eligibility']['ready']?'有効期間外':'現在は無効'))?></dd><?php if($item['competition_type']!==null): ?><dt>申告した競技種別</dt><dd><?=$esc($item['competition_type'])?></dd><dt>申告した審判員種別</dt><dd><?=$esc($item['official_type'])?></dd><?php endif; ?><?php if($item['participation_date']): ?><dt>参加日</dt><dd><?=$esc($item['participation_date'])?></dd><?php endif; ?></dl><?php if($item['has_profile']):?><a class="office-button secondary" href="/manage/memberships.php?profile=<?=$esc($item['id'])?>">本人と見舞金受取人の登録内容を確認する</a><?php endif;?></li><?php endforeach; ?></ul><?php endif; ?>
 </section>
 <details class="office-disclosure"><summary>正会員クラブ区分</summary><ul class="office-list"><?php foreach($categories as $category): ?><li><?=$esc($category['category_digit'].'：'.$category['name'])?></li><?php endforeach; ?></ul></details>
 <?php jmrc_office_footer(); ?>

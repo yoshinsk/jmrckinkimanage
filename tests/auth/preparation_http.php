@@ -37,7 +37,8 @@ check('前年登録なしの再加入は入会金を別明細にする',array_co
 check('L12 賛助団体の新規料金30000円と発行停止',$op->clubPlan(7,1,2027,'organization','supporting','new')['quote']['total_yen']===30000&&!$op->clubPlan(7,1,2027,'organization','supporting','new')['can_issue']);
 check('履歴から新規や数字コードを推定しない',$plan['history_review_required'] && !$plan['code_mapping_review_required'] && $plan['membership_mapping_review_required'] && $plan['quote']['code_prefix']==='6');
 $data=$op->personalDataInventory(7,3);
-check('個人情報の内容・暗号文を返さず件数だけ棚卸し',count($data['items'])===9 && !$data['execution_enabled'] && !str_contains(json_encode($data),'value_cipher'));
+check('個人情報の内容・暗号文を返さず件数だけ棚卸し',count($data['items'])===10 && !$data['execution_enabled'] && !str_contains(json_encode($data),'_cipher'));
+check('M1 訂正前も棚卸し対象に含める',count(array_filter($data['items'],fn($i)=>$i['label']==='年度申請の本人・受取人情報（訂正前を含む）' && $i['scope']==='candidate' && $i['count']>=2))===1);
 check('共通ログインは保持に分類',count(array_filter($data['items'],fn($i)=>$i['label']==='共通ログイン用アカウント' && $i['scope']==='keep' && $i['count']===1))===1);
 check('運用準備の読取で全業務表が不変',$initial===$fingerprint());
 

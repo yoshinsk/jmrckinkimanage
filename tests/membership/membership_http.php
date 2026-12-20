@@ -4,9 +4,17 @@
 // tests/auth/run_http.phpからCLI includeする。Webへは配置しない。
 declare(strict_types=1);
 
+function sampleProfile():array
+{
+    return ['last_name'=>'試験','first_name'=>'花子','birthday'=>'1990-01-01','entry_name'=>'試験ＡⅢ','postcode'=>'５３００００１',
+        'address'=>'本人試験町１　Ⅲ','phone'=>'06-0000-0000','beneficiary'=>'試験 次郎','beneficiary_relation'=>'弟',
+        'beneficiary_postcode'=>'5300002','beneficiary_address'=>'受取試験町２','beneficiary_phone'=>'09000000000'];
+}
+
 /** 本番用HTTP入口へ送る。申請者IDや参加日を渡してもサーバー側で上書き/算出する。 */
 function submitMember(Browser $browser,array $fields): array
 {
+    if(($fields['member_type']??null)==='general'){$fields+=sampleProfile();}
     $fields['_csrf']=identity($browser)['csrf'];
     $fields['request_key']=$fields['request_key']??bin2hex(random_bytes(24));
     return $browser->request('/manage/memberships.php?format=json',$fields);
@@ -57,6 +65,17 @@ $key=bin2hex(random_bytes(24));
 $oldExpiry=$db->query('SELECT expires_on FROM portal_identifiers WHERE id=101')->fetchColumn();
 $db->exec("UPDATE portal_identifiers SET expires_on='2000-01-01' WHERE id=101");
 check('L05 過去の期限でも本人のライセンスを画面に表示',str_contains($member->request('/manage/memberships.php')['body'],'value="106"'));
+foreach(['住所なし'=>['address'=>'　'],'郵便番号'=>['postcode'=>'123'],'連絡先'=>['phone'=>['1']],'日付'=>['birthday'=>'2026-02-29'],
+         '受取人が本人'=>['beneficiary'=>'試験　花子'],'受取人の住所漏れ'=>['beneficiary_address'=>'']] as $case=>$bad){
+    $counts=memberCounts($db);
+    check('M1 不備は一括拒否 '.$case,submitMember($member,$base+$bad+['identifier_id'=>101])['status']===422&&memberCounts($db)===$counts);
+}
+// 暗号鍵が無効なら、先に作成した申請と会員も含めてロールバックする。
+$counts=memberCounts($db);
+try{
+    (new \Jmrc\Membership\MembershipService($db,['data_key'=>'']))->submitGeneral(3,$year,101,101,$key,$base+sampleProfile());
+    check('M1 暗号鍵なしで拒否',false);
+}catch(\Jmrc\Auth\HttpFailure $e){check('M1 暗号鍵なしで全体を取り消す',$e->status===503&&memberCounts($db)===$counts);}
 $result=submitMember($member,$base+['identifier_id'=>101,'request_key'=>$key,'user_id'=>9]);
 check('L05 本人申告の競技ライセンスを旧期限で拒否しない',$result['status']===201);
 $db->prepare('UPDATE portal_identifiers SET expires_on=? WHERE id=101')->execute([$oldExpiry]);
@@ -66,6 +85,24 @@ check('Generalは入金前pending',$general['status']==='pending' && $general['a
 $before=memberCounts($db);
 check('General再送は既存を返す',submitMember($member,$base+['identifier_id'=>101,'request_key'=>$key])['status']===200);
 check('General再送で請求/通知予約を重複させない',memberCounts($db)===$before);
+$pid=(int)$general['id'];$url='/manage/memberships.php?profile='.$pid;
+$profileRow=$db->query("SELECT * FROM portal_member_profiles WHERE membership_id=$pid")->fetch(PDO::FETCH_ASSOC);
+check('M1 二つの暗号文だけを保存',str_starts_with($profileRow['personal_cipher'],'gcm1:')&&str_starts_with($profileRow['beneficiary_cipher'],'gcm1:')&&!str_contains(implode($profileRow),'試験'));
+$view=$member->request($url);
+check('M1 本人の明示表示と整形',$view['status']===200&&str_contains($view['body'],'本人試験町1 Ⅲ')&&str_contains($view['body'],'受取試験町2')&&str_contains($view['body'],'試験AⅢ'));
+check('M1 申請一覧に受取人を含めない',!str_contains($member->request('/manage/memberships.php?format=json')['body'],'受取試験町'));
+check('M1 他人の照会拒否',$official->request($url)['status']===404);
+$change=['member_type'=>'profile','membership_id'=>$pid,'revision'=>1,'address'=>'新住所Ⅲ']+sampleProfile();
+check('M1 他人の訂正拒否',submitMember($official,$change)['status']===404);
+check('M1 CSRFなしの訂正拒否',$member->request('/manage/memberships.php',$change)['status']===400);
+check('M1 本人の訂正',submitMember($member,$change)['status']===200&&str_contains($member->request($url)['body'],'新住所Ⅲ'));
+check('M1 古い版は拒否',submitMember($member,$change)['status']===409);
+check('M1 同じ内容で版を増やさない',submitMember($member,['revision'=>2]+$change)['status']===200&&(int)$db->query("SELECT COUNT(*) FROM portal_member_profiles WHERE membership_id=$pid")->fetchColumn()===2);
+check('M1 訂正後も申請の再送は初版と照合',submitMember($member,$base+['identifier_id'=>101,'request_key'=>$key])['status']===200&&submitMember($member,$base+['identifier_id'=>101,'request_key'=>$key,'address'=>'新住所Ⅲ'])['status']===409);
+$validCipher=$db->query("SELECT personal_cipher FROM portal_member_profiles WHERE membership_id=$pid AND revision=2")->fetchColumn();
+$db->exec("UPDATE portal_member_profiles SET personal_cipher=beneficiary_cipher WHERE membership_id=$pid AND revision=2");
+check('M1 暗号文の付け替えを拒否',$member->request($url)['status']===503);
+$db->prepare("UPDATE portal_member_profiles SET personal_cipher=? WHERE membership_id=? AND revision=2")->execute([$validCipher,$pid]);
 check('General同年度別キー申請を拒否',submitMember($member,$base+['identifier_id'=>101])['status']===409);
 check('General同一キー内容変更拒否',submitMember($member,$base+['identifier_id'=>103,'request_key'=>$key])['status']===409);
 check('別人の申請キー再利用拒否',submitMember($official,$base+['identifier_id'=>102,'request_key'=>$key])['status']===409);

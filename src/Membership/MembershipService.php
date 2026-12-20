@@ -5,6 +5,8 @@ declare(strict_types=1);
 
 namespace Jmrc\Membership;
 
+require_once __DIR__.'/../Profile/MemberProfile.php';
+use Jmrc\Profile\MemberProfile;
 use DateTimeImmutable;
 use DateTimeZone;
 use Jmrc\Auth\HttpFailure;
@@ -128,6 +130,7 @@ final class MembershipService
     {
         return $this->transaction(function () use ($actorId,$year,$clubYearId,$identifierId,$requestKey,$declaration): array {
             $this->actor($actorId);
+            $profile=new MemberProfile($this->db,$this->config);
             $existing = $this->replay($actorId,$requestKey,'general',$year,null,$identifierId,$clubYearId);
             if ($existing) {
                 $saved=$this->one('SELECT d.competition_type,d.official_type,m.general_license_kind FROM portal_membership_declarations d JOIN portal_memberships m ON m.id=d.membership_id WHERE d.membership_id=?',[$existing['id']]);
@@ -136,6 +139,12 @@ final class MembershipService
                 // 旧申告の同一再送は履歴の読取として維持。新しい複数選択は保存時と同じ正規順で照合する。
                 try{$same=$saved&&($saved===$raw||$saved===LicenseDeclaration::validate($declaration,$licenseKind));}
                 catch(HttpFailure){$same=false;}
+                // 訂正後の再送も初版と比較する。導入前の申請にはプロフィールを後付けしない。
+                $original=$profile->own($actorId,(int)$existing['id'],true);
+                if($original){
+                    try{$same=$same&&$original['fields']===MemberProfile::validate($declaration);}
+                    catch(HttpFailure){$same=false;}
+                }elseif(array_intersect_key($declaration,MemberProfile::PERSONAL+MemberProfile::BENEFICIARY)){$same=false;}
                 if (!$same) {
                     throw new HttpFailure(409,'申告内容が異なります。既存申請を確認してください');
                 }
@@ -154,15 +163,40 @@ final class MembershipService
             \Jmrc\License\LicenseTypes::requiredIssuedOn($details['issued_on']??null);
             $declared=LicenseDeclaration::validate($declaration,$license['kind']);
             // L05: 番号・所有者・種類・本人申告は検証する。JAFの有効性を旧期限から自動判定しない。
+            $fields=MemberProfile::validate($declaration);
             $application = $this->application($actorId,$year,'general',$requestKey);
             $this->execute("INSERT INTO portal_memberships(user_id,year,member_type,application_id,general_license_identifier_id,general_license_kind)
                 VALUES (?,?,'general',?,?,?)",[$actorId,$year,$application,$identifierId,$license['kind']]);
             $id=(int)$this->db->lastInsertId();
+            $profile->append($actorId,$id,$year,1,$fields);
             $this->execute('INSERT INTO portal_membership_declarations(membership_id,competition_type,official_type) VALUES(?,?,?)',[$id,$declared['competition_type'],$declared['official_type']]);
             $this->execute("INSERT INTO portal_affiliations(membership_id,year,club_year_id,status,requested_at)
                 VALUES (?,?,?,'pending',UTC_TIMESTAMP(6))",[$id,$year,$clubYearId]);
             $this->audit($actorId,'GENERAL_SUBMITTED',$id);
             return $this->result($id,false);
+        });
+    }
+
+    /** 受付中の年度だけ、本人が最後に確認した版を基に訂正する。所属・請求・承認とは独立。 */
+    public function reviseProfile(int $actor,int $id,int $version,array $input):array
+    {
+        return $this->transaction(function()use($actor,$id,$version,$input):array{
+            $this->actor($actor);
+            $m=$this->one("SELECT m.year FROM portal_memberships m JOIN portal_applications a ON a.id=m.application_id
+                WHERE m.user_id=? AND m.id=? AND m.member_type='general' AND a.status IN ('submitted','approved','returned') FOR UPDATE",[$actor,$id]);
+            if(!$m){throw new HttpFailure(404,'訂正できる申請がありません。');}
+            $this->openYear((int)$m['year']);
+            $profile=new MemberProfile($this->db,$this->config);
+            $current=$profile->own($actor,$id);
+            if(!$current||$current['revision']!==$version){throw new HttpFailure(409,'登録内容を開き直して、最新の内容を確認してください。');}
+            $fields=MemberProfile::validate($input,true);
+            $same=$current['fields']===$fields;
+            if(!$same){
+                $profile->append($actor,$id,(int)$m['year'],$version+1,$fields);
+                $this->execute("INSERT INTO portal_audit_events(actor_user_id,action,entity_type,entity_id,request_id,changes_redacted,occurred_at)
+                    VALUES (?,'MEMBER_PROFILE_REVISED','membership',?,?,'{}',UTC_TIMESTAMP(6))",[$actor,$id,bin2hex(random_bytes(16))]);
+            }
+            return ['id'=>$id,'replayed'=>$same];
         });
     }
 
