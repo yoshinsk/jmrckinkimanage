@@ -18,7 +18,7 @@ final class ClubMailResend
     {
         (new ClubDuties($this->db))->requireDuty($actor,'review');
         if(!in_array($type,['intake','year'],true)){throw new HttpFailure(422,'履歴の種類を確認してください。');}
-        $q=$this->db->prepare('SELECT id,club_year_id,review_state,row_version FROM portal_club_intakes WHERE id=?');
+        $q=$this->db->prepare("SELECT id,club_year_id,review_state,row_version FROM portal_club_intakes WHERE id=? AND application_id NOT IN (SELECT id FROM portal_applications WHERE status='cancelled')");
         $q->execute([$intake]);
         $form=$q->fetch(PDO::FETCH_ASSOC);
         $id=(int)($form[$type==='year'?'club_year_id':'id']??0);

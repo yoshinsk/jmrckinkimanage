@@ -10,7 +10,7 @@ use Jmrc\Card\SecretBox;
 require_once __DIR__.'/ClubRoster.php';
 final class ClubIntakeService
 {
-    public const LIST_STATES=['all'=>'すべて','submitted'=>'新規・再加入：事務局の確認待ち','renewal_review'=>'更新：事務局の確認待ち','returned'=>'申請者の訂正待ち','linked'=>'照合済み（会費・年度承認は別途）'];
+    public const LIST_STATES=['all'=>'すべて','cancelled'=>'取消済み（重複）','submitted'=>'新規・再加入：事務局の確認待ち','renewal_review'=>'更新：事務局の確認待ち','returned'=>'申請者の訂正待ち','linked'=>'照合済み（会費・年度承認は別途）'];
     public function __construct(private readonly PDO $db,private readonly array $config){}
 
     /** 既存クラブ代表権限やクラブ台帳は要求しない。共通認証の有効な本人だけが申請する。 */
@@ -19,6 +19,7 @@ final class ClubIntakeService
         return $this->tx(function()use($actor,$year,$input,$key){
             $this->actor($actor);$this->key($key);$data=ClubRegistrationData::normalize($input);$box=$this->box();$digest=$this->digest($year,$data);
             $old=$this->one('SELECT i.* FROM portal_club_intakes i JOIN portal_applications a ON a.id=i.application_id WHERE a.request_key=? FOR UPDATE',[$key]);
+            if($old&&$this->one("SELECT id FROM portal_applications WHERE id=? AND status='cancelled'",[$old['application_id']])){throw new HttpFailure(409,'この申請は取り消されているため再提出できません。');}
             if($old){if((int)$old['applicant_user_id']!==$actor||!hash_equals($old['payload_hmac'],$digest)){throw new HttpFailure(409,'処理キーが別の申請で使用済みです');}return $this->read($actor,(int)$old['id'])+['replayed'=>true];}
             ClubIntakePolicy::requireOpen($this->db,$year,$this->config,$data['registration_kind']);
             $this->candidate($data);
@@ -39,8 +40,18 @@ final class ClubIntakeService
     /** 本人・事務局が対象申請を読む。入力したクラブ名やIDだけで他クラブへの権限を付与しない。 */
     public function read(int $actor,int $id):array
     {
-        $this->actor($actor);$r=$this->one('SELECT * FROM portal_club_intakes WHERE id=?',[$id])?:throw new HttpFailure(404,'クラブ申請がありません');
+        $this->actor($actor);$r=$this->one('SELECT i.*,a.status AS application_status,a.decided_at,a.decided_by,a.reason FROM portal_club_intakes i JOIN portal_applications a ON a.id=i.application_id WHERE i.id=?',[$id])?:throw new HttpFailure(404,'クラブ申請がありません');
         if((int)$r['applicant_user_id']!==$actor){(new ClubDuties($this->db))->requireDuty($actor,'read');}
+        // 元の照合状態を履歴として残し、親申請の取消を優先する。担当者IDと残す申請番号は事務局だけに返す。
+        if($r['application_status']==='cancelled'){
+            $r['review_state']='cancelled';
+            $r['cancelled_at']=$r['decided_at'];
+            if($this->canCancel($actor)){
+                $r['cancelled_by']=(int)$r['decided_by'];
+                $r['cancellation_reason']=$r['reason'];
+            }
+        }
+        unset($r['application_status'],$r['decided_at'],$r['decided_by'],$r['reason']);
         $data=$this->payload($r);unset($data['bank_details']);
         unset($r['payload_cipher'],$r['payload_hmac']);$r['data']=$data;$r['total_yen']=(int)$r['annual_yen']+(int)$r['joining_yen'];return $r;
     }
@@ -52,7 +63,8 @@ final class ClubIntakeService
         $where=[];$args=[];
         if(!$office){$where[]='applicant_user_id=?';$args[]=$actor;}
         if($year>0){$where[]='year=?';$args[]=$year;}
-        if($state!=='all'){$where[]='review_state=?';$args[]=$state;}
+        if($state==='cancelled'){$where[]="application_id IN (SELECT id FROM portal_applications WHERE status='cancelled')";}
+        elseif($state!=='all'){$where[]="review_state=? AND application_id NOT IN (SELECT id FROM portal_applications WHERE status='cancelled')";$args[]=$state;}
         if($before>0){$where[]='id<?';$args[]=$before;}
         $s=$this->run('SELECT id FROM portal_club_intakes'.($where?' WHERE '.implode(' AND ',$where):'').' ORDER BY id DESC LIMIT 100',$args);
         return array_map(fn($id)=>$this->read($actor,(int)$id),$s->fetchAll(PDO::FETCH_COLUMN));
@@ -77,6 +89,72 @@ final class ClubIntakeService
             }if(count($found)>=50){break;}
         }
         return $found;
+    }
+
+    /** 運営委員だけの照合権限とは区別し、有効な事務局権限を確認する。 */
+    private function canCancel(int $actor,bool $lock=false):bool
+    {
+        require_once __DIR__.'/ClubOfficeRecords.php';
+        return (new ClubOfficeRecords($this->db,$this->config))->allowed($actor,$lock);
+    }
+
+    /**
+     * 事務局にだけ取消候補を提示する。年度・JAF番号・正式名が一致する先行の照合済み申請が
+     * ちょうど1件のときだけ扱い、番号や選択候補だけからは取消先を決めない。
+     */
+    public function duplicatePreview(int $actor,int $id):?array
+    {
+        if(!$this->canCancel($actor)){throw new HttpFailure(403,'重複申請の取消は事務局が行います。');}
+        return $this->duplicatePair($actor,$id,false);
+    }
+
+    /** 実行時は年度ロックの下で申請と請求を再確認し、確認画面の内容を信用しない。 */
+    private function duplicatePair(int $actor,int $id,bool $lock):?array
+    {
+        $suffix=$lock?' FOR UPDATE':'';
+        $row=$this->one("SELECT i.* FROM portal_club_intakes i JOIN portal_applications a ON a.id=i.application_id
+            WHERE i.id=? AND i.club_year_id IS NULL AND i.review_state IN ('submitted','renewal_review','returned')
+            AND a.kind='club' AND a.status='submitted' AND a.year=i.year AND a.applicant_user_id=i.applicant_user_id".$suffix,[$id]);
+        if(!$row||(int)$row['applicant_user_id']===$actor){return null;}
+        if($this->one('SELECT id FROM portal_club_years WHERE application_id=?'.$suffix,[$row['application_id']])
+            ||$this->one('SELECT id FROM portal_invoices WHERE application_id=?'.$suffix,[$row['application_id']])){return null;}
+        $data=$this->payload($row);
+        if(empty($data['jaf_number'])||empty($data['club_name'])){return null;}
+        $rows=$this->run("SELECT i.id,i.applicant_user_id,i.payload_cipher,i.row_version,i.application_id,i.club_year_id
+            FROM portal_club_intakes i JOIN portal_applications a ON a.id=i.application_id
+            JOIN portal_club_years cy ON cy.id=i.club_year_id AND cy.application_id=a.id AND cy.year=i.year
+            WHERE i.year=? AND i.id<? AND i.review_state='linked' AND a.status IN ('submitted','approved')".$suffix,[$row['year'],$id]);
+        $keep=null;
+        foreach($rows->fetchAll(PDO::FETCH_ASSOC) as $other){
+            $stored=$this->payload($other);
+            if(($stored['jaf_number']??'')!==$data['jaf_number']||self::clubNameKey($stored['club_name'])!==self::clubNameKey($data['club_name'])){continue;}
+            if($keep!==null||(int)$other['applicant_user_id']===$actor){return null;}
+            $keep=$other;
+        }
+        if(!$keep){return null;}
+        return ['keep_id'=>(int)$keep['id'],'keep_version'=>(int)$keep['row_version'],'id'=>$id,'version'=>(int)$row['row_version']];
+    }
+
+    /** 重複分のみ取消状態にする。元の暗号文と照合状態は保持し、取消前の版・決定者・理由を保存する。 */
+    public function cancelDuplicate(int $actor,array $expected):array
+    {
+        return $this->tx(function()use($actor,$expected){
+            $id=$expected['id'];
+            $this->lockReview($actor,$id);
+            if(!$this->canCancel($actor,true)){throw new HttpFailure(403,'重複申請の取消は事務局が行います。');}
+            if($this->duplicatePair($actor,$id,true)!==$expected){
+                throw new HttpFailure(409,'申請の内容が変わったか、取消の条件を満たしていません。一覧から確認し直してください。');
+            }
+            $r=$this->one('SELECT * FROM portal_club_intakes WHERE id=? FOR UPDATE',[$id]);
+            $this->revision($r,$actor);
+            $reason='重複申請。残す申請番号 '.$expected['keep_id'];
+            $changed=$this->run("UPDATE portal_applications SET status='cancelled',decided_by=?,decided_at=UTC_TIMESTAMP(6),
+                reason=?,row_version=row_version+1 WHERE id=? AND kind='club' AND status='submitted'",[$actor,$reason,$r['application_id']]);
+            if($changed->rowCount()!==1){throw new HttpFailure(409,'申請の処理状況を確認してください。');}
+            $this->run('UPDATE portal_club_intakes SET row_version=row_version+1 WHERE id=?',[$id]);
+            $this->audit($actor,'CLUB_DUPLICATE_CANCELLED',$id);
+            return $this->read($actor,$id);
+        });
     }
 
     /** 年度登録への接続前だけ訂正する。旧版は別の暗号文として保存し、更新の事務局照合をやり直す。 */
@@ -199,6 +277,10 @@ final class ClubIntakeService
     {
         $r=$this->read($actor,$id);
         (new ClubReviewClosure($this->db,$this->config))->requireMutable((int)$r['year']);
+        // 年度ロック待ちの間に取り消された場合も訂正・差し戻し・照合を許さない。
+        if($this->one("SELECT id FROM portal_applications WHERE id=? AND status='cancelled' FOR UPDATE",[$r['application_id']])){
+            throw new HttpFailure(409,'この申請は取り消されているため変更できません。');
+        }
     }
     /**
      * 年度行の排他ロック取得後に呼ぶ。READ COMMITTEDで先行処理の確定を待ってから
@@ -210,7 +292,7 @@ final class ClubIntakeService
         $number=$data['jaf_number'];
         $name=self::clubNameKey($data['club_name']);
         $ref=$data['candidate_ref']??'';
-        $rows=$this->run('SELECT id,applicant_user_id,payload_cipher,review_state FROM portal_club_intakes WHERE year=? AND id<>? ORDER BY id',[$year,$self]);
+        $rows=$this->run("SELECT i.id,i.applicant_user_id,i.payload_cipher,i.review_state FROM portal_club_intakes i JOIN portal_applications a ON a.id=i.application_id WHERE i.year=? AND i.id<>? AND a.status<>'cancelled' ORDER BY i.id",[$year,$self]);
         while($row=$rows->fetch(PDO::FETCH_ASSOC)){
             if($linking&&(int)$row['id']>$self&&$row['review_state']!=='linked'){continue;}
             $other=$this->payload($row);

@@ -175,6 +175,57 @@ use Jmrc\Input\TextInput as TextInput;
     check('受付と訂正再申請の履歴は事務局だけに表示',str_contains($office->request($path.'?id='.$id)['body'],'メールの送信履歴')&&!str_contains($owner->request($path.'?id='.$id)['body'],'メールの送信履歴'));
     check('正会員の加盟団体の新規は年会費と入会金と決済URLを一意請求',$bill['status']===200&&(int)$invoice['amount_yen']===30000&&$invoice['payment_url_snapshot']==='https://example.invalid/ignored');
     check('クラブ請求の再送でも二重請求なし',(int)json_decode($post($office,['action'=>'issue','id'=>$id])['body'],true)['id']===$inv);
+
+    // 以前に受け付けた重複分を隔離DBにだけ再現する。通常の申請経路は重複を拒否する。
+    $protected=static fn()=>[$db->query("SELECT * FROM portal_club_intakes WHERE id=$id")->fetch(),
+        $db->query("SELECT * FROM portal_invoices WHERE id=$inv")->fetch(),file_get_contents('/tmp/lab-club-notices')];
+    $original=$protected();
+    $s=$db->prepare("INSERT INTO portal_applications(kind,applicant_user_id,year,status,request_key,submitted_at)
+        VALUES('club',1,2027,'submitted',?,UTC_TIMESTAMP(6))");
+    $s->execute([bin2hex(random_bytes(24))]);$parent=(int)$db->lastInsertId();
+    $db->exec("INSERT INTO portal_club_intakes(application_id,applicant_user_id,year,registration_kind,jaf_kind,membership_kind,
+        annual_yen,joining_yen,category_digit,payload_cipher,payload_hmac,review_state)
+        SELECT $parent,1,year,'renewal',jaf_kind,membership_kind,annual_yen,0,category_digit,'pending',payload_hmac,'renewal_review'
+        FROM portal_club_intakes WHERE id=$id");
+    $dup=(int)$db->lastInsertId();
+    $details=array_replace($service->read(7,$id)['data'],['registration_kind'=>'renewal','bank_details'=>'']);
+    $setDetails=static function(array $data)use($db,$cfg,$dup){
+        $cipher=(new \Jmrc\Card\SecretBox($cfg['data_key']))->seal(json_encode($data,JSON_THROW_ON_ERROR),'jmrc:club-intake:v1:'.$dup);
+        $db->prepare('UPDATE portal_club_intakes SET payload_cipher=? WHERE id=?')->execute([$cipher,$dup]);
+    };
+    $setDetails(['club_name'=>'別のクラブ']+$details);
+    check('JAF番号だけの一致と照合済みの原本は取消不可',$service->duplicatePreview(7,$dup)===null&&$service->duplicatePreview(7,$id)===null);
+    $setDetails($details);
+    $close=new \Jmrc\Club\ClubReviewClosure($db,$cfg);
+    $pending=$close->state(2027)['pending_count'];
+    $url=$path.'?all=1&id='.$dup.'&confirm_duplicate=1';
+    $cancel=['action'=>'cancel_duplicate','id'=>$dup,'keep_id'=>$id,'row_version'=>1,'confirmed'=>'1'];
+    check('本人の取消と確認を経ない直接送信を拒否',$post($owner,$cancel)['status']===403&&$post($office,$cancel)['status']===409);
+    $preview=$office->request($url);
+    check('確認だけでは重複分を変更しない',$preview['status']===200&&str_contains($preview['body'],"残す申請番号 $id")
+        &&preg_match('/name="cancel_token" value="([a-f0-9]+)"/',$preview['body'],$match)&&$service->read(7,$dup)['review_state']==='renewal_review');
+    $cancel['cancel_token']=$match[1];
+    check('残す番号の変更・取消対象の入れ替え・未確認を拒否',$post($office,['keep_id'=>$dup]+$cancel)['status']===409
+        &&$post($office,['id'=>$id]+$cancel)['status']===409&&$post($office,['confirmed'=>'0']+$cancel)['status']===422);
+    $db->exec("UPDATE portal_club_intakes SET row_version=2 WHERE id=$dup");
+    check('確認後の版変更を拒否',$post($office,$cancel)['status']===409);
+    preg_match('/name="cancel_token" value="([a-f0-9]+)"/',$office->request($url)['body'],$match);
+    $cancel['row_version']=2;$cancel['cancel_token']=$match[1];
+    check('事務局が一度だけ重複分を取り消す',$post($office,$cancel)['status']===303&&$post($office,$cancel)['status']===409);
+    $history=$service->read(7,$dup);
+    check('取消履歴・変更前の版・監査記録を保持',$history['review_state']==='cancelled'&&$history['cancelled_by']===7
+        &&str_ends_with($history['cancellation_reason']," $id")&&!isset($service->read(1,$dup)['cancelled_by'])
+        &&(int)$db->query("SELECT COUNT(*) FROM portal_club_intake_revisions WHERE intake_id=$dup AND row_version=2")->fetchColumn()===1
+        &&(int)$db->query("SELECT COUNT(*) FROM portal_audit_events WHERE action='CLUB_DUPLICATE_CANCELLED' AND entity_id=$dup")->fetchColumn()===1);
+    check('取消済みは未確認件数から除き履歴から検索可能',$close->state(2027)['pending_count']===$pending-1
+        &&(int)$service->listing(7,true,2027,'cancelled')[0]['id']===$dup
+        &&!in_array($dup,array_column($service->listing(7,true,2027,'renewal_review'),'id'))
+        &&str_contains($owner->request($path.'?id='.$dup)['body'],'重複のため取消済み'));
+    foreach(['update','link','return','issue'] as $operation){
+        check('取消後の操作を拒否 '.$operation,$post($operation==='update'?$owner:$office,['action'=>$operation,'id'=>$dup,
+            'row_version'=>3,'checked'=>'1','reason'=>'架空の確認']+$input)['status']===409);
+    }
+    check('元の申請・請求・送信記録を維持',$original===$protected());
     $billing=new \Jmrc\Billing\BillingService($db);$paymentOperation=bin2hex(random_bytes(24));$billing->confirm(7,$inv,30000,'fixture-intake-'.$id,$paymentOperation);
     $approved=(new \Jmrc\Club\ClubService($db,$cfg['data_key']))->approve(7,$cy);
     check('クラブの先行承認はできるがshadow資格は有効化しない',$approved['eligibility']['ready']&&!$approved['eligibility']['active']&&$db->query('SELECT source_mode FROM portal_years WHERE year=2027')->fetchColumn()==='shadow');

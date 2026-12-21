@@ -12,7 +12,7 @@ final class ClubReviewClosure
     public function state(int $year):array
     {
         $s=$this->db->prepare('SELECT closed_at,closed_by FROM portal_club_intake_closures WHERE year=?');$s->execute([$year]);$closed=$s->fetch(PDO::FETCH_ASSOC);
-        $s=$this->db->prepare("SELECT COUNT(*) FROM portal_club_intakes WHERE year=? AND review_state<>'linked'");$s->execute([$year]);
+        $s=$this->db->prepare("SELECT COUNT(*) FROM portal_club_intakes WHERE year=? AND review_state<>'linked' AND application_id NOT IN (SELECT id FROM portal_applications WHERE status='cancelled')");$s->execute([$year]);
         $pending=(int)$s->fetchColumn();
         $s=$this->db->prepare('SELECT action,occurred_at FROM portal_club_review_events WHERE year=? ORDER BY id DESC LIMIT 1');$s->execute([$year]);$last=$s->fetch(PDO::FETCH_ASSOC);
         $isClosed=$last?$last['action']==='closed':(bool)$closed;
@@ -81,7 +81,7 @@ final class ClubReviewClosure
             $r=$this->requireMutable($year);
             if($this->now()<$r['club_close_at']){throw new HttpFailure(409,'新規提出の締切後に、すべての申請を確認してから終了してください');}
             $reason=$this->reason($reason);
-            $s=$this->db->prepare("SELECT id FROM portal_club_intakes WHERE year=? AND review_state<>'linked' FOR UPDATE");$s->execute([$year]);
+            $s=$this->db->prepare("SELECT id FROM portal_club_intakes WHERE year=? AND review_state<>'linked' AND application_id NOT IN (SELECT id FROM portal_applications WHERE status='cancelled') FOR UPDATE");$s->execute([$year]);
             if($s->fetchColumn()){throw new HttpFailure(409,'未確認または差し戻し中の申請があります。すべての申請を照合してください');}
             // 旧終了記録は初回だけ保存し、再開後の再終了は履歴へ追加する。
             $s=$this->db->prepare('SELECT year FROM portal_club_intake_closures WHERE year=?');$s->execute([$year]);

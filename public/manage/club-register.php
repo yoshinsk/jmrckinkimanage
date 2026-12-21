@@ -24,6 +24,22 @@ $number=static function(array $in,string $key,bool $zero=false):int{$n=filter_va
 $text=static function(array $in,string $key,string $default=''):string{$v=$in[$key]??$default;if(!is_string($v)){throw new HttpFailure(422,'入力形式を確認してください');}return $v;};
 if($_SERVER['REQUEST_METHOD']==='POST'){
     $auth->verifyCsrf($_POST['_csrf']??null);$action=$text($_POST,'action');$out=null;
+    // 確認した本人・2件の番号・版に限定する。古い確認画面や同じボタンの再送は受け付けない。
+    if($action==='cancel_duplicate'){
+        if(!$records->allowed($user['id'])){throw new HttpFailure(403,'事務局の権限が必要です。');}
+        $ticket=$_SESSION['club_cancel']??null;
+        if(!$ticket||$ticket['actor']!==$user['id']||$ticket['expires']<=time()
+            ||!hash_equals($ticket['token'],$text($_POST,'cancel_token'))
+            ||$ticket['pair']['id']!==$number($_POST,'id')||$ticket['pair']['version']!==$number($_POST,'row_version')
+            ||$ticket['pair']['keep_id']!==$number($_POST,'keep_id')){
+            throw new HttpFailure(409,'取り消す申請と残す申請を一覧から確認し直してください。');
+        }
+        if(($_POST['confirmed']??null)!=='1'){throw new HttpFailure(422,'両方の申請番号を確認してチェックを入れてください。');}
+        unset($_SESSION['club_cancel']);
+        $result=$service->cancelDuplicate($user['id'],$ticket['pair']);
+        header('Location: /manage/club-register.php?id='.$result['id'].'&all=1',true,303);
+        exit;
+    }
     if(in_array($action,['jaf_dates','office_note'],true)){
         $id=$number($_POST,'id');
         $records->save($user['id'],$id,$action,$_POST);
@@ -103,11 +119,56 @@ if($json){header('Content-Type: application/json; charset=utf-8');echo json_enco
 $e=static fn($v)=>htmlspecialchars((string)$v,ENT_QUOTES,'UTF-8');$csrf=$e($auth->csrfToken());
 $select=static function(string $key,array $options,string $current)use($e,$year):void{echo '<select id="club-'.$e($key).'" name="'.$e($key).'" required><option value="">選択してください</option>';foreach($options as $v=>$label){echo '<option value="'.$e($v).'"'.((string)$v===$current?' selected':'').($year===2027&&$key==='jaf_kind'&&$v==='special_org'?' disabled':'').'>'.$e($label).'</option>';}echo '</select>';};
 $hidden=static function(string $action)use($csrf,$e,$record):void{echo '<input type="hidden" name="_csrf" value="'.$csrf.'"><input type="hidden" name="action" value="'.$e($action).'">';if($record){echo '<input type="hidden" name="id" value="'.$e($record['id']).'"><input type="hidden" name="row_version" value="'.$e($record['row_version']).'">';}};
+$cancelled=($record['review_state']??null)==='cancelled';
+$pair=$record&&$reviewOpen&&!$cancelled&&$records->allowed($user['id'])
+    ?$service->duplicatePreview($user['id'],(int)$record['id']):null;
+$confirm=($_GET['confirm_duplicate']??'')==='1';
+if($confirm){
+    if(!$pair||$_SERVER['REQUEST_METHOD']!=='GET'||$pair['version']!==(int)$record['row_version']){
+        throw new HttpFailure(409,'この申請は取り消せません。最新の申請状況を確認してください。');
+    }
+    $keep=$service->read($user['id'],$pair['keep_id']);
+    $_SESSION['club_cancel']=['actor'=>$user['id'],'expires'=>time()+600,'pair'=>$pair,'token'=>bin2hex(random_bytes(24))];
+}
 header('Content-Type: text/html; charset=utf-8');
 ?>
 <!doctype html><html lang="ja"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>クラブ登録の申請</title><script src="/manage/assets/input-normalization.js" defer></script><script src="/manage/assets/club-intake.js?v=20261216b" defer></script><link rel="stylesheet" href="/manage/assets/dashboard.css"><link rel="stylesheet" href="/manage/assets/office.css"><link rel="stylesheet" href="/manage/assets/operation-help.css"><script src="/manage/assets/operation-help.js?v=20261216b" defer></script></head>
 <body class="office-page"><a class="skip-link" href="#main">本文へ移動</a><header class="portal-header"><div class="portal-container portal-header-inner"><a class="portal-brand" href="/manage/">JMRC近畿ポータル</a><span class="account-email"><?=$e($user['email'])?></span></div></header>
 <main id="main" class="portal-container" tabindex="-1"><h1>クラブ登録の申請</h1>
+<?php if($confirm):?>
+<section class="office-panel"><h2>重複申請の取消を確認</h2>
+<p><?=$year?>年度の申請です。クラブ名と申請番号を確認してください。</p>
+<h3>残す申請番号 <?=$pair['keep_id']?></h3>
+<p><?=$e($keep['data']['club_name'])?>（JAF番号 <?=$e($keep['data']['jaf_number'])?>）</p>
+<p>照合済みです。発行済みの請求と入金記録はそのまま残ります。</p>
+<h3>取り消す申請番号 <?=$pair['id']?></h3>
+<p><?=$e($values['club_name'])?>（JAF番号 <?=$e($values['jaf_number'])?>）</p>
+<p>この申請の請求はありません。取り消すと履歴は残りますが、訂正や再申請はできません。取消メールは送信しません。</p>
+<form method="post" action="/manage/club-register.php" class="office-form">
+<?php $hidden('cancel_duplicate');?>
+<input type="hidden" name="keep_id" value="<?=$pair['keep_id']?>">
+<input type="hidden" name="cancel_token" value="<?=$e($_SESSION['club_cancel']['token'])?>">
+<div class="office-field office-wide"><label><input type="checkbox" name="confirmed" value="1" required>
+申請番号 <?=$pair['keep_id']?> を残し、申請番号 <?=$pair['id']?> だけを取り消します</label></div>
+<div class="office-submit"><button type="submit" class="office-button">申請番号 <?=$pair['id']?> を取り消す</button></div>
+</form><p><a href="?id=<?=$pair['id']?>&amp;all=1">取り消さずに戻る</a></p></section>
+</main></body></html><?php exit;endif;?>
+<?php if($cancelled):?>
+<section class="office-panel"><h2>申請番号 <?=$e($record['id'])?> は重複のため取消済みです</h2>
+<p><?=$year?>年度のこの申請について、お支払いは不要です。申請内容は履歴として残っています。</p>
+<p>取消日時 <?=(new DateTimeImmutable($record['cancelled_at'],new DateTimeZone('UTC')))->setTimezone(new DateTimeZone('Asia/Tokyo'))->format('Y年n月j日 H:i:s')?>（日本時間）</p>
+<?php if(isset($record['cancelled_by'])):?><p><?=$e($record['cancellation_reason'])?> ／ 取消担当者のID <?=$record['cancelled_by']?></p><?php endif;?>
+<h3>取り消した申請の内容</h3>
+<dl><?php foreach(ClubRegistrationData::LABELS as $key=>$label):if(isset($values[$key])):?><dt><?=$e($label)?></dt><dd><?=$e($values[$key])?></dd><?php endif;endforeach;?></dl>
+</section>
+<?php if($office){
+    require_once __DIR__.'/_club-mail-history.php';
+    jmrc_club_mail_history($db,(int)$user['id'],'intake',(int)$record['id'],(int)$record['id'],true);
+}?>
+<?php else:?>
+<?php if($pair):?><section class="office-panel"><h2>同じクラブの申請があります</h2>
+<p>申請番号 <?=$pair['keep_id']?> は照合済みです。申請番号 <?=$pair['id']?> が重複している場合は、次の画面で両方の申請を確認してください。</p>
+<a href="?id=<?=$pair['id']?>&amp;all=1&amp;confirm_duplicate=1">重複申請の取消を確認</a></section><?php endif;?>
 <?php if($notice&&in_array($notice['action'],['link','return'],true)):?>
 <section class="office-panel office-success" role="status">
 <?php if($notice['action']==='link'):?>
@@ -240,6 +301,7 @@ foreach($reviewCandidates as $ref=>$candidate){
 <form method="post" class="office-form"><?php $hidden('link');?><div class="office-field office-wide"><label for="target-ref">照合した既存クラブ<?=$official?"（2026年度の近畿の名簿）":"（新規は未選択）"?></label><p id="target-hint">申請と一致する項目があるクラブは<?=count($matches)?>件です。番号が同じでも別のクラブの場合があります。名称と登録履歴を確かめて選んでください。</p>
 <select id="target-ref" name="target_ref" aria-describedby="target-hint" <?=$official?"required":""?>><option value=""><?=$official?"前年度のクラブを選んでください":"新規クラブ（既存クラブを選ばない）"?></option>
 <?php foreach(array_keys($matches+$reviewCandidates) as $ref):$c=$reviewCandidates[$ref];?><option value="<?=$e($c['ref'])?>"><?=$e(isset($matches[$ref])?'【'.$matches[$ref].'】 ':'')?><?=$e($c['name'].' ／ '.$c['short_name'].' ／ '.$c['code'])?></option><?php endforeach;?></select></div><div class="office-field"><label for="fixed-code">JAFが決めた登録番号（5桁）</label><input id="fixed-code" name="fixed_code" inputmode="numeric" maxlength="5" pattern="[0-9]{5}" <?=$awaitingJaf?'required':''?>></div><div class="office-field office-wide"><label><input type="checkbox" name="checked" value="1" required>申請者・クラブ・区分・登録履歴・コードを照合しました<?php if(($record['data']['jaf_kind']??'')!=='business'):?>。JAFの登録・更新が完了していることも確認しました<?php endif;?></label></div><div class="office-submit"><button class="office-button" <?=$reviewOpen?'':'disabled'?>>照合結果を年度登録へ接続する</button></div></form></section><?php endif;?>
+<?php endif;?>
 <section class="office-panel"><h2 id="club-list-title"><?=$listOffice?'事務局の申請一覧':'自分の申請一覧'?></h2><?php if($staff):?><p><a href="?all=1#club-list-title">事務局：提出済み申請を確認する</a></p><?php endif;?>
 <search><form method="get" action="/manage/club-register.php#club-list-title" class="office-form" aria-labelledby="club-list-title">
 <?php if($listOffice):?><input type="hidden" name="all" value="1"><?php endif;?>
@@ -248,7 +310,7 @@ foreach($reviewCandidates as $ref=>$candidate){
 <div class="office-submit"><button type="submit" class="office-button secondary">一覧を絞り込む</button></div></form></search>
 <p>新しい申請から最大100件を表示します。照合済みでも、入金確認と年度承認が済むまでは年度資格は有効になりません。</p>
 <?php if(!$listing):?><p role="status">この条件の申請はありません。年度・確認状況を変えて確認してください。</p><?php endif;?>
-<ul class="office-list"><?php foreach($listing as $item):?><li><a href="?<?=$e(http_build_query(['id'=>$item['id']]+$listParams))?>"><?=$e($item['year'].' '.$item['data']['club_name'].' ／ '.ClubRegistrationData::REGISTRATIONS[$item['registration_kind']])?></a><p><?=$e(ClubIntakeService::LIST_STATES[$item['review_state']])?></p></li><?php endforeach;?></ul>
+<ul class="office-list"><?php foreach($listing as $item):?><li><a href="?<?=$e(http_build_query(['id'=>$item['id']]+$listParams))?>"><?=$e($item['year'].' '.$item['data']['club_name'].' ／ '.ClubRegistrationData::REGISTRATIONS[$item['registration_kind']])?></a><p>申請番号 <?=$e($item['id'])?> ／ <?=$e(ClubIntakeService::LIST_STATES[$item['review_state']])?></p></li><?php endforeach;?></ul>
 <nav class="office-actions" aria-label="申請一覧のページ"><a href="?<?=$e(http_build_query($listParams))?>#club-list-title">この条件の先頭へ</a><?php if(count($listing)===100):$last=$listing[array_key_last($listing)];?><a href="?<?=$e(http_build_query($listParams+['before'=>$last['id']]))?>#club-list-title">次の100件を表示する</a><?php endif;?></nav></section>
 <?php if($office):?><section class="office-panel"><h2 id="review-close-title">年度全体の訂正再申請を終了する</h2><p>新規提出の締切後、すべての提出内容を照合したときだけ実行できます。未確認・差し戻し中が1件でも残る年度は終了できません。入金確認・年度承認の終了とは別です。自動では終了・再開しません。事務局は理由を記録して訂正受付だけを再開できます。</p><p><?=$e($year)?>年度：未確認・差し戻し中 <?=number_format($reviewState['pending_count'])?>件 ／ <?=$reviewState['closed']?'終了済み':'未終了'?></p><form method="post" action="/manage/club-register.php" class="office-form" aria-labelledby="review-close-title"><input type="hidden" name="_csrf" value="<?=$csrf?>"><input type="hidden" name="action" value="close_review"><div class="office-field"><label for="close-year">終了する年度</label><select id="close-year" name="year" required><?php foreach($years as $y):?><option value="<?=$e($y['year'])?>" <?=(int)$y['year']===$year?'selected':''?>><?=$e($y['year'])?>年度</option><?php endforeach;?></select></div><div class="office-field office-wide"><label for="close-reason">照合完了を確認した記録・理由（必須）</label><textarea id="close-reason" name="reason" required maxlength="2000"></textarea></div><div class="office-field office-wide"><input id="close-confirmed" type="checkbox" name="confirmed" value="1" required><label for="close-confirmed">選んだ年度全体の訂正再申請を終了します（再開には事務局の理由記録が必要です）</label></div><div class="office-submit"><button type="submit" class="office-button" <?=ClubIntakePolicy::enabled($config)&&!$reviewState['closed']?'':'disabled'?>>選んだ年度の訂正再申請を終了する</button></div></form></section><?php endif;?>
 <?php if($office&&$reviewState['closed']):?><section class="office-panel"><h2 id="review-reopen-title">訂正再申請を再開する</h2><p>終了した年度の訂正受付だけを再開します。新規申請の締切・入金確認・年度資格は変わりません。</p><form method="post" action="/manage/club-register.php" class="office-form" aria-labelledby="review-reopen-title"><input type="hidden" name="_csrf" value="<?=$csrf?>"><input type="hidden" name="action" value="reopen_review"><input type="hidden" name="year" value="<?=$e($year)?>"><div class="office-field office-wide"><label for="reopen-reason">再開する理由（必須）</label><textarea id="reopen-reason" name="reason" required maxlength="2000"></textarea></div><div class="office-field office-wide"><input id="reopen-confirmed" type="checkbox" name="confirmed" value="1" required><label for="reopen-confirmed"><?=$e($year)?>年度の訂正再申請だけを再開します</label></div><div class="office-submit"><button type="submit" class="office-button" <?=ClubIntakePolicy::enabled($config)?'':'disabled'?>>理由を記録して訂正受付を再開する</button></div></form></section><?php endif;?>

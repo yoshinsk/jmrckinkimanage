@@ -50,7 +50,7 @@ final class ClubActivityMail
     public static function target(PDO $db,string $type,int $id,int $invoice):array|false
     {
         if($type==='intake'){
-            $sql="SELECT t.id intake_id,t.year,t.applicant_user_id FROM portal_club_intakes t WHERE t.id=?";
+            $sql="SELECT t.id intake_id,t.year,t.applicant_user_id FROM portal_club_intakes t WHERE t.id=? AND t.application_id NOT IN (SELECT id FROM portal_applications WHERE status='cancelled')";
             $args=[$id];
         }else{
             $sql="SELECT t.id intake_id,cy.id year_id,cy.year,a.applicant_user_id,i.id invoice_id,

@@ -31,7 +31,7 @@ final class ClubReturnNotice
         $result='FAILED';
         try{
             $q=$this->db->prepare("SELECT u.email FROM portal_club_intakes t JOIN users u ON u.id=t.applicant_user_id
-                WHERE t.id=? AND t.review_state='returned' AND t.row_version=? AND u.email_verified=1");
+                WHERE t.id=? AND t.review_state='returned' AND t.application_id NOT IN (SELECT id FROM portal_applications WHERE status='cancelled') AND t.row_version=? AND u.email_verified=1");
             $q->execute([$id,$version]);
             $to=$q->fetchColumn();
             if(is_string($to)&&$to!==''){

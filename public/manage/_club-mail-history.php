@@ -5,11 +5,11 @@ declare(strict_types=1);
 if(!isset($authBootstrap)){http_response_code(404);exit;}
 
 /** 閲覧権限は呼び出し側で検査し、再送ボタンは照合担当だけに表示する。 */
-function jmrc_club_mail_history(PDO $db,int $actor,string $type,int $id,int $intake):void
+function jmrc_club_mail_history(PDO $db,int $actor,string $type,int $id,int $intake,bool $readOnly=false):void
 {
     $history=\Jmrc\Mail\ClubActivityMail::history($db,$type,$id,true);
     if(!$history){return;}
-    $can=(new \Jmrc\Club\ClubDuties($db))->allowed($actor,'review');
+    $can=!$readOnly&&(new \Jmrc\Club\ClubDuties($db))->allowed($actor,'review');
     $e=static fn($v)=>htmlspecialchars((string)$v,ENT_QUOTES,'UTF-8');
     $result=$_SESSION['club_resend_result']??null;
     ?>
