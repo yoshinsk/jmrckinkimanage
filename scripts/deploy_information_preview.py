@@ -254,6 +254,9 @@ GENERAL_INDEPENDENT = ['src/License/LicenseService.php', 'src/Card/CardService.p
 # クラブの年会費案内。参照先を先に配置してから3画面を切り替える。
 CLUB_FEE_NOTICE = ['src/Club/ClubFeePolicy.php', 'public/manage/_review-catalog.php', 'public/manage/preparation.php', 'public/manage/club-register.php']
 PROFILES['club-fee-notice-20261221']=(CLUB_FEE_NOTICE,CLUB_FEE_NOTICE)
+# 案内文の訂正は共通定数のあるファイルに限定する。
+CLUB_FEE_WORDING = ['src/Club/ClubFeePolicy.php']
+PROFILES['club-fee-wording-20261221']=(CLUB_FEE_WORDING,CLUB_FEE_WORDING)
 PROFILES['general-independent-20261221']=(GENERAL_INDEPENDENT,GENERAL_INDEPENDENT)
 CLUB_ACCOUNT_LINK = ['public/entry/clubregist.php','public/entry/login.php']
 PROFILES['club-account-link-20261214']=(CLUB_ACCOUNT_LINK,CLUB_ACCOUNT_LINK)
@@ -349,7 +352,7 @@ class Release:
         require(all(state['flags'][k] is False for k in ['license_self_service_enabled',
                 'insurance_intents_enabled', 'yucho_import_enabled']), 'Held feature enabled')
         require(state['years'] == '2027\tshadow', 'Year source mode changed')
-        if self.profile in ['invite-sender-20261215', 'operation-help-20261215', 'entry-help-20261215', 'portal-contact-20261216', 'club-jaf-20261216', 'club-refund-20261216', 'club-refund-20261217', 'club-bank-20261217', 'club-refund-20261218', 'club-followup-20261218', 'club-activity-mail-20261218', 'club-resend-20261218','club-roster-20261219','office-records-20261220','club-guide-20261220','member-prep-20261220','member-profile-20261220','general-independent-20261221','club-fee-notice-20261221']:
+        if self.profile in ['invite-sender-20261215', 'operation-help-20261215', 'entry-help-20261215', 'portal-contact-20261216', 'club-jaf-20261216', 'club-refund-20261216', 'club-refund-20261217', 'club-bank-20261217', 'club-refund-20261218', 'club-followup-20261218', 'club-activity-mail-20261218', 'club-resend-20261218','club-roster-20261219','office-records-20261220','club-guide-20261220','member-prep-20261220','member-profile-20261220','general-independent-20261221','club-fee-notice-20261221','club-fee-wording-20261221']:
             require(all(state['flags'][k] is True for k in ['club_intake_enabled','staff_role_requests_enabled',
                     'staff_invitations_enabled']), 'Club or staff settings changed')
             require(not state['flags']['temporary_intake_enabled'] and not state['flags']['license_export_enabled'],

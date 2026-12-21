@@ -7,7 +7,7 @@ namespace Jmrc\Club;
 final class ClubFeePolicy
 {
     // 登録、運用開始前の確認、操作確認で同じ年会費案内を表示する。
-    public const ANNUAL_NOTICE_2027='2027年度は公認団体50,000円・加盟団体30,000円・準加盟団体、登録団体20,000円です。正会員、賛助会員、同額です。特別団体（区分7）は加盟対象外です。';
+    public const ANNUAL_NOTICE_2027='2027年度は公認クラブ50,000円・加盟クラブ30,000円・準加盟クラブ、登録団体20,000円です。正会員、賛助会員、同額です。特別団体（区分7）は加盟対象外です。';
 
     public const CATEGORIES = ['official'=>'公認クラブ', 'affiliated'=>'加盟クラブ', 'associate'=>'準加盟クラブ', 'official_org'=>'公認団体', 'organization'=>'加盟団体', 'special_org'=>'特別団体', 'associate_org'=>'準加盟団体', 'business'=>'関連団体・企業'];
     public const PREFIXES = ['official'=>'1','affiliated'=>'2','associate'=>'3','official_org'=>'5','organization'=>'6','special_org'=>'7','associate_org'=>'8'];
