@@ -32,7 +32,7 @@ use Jmrc\Input\TextInput as TextInput;
     $window=['source_mode'=>'shadow','club_open_at'=>'2026-11-30 15:00:00.000000','club_close_at'=>'2027-02-07 15:00:00.000000','valid_until'=>'2027-12-31 15:00:00.000000'];
     check('クラブ開始境界は日本時間12月1日0時',!IntakePolicy::open($window,new DateTimeImmutable('2026-12-01T00:00:00+09:00'),[])&&!IntakePolicy::open($window,new DateTimeImmutable('2026-11-30T23:59:59+09:00'),$cfg)&&IntakePolicy::open($window,new DateTimeImmutable('2026-12-01T00:00:00+09:00'),$cfg));
     check('クラブ締切境界は2月7日終日',IntakePolicy::open($window,new DateTimeImmutable('2027-02-07T23:59:59+09:00'),$cfg)&&!IntakePolicy::open($window,new DateTimeImmutable('2027-02-08T00:00:00+09:00'),$cfg));
-    foreach(['official'=>50000,'affiliated'=>30000,'associate'=>20000,'organization'=>30000,'official_org'=>50000,'associate_org'=>20000] as $kind=>$annual){
+    foreach(['official'=>50000,'affiliated'=>30000,'associate'=>20000,'organization'=>20000,'official_org'=>20000,'associate_org'=>20000] as $kind=>$annual){
         foreach(['regular','supporting'] as $member){foreach(['new','renewal','rejoin'] as $reg){$a=$annual;$q=Registration::quote($db,2027,$kind,$member,$reg);check('年度料金 '.$kind.' '.$member.' '.$reg,$q['annual_yen']===$a&&$q['joining_yen']===($reg!=='renewal'?10000:0)&&$q['total_yen']===$a+($reg!=='renewal'?10000:0));}}
     }
     check('関連団体企業は入会金なし',Registration::quote($db,2027,'business','supporting','new')['total_yen']===50000);
@@ -103,6 +103,9 @@ use Jmrc\Input\TextInput as TextInput;
     check('内容を変えた同キー再送を拒否',$post($owner,array_replace($form,['club_name'=>'別の申請']))['status']===409);
     check('不存在の更新候補を拒否',$post($owner,array_replace($form,['request_key'=>bin2hex(random_bytes(24)),'registration_kind'=>'renewal','candidate_ref'=>'legacy:99999999']))['status']===422);
     check('不存在の名簿候補を拒否',$post($owner,array_replace($form,['request_key'=>bin2hex(random_bytes(24)),'registration_kind'=>'renewal','candidate_ref'=>'roster2026:999999']))['status']===422);
+    $sent=count(file('/tmp/lab-club-notices'));
+    $duplicate=$post($owner,array_replace($form,['request_key'=>bin2hex(random_bytes(24)),'club_name'=>'架空aＢcⅢ','rep_address'=>'変更後']));
+    check('別キーと住所変更でも同一クラブは追加せず本人に既存番号を案内',$duplicate['status']===409&&str_contains($duplicate['body'],'申請番号'.$id)&&count(file('/tmp/lab-club-notices'))===$sent);
     $edit=$post($owner,array_replace($input,['action'=>'update','id'=>$id,'row_version'=>$r['row_version'],'rep_name'=>'訂正ＡⅠ']));$r=json_decode($edit['body'],true);
     check('正式入力の訂正と暗号化履歴',$edit['status']===200&&$r['data']['rep_name']==='訂正AⅠ'&&(int)$db->query('SELECT COUNT(*) FROM portal_club_intake_revisions WHERE intake_id='.$id)->fetchColumn()===1);
     check('差し戻し前の訂正は再申請として通知しない',(int)$db->query("SELECT COUNT(*) FROM portal_audit_events
@@ -170,9 +173,9 @@ use Jmrc\Input\TextInput as TextInput;
     $linked=array_filter($mails,static fn($m)=>str_ends_with($m[1],'請求書発行')&&str_contains($m[2],"club-finance.php?intake=$id&charge=annual"));
     check('請求の通知と控えは申請に対応するクラブ会費画面を案内',count($linked)===2);
     check('受付と訂正再申請の履歴は事務局だけに表示',str_contains($office->request($path.'?id='.$id)['body'],'メールの送信履歴')&&!str_contains($owner->request($path.'?id='.$id)['body'],'メールの送信履歴'));
-    check('正会員の加盟団体の新規は年会費と入会金と決済URLを一意請求',$bill['status']===200&&(int)$invoice['amount_yen']===40000&&$invoice['payment_url_snapshot']==='https://example.invalid/ignored');
+    check('正会員の加盟団体の新規は年会費と入会金と決済URLを一意請求',$bill['status']===200&&(int)$invoice['amount_yen']===30000&&$invoice['payment_url_snapshot']==='https://example.invalid/ignored');
     check('クラブ請求の再送でも二重請求なし',(int)json_decode($post($office,['action'=>'issue','id'=>$id])['body'],true)['id']===$inv);
-    $billing=new \Jmrc\Billing\BillingService($db);$paymentOperation=bin2hex(random_bytes(24));$billing->confirm(7,$inv,40000,'fixture-intake-'.$id,$paymentOperation);
+    $billing=new \Jmrc\Billing\BillingService($db);$paymentOperation=bin2hex(random_bytes(24));$billing->confirm(7,$inv,30000,'fixture-intake-'.$id,$paymentOperation);
     $approved=(new \Jmrc\Club\ClubService($db,$cfg['data_key']))->approve(7,$cy);
     check('クラブの先行承認はできるがshadow資格は有効化しない',$approved['eligibility']['ready']&&!$approved['eligibility']['active']&&$db->query('SELECT source_mode FROM portal_years WHERE year=2027')->fetchColumn()==='shadow');
     $allocation=$db->prepare('SELECT id FROM portal_allocations WHERE operation_key=?');$allocation->execute([$paymentOperation]);$billing->reverse(7,(int)$allocation->fetchColumn(),bin2hex(random_bytes(24)),'架空訂正');
@@ -216,7 +219,11 @@ use Jmrc\Input\TextInput as TextInput;
         $m=$service->link(7,(int)$m['id'],1,0,'30028',true,0,'330028');$addedYear=(int)$m['club_year_id'];$addedClub=(int)$db->query('SELECT club_id FROM portal_club_years WHERE id='.$addedYear)->fetchColumn();
         check('事務局照合後だけ名簿候補を別のポータル台帳へ接続',$m['review_state']==='linked'&&$addedClub>0&&(int)$db->query('SELECT COUNT(*) FROM jmrc_affiliated_clubs WHERE club_code=330028')->fetchColumn()===0);
         check('名簿から年度資格や代表権限を自動付与しない',!(new \Jmrc\Club\ClubEligibility($db))->evaluate($addedYear)['active']&&(int)$db->query('SELECT COUNT(*) FROM portal_user_role_grants WHERE scope_club_id='.$addedClub)->fetchColumn()===0);
-        $second=$service->submit(2,2027,$sample,bin2hex(random_bytes(24)));$made[]=$second;
+        // 名簿選択の有無と住所だけが違う照合済み申請の再提出を再現する。
+        $changed=array_replace($sample,['candidate_ref'=>'','rep_address'=>'変更した住所','contact_address'=>'変更した住所']);
+        try{$service->submit(2,2027,$changed,bin2hex(random_bytes(24)));check('照合済み更新の再提出拒否',false);}
+        catch(\Jmrc\Auth\HttpFailure $e){check('照合済み更新の再提出拒否',$e->status===409&&str_contains($e->getMessage(),'申請番号'.$m['id']));}
+        $second=$service->submit(2,2027,array_replace($changed,['club_name'=>'別クラブ']),bin2hex(random_bytes(24)));$made[]=$second;
         try{$service->link(7,(int)$second['id'],1,0,'30028',true,0,'330028');check('固定5桁だけでは既存台帳へ結合しない',false);}catch(\Jmrc\Auth\HttpFailure $e){check('固定5桁だけでは既存台帳へ結合しない',$e->status===409);}
     }finally{
         foreach($made as $m){$db->exec('DELETE FROM portal_club_intake_revisions WHERE intake_id='.(int)$m['id']);$db->exec('DELETE FROM portal_club_intakes WHERE id='.(int)$m['id']);}

@@ -71,6 +71,7 @@ async function run(engine,name,device){
     await p.locator('#club-jaf_number').fill(js?'９９９８１':'99982');await p.locator('#club-same_contact').selectOption('1');
     for(const e of await p.locator('#club-intake-form input[required]:not([type=checkbox])').all()){
      const key=await e.getAttribute('name');if(key==='jaf_number')continue;
+     if(key==='club_name'){await e.fill('架空クラブⅢ'+name);continue;}
      await e.fill(key.endsWith('email')?'club@example.invalid':key.includes('postcode')?'0000000':key.includes('phone')||key.includes('mobile')?'0000000000':'架空クラブⅢ');
     }
     await p.locator('#club-region').selectOption('27');await p.locator('#club-jaf_kind').selectOption('organization');await p.locator('#club-membership_kind').selectOption('regular');await p.locator('#club-same_contact').selectOption('1');

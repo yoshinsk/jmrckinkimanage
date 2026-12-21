@@ -53,11 +53,11 @@ final class ClubFeePolicy
             throw new \InvalidArgumentException('確定済み年度・会員区分・登録方法を選択してください');
         }
         self::requireRegistrationCategory($year,self::PREFIXES[$category]??'6');
-        // 2026/12/21訂正。正会員と賛助会員の年会費はJAF格式ごとに同額。コードの先頭桁からは逆算しない。
+        // 公認・加盟・準加盟の各団体は登録団体。クラブとは別に、正会員・賛助会員とも年会費は一律。
         $annual = match ($category) {
-            'official', 'official_org', 'business' => 50000,
-            'affiliated', 'organization' => 30000,
-            'associate', 'associate_org' => 20000,
+            'official', 'business' => 50000,
+            'affiliated' => 30000,
+            'associate', 'official_org', 'organization', 'associate_org' => 20000,
         };
         $joining = $registration !== 'renewal' && $category !== 'business' ? 10000 : 0;
         // P03: 賛助はすべて6。正会員の登録団体も6なので、数字から会費・正賛を逆算しない。

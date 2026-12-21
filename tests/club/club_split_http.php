@@ -47,13 +47,13 @@ try{
     $db->exec("UPDATE portal_club_intakes SET registration_kind='new' WHERE id=$id");
     $invoice=(new \Jmrc\Billing\BillingService($db))->issueClub(7,$cy);
     check('受付分離 新規請求は一意で再送しても同一',(int)$invoice['id']===(int)(new \Jmrc\Billing\BillingService($db))->issueClub(7,$cy)['id']);
-    $key=bin2hex(random_bytes(24));$replay=$post(['request_key'=>$key]);$replay2=$post(['request_key'=>$key]);
+    $key=bin2hex(random_bytes(24));$repeat=['request_key'=>$key,'jaf_number'=>'99783'];$replay=$post($repeat);$replay2=$post($repeat);
     check('受付分離 先行受付の再送は同一申請',json_decode($replay['body'],true)['id']===json_decode($replay2['body'],true)['id']&&json_decode($replay2['body'],true)['replayed']);
     $cfg['club_renewal_open_at'][2027]='2000-01-01 00:00:00.000000';file_put_contents($configPath,"<?php return ".var_export($cfg,true).";\n");
-    check('受付分離 更新開始後は同じHTTP入口で提出',$post(['registration_kind'=>'renewal'])['status']===200);
+    check('受付分離 更新開始後は同じHTTP入口で提出',$post(['registration_kind'=>'renewal','jaf_number'=>'99784'])['status']===200);
     $cfg['club_renewal_open_at']=[];file_put_contents($configPath,"<?php return ".var_export($cfg,true).";\n");
     $reject('受付分離 更新の日時未設定は停止',fn()=>$post(['registration_kind'=>'renewal']));
-    check('受付分離 更新未設定でも新規を停止しない',$post()['status']===200);
+    check('受付分離 更新未設定でも新規を停止しない',$post(['jaf_number'=>'99785'])['status']===200);
 }finally{
     file_put_contents($configPath,$original);
     $q=$db->prepare('UPDATE portal_years SET club_open_at=?,club_close_at=?,source_mode=? WHERE year=2027');$q->execute(array_values($saved));

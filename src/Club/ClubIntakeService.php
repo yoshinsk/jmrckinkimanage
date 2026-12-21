@@ -23,6 +23,7 @@ final class ClubIntakeService
             ClubIntakePolicy::requireOpen($this->db,$year,$this->config,$data['registration_kind']);
             $this->candidate($data);
             $q=ClubRegistrationData::quote($this->db,$year,$data['jaf_kind'],$data['membership_kind'],$data['registration_kind']);
+            $this->rejectDuplicate($actor,$year,$data);
             $this->run("INSERT INTO portal_applications(kind,applicant_user_id,year,status,request_key,submitted_at) VALUES('club',?,?,'submitted',?,UTC_TIMESTAMP(6))",[$actor,$year,$key]);$app=(int)$this->db->lastInsertId();
             $this->run("INSERT INTO portal_club_intakes(application_id,applicant_user_id,year,registration_kind,jaf_kind,membership_kind,annual_yen,joining_yen,category_digit,payload_cipher,payload_hmac,review_state) VALUES(?,?,?,?,?,?,?,?,?,'pending',?,?)",[$app,$actor,$year,$data['registration_kind'],$data['jaf_kind'],$data['membership_kind'],$q['annual_yen'],$q['joining_yen'],$q['category_digit'],$digest,$data['registration_kind']==='renewal'?'renewal_review':'submitted']);$id=(int)$this->db->lastInsertId();
             $this->run('UPDATE portal_club_intakes SET payload_cipher=? WHERE id=?',[$box->seal($this->json($data),'jmrc:club-intake:v1:'.$id),$id]);
@@ -92,6 +93,7 @@ final class ClubIntakeService
             ClubIntakePolicy::requireStarted($this->db,(int)$r['year'],$data['registration_kind'],$this->config);
             if(isset($input['year'])&&(string)\Jmrc\Input\TextInput::normalize((string)$input['year'])!==(string)$r['year']){throw new HttpFailure(409,'提出済み申請の年度は変更できません');}
             $this->candidate($data);$q=ClubRegistrationData::quote($this->db,(int)$r['year'],$data['jaf_kind'],$data['membership_kind'],$data['registration_kind']);
+            $this->rejectDuplicate($actor,(int)$r['year'],$data,$id);
             $this->revision($r,$actor);
             $this->run('UPDATE portal_club_intakes SET registration_kind=?,jaf_kind=?,membership_kind=?,annual_yen=?,joining_yen=?,category_digit=?,payload_cipher=?,payload_hmac=?,review_state=?,row_version=row_version+1 WHERE id=?',[$data['registration_kind'],$data['jaf_kind'],$data['membership_kind'],$q['annual_yen'],$q['joining_yen'],$q['category_digit'],$this->box()->seal($this->json($data),'jmrc:club-intake:v1:'.$id),$this->digest((int)$r['year'],$data),$data['registration_kind']==='renewal'?'renewal_review':'submitted',$id]);
             $this->audit($actor,'CLUB_INTAKE_UPDATED',$id);return $this->read($actor,$id);
@@ -138,6 +140,8 @@ final class ClubIntakeService
             if($fixedCode===''){$fixedCode=$data['jaf_number'];}
             if($fixedCode!==$data['jaf_number']){throw new HttpFailure(409,'JAF登録番号が申請と異なります。差し戻して再申請を依頼してください');}
             if($q['annual_yen']!==(int)$r['annual_yen']||$q['joining_yen']!==(int)$r['joining_yen']){throw new HttpFailure(409,'申請後の料金変更を確認してください');}
+            // 導入前の重複は削除せず、後発申請の照合から二重請求に進むことを防ぐ。
+            $this->rejectDuplicate($actor,(int)$r['year'],$data,$id,true);
             // N39確定: 6桁重複は保留。JAFの訂正番号を事務局が確認し、差し戻し・訂正再申請後に再照合する。
             // 同時処理は年度ロックと既存のUNIQUE(year,display_code)で保護する。
             if($this->one('SELECT id FROM portal_club_years WHERE year=? AND display_code=? FOR UPDATE',[$r['year'],$r['category_digit'].$fixedCode])){throw new HttpFailure(409,'この年度の6桁クラブコードは登録済みです。申請は確認待ちに残します。事務局がJAFの訂正後の番号を確認し、理由を添えて差し戻してください。訂正・再申請後に番号を再照合します。番号の自動変更・クラブの統合は行いません');}
@@ -196,6 +200,39 @@ final class ClubIntakeService
         $r=$this->read($actor,$id);
         (new ClubReviewClosure($this->db,$this->config))->requireMutable((int)$r['year']);
     }
+    /**
+     * 年度行の排他ロック取得後に呼ぶ。READ COMMITTEDで先行処理の確定を待ってから
+     * その年度の暗号文だけを照合する。住所、入力者、申請方法や送信キーの違いは無視する。
+     * 照合前の候補を単独の根拠にせず、同じ5桁の別クラブは引き続き申請できる。
+     */
+    private function rejectDuplicate(int $actor,int $year,array $data,int $self=0,bool $linking=false):void
+    {
+        $number=$data['jaf_number'];
+        $name=self::clubNameKey($data['club_name']);
+        $ref=$data['candidate_ref']??'';
+        $rows=$this->run('SELECT id,applicant_user_id,payload_cipher,review_state FROM portal_club_intakes WHERE year=? AND id<>? ORDER BY id',[$year,$self]);
+        while($row=$rows->fetch(PDO::FETCH_ASSOC)){
+            if($linking&&(int)$row['id']>$self&&$row['review_state']!=='linked'){continue;}
+            $other=$this->payload($row);
+            $sameNumber=$number===$other['jaf_number'];
+            // 番号未発行の関連団体・企業は、番号の回答前後でも同一名称で比較する。
+            $waiting=($number===''||$other['jaf_number']==='')&&$data['jaf_kind']==='business'&&$other['jaf_kind']==='business';
+            if(!$sameNumber&&!$waiting){continue;}
+            $sameCandidate=$ref!==''&&$ref===($other['candidate_ref']??'');
+            if(!$sameCandidate&&$name!==self::clubNameKey($other['club_name'])){continue;}
+            $help=(int)$row['applicant_user_id']===$actor
+                ?'「自分の申請一覧」で申請番号'.$row['id'].'を開いてください。照合済みの内容を直す場合は事務局へご連絡ください。'
+                :'別のクラブの場合や訂正が必要な場合は、事務局にご連絡ください。';
+            throw new HttpFailure(409,$year.'年度に同じクラブの申請があります。今回は保存していません。'.$help);
+        }
+    }
+
+    /** 全角英数字、空白、英字の大文字と小文字による表記差だけを吸収し、ローマ数字は保持する。 */
+    private static function clubNameKey(string $name):string
+    {
+        return strtolower(preg_replace('/\s+/u','',\Jmrc\Input\TextInput::normalize($name)));
+    }
+
     /** 候補IDは存在だけを検証。本人の所属・更新履歴が正しいとの承認にはしない。 */
     private function candidate(array $data):void
     {
