@@ -87,7 +87,7 @@ async function run(engine,name,device){
   check(name+' レビュー4のグループ順',JSON.stringify(await clubForm.locator(':scope > fieldset > legend').allTextContents())===JSON.stringify(['クラブの情報','代表者の情報','連絡先の情報','会費の確認']));
   await p.screenshot({path:`/artifacts/${name}-review4-clubs.png`,fullPage:true});
   await p.getByLabel('料金計算の区分',{exact:true}).selectOption('organization');await p.getByLabel('料金計算の会員区分',{exact:true}).selectOption('regular');await p.getByLabel('料金計算の登録方法',{exact:true}).selectOption('new');await submit('2027年度の料金を計算');
-  check(name+' 正会員団体の新規料金をスマートフォンで確認',(await p.getByRole('region',{name:'2027年度の料金計算'}).innerText()).includes('30,000'));
+  check(name+' 加盟団体の新規料金をスマートフォンで確認',(await p.getByRole('region',{name:'2027年度の料金計算'}).locator('dd').allTextContents()).join('/')==='30,000円/10,000円/40,000円');
   await p.getByLabel('JAF登録クラブですか',{exact:true}).selectOption('yes');
   await p.getByLabel('JMRC近畿の事業として競技会を主催しますか',{exact:true}).selectOption('yes');
   await submit('他地域クラブの区分を確認');

@@ -44,6 +44,7 @@ def main():
         if p.name[:3] not in {f'{n:03}' for n in range(1,19)} or '.down.' in p.name:continue
         if p.name in ['013_club_fee_profiles_2027.sql','017_regular_organization_fees_2027.sql','018_supporting_organization_fees_2027.sql']:later.append(p)
         else:ddl+=p.read_text(encoding='utf-8-sig')
+    later.append(ROOT/'design/phase2/031_club_organization_annual_2027.sql')
     tls=max((ROOT/'tmp').glob('auth_lab_*/tls.crt'),key=lambda p:p.stat().st_mtime).parent
     write(context/'nginx.conf',r'''server {
  listen 443 ssl; server_name portal-test.gymkinki.com;

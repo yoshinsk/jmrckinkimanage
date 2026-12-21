@@ -32,7 +32,7 @@ use Jmrc\Input\TextInput as TextInput;
     $window=['source_mode'=>'shadow','club_open_at'=>'2026-11-30 15:00:00.000000','club_close_at'=>'2027-02-07 15:00:00.000000','valid_until'=>'2027-12-31 15:00:00.000000'];
     check('クラブ開始境界は日本時間12月1日0時',!IntakePolicy::open($window,new DateTimeImmutable('2026-12-01T00:00:00+09:00'),[])&&!IntakePolicy::open($window,new DateTimeImmutable('2026-11-30T23:59:59+09:00'),$cfg)&&IntakePolicy::open($window,new DateTimeImmutable('2026-12-01T00:00:00+09:00'),$cfg));
     check('クラブ締切境界は2月7日終日',IntakePolicy::open($window,new DateTimeImmutable('2027-02-07T23:59:59+09:00'),$cfg)&&!IntakePolicy::open($window,new DateTimeImmutable('2027-02-08T00:00:00+09:00'),$cfg));
-    foreach(['official'=>50000,'affiliated'=>30000,'associate'=>20000,'organization'=>20000,'official_org'=>20000,'associate_org'=>20000] as $kind=>$annual){
+    foreach(['official'=>50000,'affiliated'=>30000,'associate'=>20000,'organization'=>30000,'official_org'=>50000,'associate_org'=>20000] as $kind=>$annual){
         foreach(['regular','supporting'] as $member){foreach(['new','renewal','rejoin'] as $reg){$a=$annual;$q=Registration::quote($db,2027,$kind,$member,$reg);check('年度料金 '.$kind.' '.$member.' '.$reg,$q['annual_yen']===$a&&$q['joining_yen']===($reg!=='renewal'?10000:0)&&$q['total_yen']===$a+($reg!=='renewal'?10000:0));}}
     }
     check('関連団体企業は入会金なし',Registration::quote($db,2027,'business','supporting','new')['total_yen']===50000);
@@ -170,9 +170,9 @@ use Jmrc\Input\TextInput as TextInput;
     $linked=array_filter($mails,static fn($m)=>str_ends_with($m[1],'請求書発行')&&str_contains($m[2],"club-finance.php?intake=$id&charge=annual"));
     check('請求の通知と控えは申請に対応するクラブ会費画面を案内',count($linked)===2);
     check('受付と訂正再申請の履歴は事務局だけに表示',str_contains($office->request($path.'?id='.$id)['body'],'メールの送信履歴')&&!str_contains($owner->request($path.'?id='.$id)['body'],'メールの送信履歴'));
-    check('正会員登録団体の新規は年会費と入会金と決済URLを一意請求',$bill['status']===200&&(int)$invoice['amount_yen']===30000&&$invoice['payment_url_snapshot']==='https://example.invalid/ignored');
+    check('正会員の加盟団体の新規は年会費と入会金と決済URLを一意請求',$bill['status']===200&&(int)$invoice['amount_yen']===40000&&$invoice['payment_url_snapshot']==='https://example.invalid/ignored');
     check('クラブ請求の再送でも二重請求なし',(int)json_decode($post($office,['action'=>'issue','id'=>$id])['body'],true)['id']===$inv);
-    $billing=new \Jmrc\Billing\BillingService($db);$paymentOperation=bin2hex(random_bytes(24));$billing->confirm(7,$inv,30000,'fixture-intake-'.$id,$paymentOperation);
+    $billing=new \Jmrc\Billing\BillingService($db);$paymentOperation=bin2hex(random_bytes(24));$billing->confirm(7,$inv,40000,'fixture-intake-'.$id,$paymentOperation);
     $approved=(new \Jmrc\Club\ClubService($db,$cfg['data_key']))->approve(7,$cy);
     check('クラブの先行承認はできるがshadow資格は有効化しない',$approved['eligibility']['ready']&&!$approved['eligibility']['active']&&$db->query('SELECT source_mode FROM portal_years WHERE year=2027')->fetchColumn()==='shadow');
     $allocation=$db->prepare('SELECT id FROM portal_allocations WHERE operation_key=?');$allocation->execute([$paymentOperation]);$billing->reverse(7,(int)$allocation->fetchColumn(),bin2hex(random_bytes(24)),'架空訂正');

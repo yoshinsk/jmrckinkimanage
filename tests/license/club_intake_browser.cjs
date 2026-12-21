@@ -30,6 +30,7 @@ async function run(engine,name,device){
    check(prefix+' 代表者と連絡先の順・見出し',await p.locator('#club-intake-form > fieldset > legend').allTextContents().then(xs=>JSON.stringify(xs)===JSON.stringify(['クラブの情報','代表者の情報','連絡先の情報'])));
    check(prefix+' 他地区の所属先ラベル',await p.getByLabel('他地区の場合の所属支部',{exact:true}).count()===1);
    check(prefix+' 既存候補を表示',await p.locator('#club-candidate_ref option').count()>1);
+   check(prefix+' 団体の年会費案内',await p.getByText('2027年度は公認団体50,000円・加盟団体30,000円・準加盟団体、登録団体20,000円です。正会員、賛助会員、同額です。特別団体（区分7）は加盟対象外です。',{exact:true}).isVisible());
    check(prefix+' 団体区分を表示し2027年の7は選択不可',await p.locator('#club-jaf_kind option').evaluateAll(es=>['official_org','special_org','associate_org'].every(v=>es.some(e=>e.value===v))&&es.find(e=>e.value==='special_org').disabled===(es[0].ownerDocument.querySelector('#club-year').value==='2027')));
    check(prefix+' 年度全体終了は事務局だけ',await p.locator('form[aria-labelledby="review-close-title"]').count()===(a.role==='office'?1:0));
    if(a.role==='entrant')check(prefix+' 事務局一覧は拒否',(await c.request.get(origin+base+'?all=1')).status()===403);

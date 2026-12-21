@@ -6,6 +6,9 @@ namespace Jmrc\Club;
 
 final class ClubFeePolicy
 {
+    // 登録、運用開始前の確認、操作確認で同じ年会費案内を表示する。
+    public const ANNUAL_NOTICE_2027='2027年度は公認団体50,000円・加盟団体30,000円・準加盟団体、登録団体20,000円です。正会員、賛助会員、同額です。特別団体（区分7）は加盟対象外です。';
+
     public const CATEGORIES = ['official'=>'公認クラブ', 'affiliated'=>'加盟クラブ', 'associate'=>'準加盟クラブ', 'official_org'=>'公認団体', 'organization'=>'加盟団体', 'special_org'=>'特別団体', 'associate_org'=>'準加盟団体', 'business'=>'関連団体・企業'];
     public const PREFIXES = ['official'=>'1','affiliated'=>'2','associate'=>'3','official_org'=>'5','organization'=>'6','special_org'=>'7','associate_org'=>'8'];
     public const ORGANIZATIONS=['official_org','organization','associate_org'];
@@ -50,12 +53,11 @@ final class ClubFeePolicy
             throw new \InvalidArgumentException('確定済み年度・会員区分・登録方法を選択してください');
         }
         self::requireRegistrationCategory($year,self::PREFIXES[$category]??'6');
-        // L12の11/22追記: 正会員・賛助とも登録団体は20,000円。区分7の加盟対象外は維持する。
+        // 2026/12/21訂正。正会員と賛助会員の年会費はJAF格式ごとに同額。コードの先頭桁からは逆算しない。
         $annual = match ($category) {
-            'official', 'business' => 50000,
-            'affiliated' => 30000,
-            'associate' => 20000,
-            'official_org','organization','associate_org' => 20000,
+            'official', 'official_org', 'business' => 50000,
+            'affiliated', 'organization' => 30000,
+            'associate', 'associate_org' => 20000,
         };
         $joining = $registration !== 'renewal' && $category !== 'business' ? 10000 : 0;
         // P03: 賛助はすべて6。正会員の登録団体も6なので、数字から会費・正賛を逆算しない。
