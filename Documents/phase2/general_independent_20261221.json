@@ -1,0 +1,193 @@
+{
+  "対象": "2027年度以降のGeneral資格と所属、ライセンスの競技会エントリー名",
+  "確認日": "2026-12-21",
+  "回答": "N69～N73",
+  "反映前": "a2082e0026db6fe8aba9e495cb14e25fb0c489c6",
+  "既存エントリー": "8262e3290dbf544b14561693f9cb0e5ecb2649ad",
+  "検証": {
+    "HTTP等": 2294,
+    "年度境界": 6,
+    "事務局画面": 72,
+    "クラブ画面": 212,
+    "ドメイン移行": 39,
+    "移行ブラウザー": 14,
+    "復元表数": 79,
+    "本人画面": 56,
+    "端末": [
+      {
+        "engine": "chromium",
+        "version": "156.0.8078.4",
+        "device": "Pixel 7"
+      },
+      {
+        "engine": "webkit",
+        "version": "27.2",
+        "device": "iPhone 13"
+      }
+    ],
+    "独立判定": [
+      "PASS 所属先を推測せず申請できる",
+      "PASS 全額で個人のみ有効",
+      "PASS 末尾000000で本人証とQRを発行",
+      "PASS 他人の初回所属依頼を拒否",
+      "PASS 同じ初回依頼の重複を拒否",
+      "PASS 確認待ちでも資格と番号を維持",
+      "PASS 所属の追加後も元申請を再送可能",
+      "PASS 再送で所属を書き換えない",
+      "PASS 承認後は旧QRが失効",
+      "PASS クラブコードと所属を反映",
+      "PASS 再請求なし",
+      "PASS 入金訂正で個人と所属を無効化"
+    ],
+    "空の複製表でDB定義往復": "PASS"
+  },
+  "反映": {
+    "状態": "PASS",
+    "原本退避": "general-independent-20261221-20261221T000903Z",
+    "配置スクリプト": "08e5d79118aa8e184310012392da382dfa98f93971ade2ee5b18312a72a0328c",
+    "ファイル": {
+      "src/License/LicenseService.php": {
+        "old_sha256": "efeade7760f65c134d4b949a801817be593012a31b803fe8c288635f506aab12",
+        "new_sha256": "c6d61996e92508f06aeea4978e9d456d1a66dc45b5f549cfb0f7e01ffc3de972"
+      },
+      "src/Card/CardService.php": {
+        "old_sha256": "5e08ccb894ecc2a87337a474dd11f0577ed591a36b846bf376e1b7831ffe2314",
+        "new_sha256": "99557d1c16011f319e6716d2abc1ba91047fdd2a37eab871bcd39b611e6c5679"
+      },
+      "src/Profile/MemberProfile.php": {
+        "old_sha256": "2e4819f331129c61437102b435f1b4634c30072c20bfbadcbd0f72feec2c6b40",
+        "new_sha256": "e83694f6a3ba63501b169538a557827d64eb2fb125aadc4d68498e65dd4a3ac9"
+      },
+      "src/Membership/MembershipService.php": {
+        "old_sha256": "8c8acb0548e3313cf8d00ba599c6f74458d00f20103171bce9b1b05f04becf09",
+        "new_sha256": "2a665351c6bfbcdc216732fd7e0cc9725d39163b5756af9b42ad160c33750239"
+      },
+      "src/Billing/Eligibility.php": {
+        "old_sha256": "7603a99b84f8a48a714ae727c67b6b1917d307a687e4a6a272eb02330b5591a7",
+        "new_sha256": "1c7d567a49613b3de6a7e93d7ce291f0602a0e3d20aeab891eeb44055c6e5e93"
+      },
+      "public/manage/assets/operation-help.js": {
+        "old_sha256": "1275f381566c799a932d68cc74584576f95c35685917a859f97987fc1efc1a98",
+        "new_sha256": "3dc0ab4f6f60b711ffba4b2aa8de1c8b21a7a26cbaa40e5faa7aef85be632c6d"
+      },
+      "public/manage/licenses.php": {
+        "old_sha256": "b43828772e6b10fcb9d5513b6bdc4a48099ac7658a70d87620cebcc25b5fce5f",
+        "new_sha256": "6879b9c74fc83d1e5b6564ef86e70f0a954d2f141083258afb00e33d50359df7"
+      },
+      "public/manage/billing.php": {
+        "old_sha256": "163f397bb838e146d1dfee49d18f882ce05a1dc94e3b3384211910ecf6d22f5c",
+        "new_sha256": "265c16458ccacea0b611be0e72c0657dfbba54df0a9fdc9d5e02a7a8b32af738"
+      },
+      "public/manage/memberships.php": {
+        "old_sha256": "1e523d76c99c761cea7178a0a0518b67e632881c04cb94191f7d395b3434b678",
+        "new_sha256": "aed1601462dabfb4202e1d9d92a0dca5cd24c8b3c4b8269227ca21bb7e50a3fe"
+      }
+    },
+    "DB変更前": {
+      "portal_license_details": {
+        "rows": 0,
+        "sha": "8bb55f593e213606f8652ef7fb519a7bba3c9ed47a761bd604f214038f0cddb7",
+        "grants": [
+          "INSERT",
+          "UPDATE"
+        ],
+        "columns": [
+          "registered_name_cipher mediumblob YES"
+        ]
+      },
+      "portal_member_numbers": {
+        "rows": 0,
+        "sha": "094290f59cedaf4d179db4320a838dc9548c46516019c6ece7957d61c95f734c",
+        "grants": [
+          "INSERT",
+          "UPDATE"
+        ],
+        "columns": [
+          "club_year_id bigint(20) unsigned NO"
+        ]
+      },
+      "portal_memberships": {
+        "rows": 0,
+        "sha": "3bfbfd4e2c8911af0e0904d097db41b2406e49d3aef4de459dc968855f22f1f1",
+        "grants": [
+          "INSERT",
+          "UPDATE"
+        ],
+        "columns": []
+      }
+    },
+    "DB変更後": {
+      "folder": "general-ddl-20261221T000850Z",
+      "ddl": "939845040732e8da8a688026e6566570ee315dfba86aa875b1a7a1ee04b2a5c2",
+      "after": {
+        "portal_license_details": {
+          "rows": 0,
+          "sha": "faa520cd399bb8e0a2ac083d91f71fb516f69964d2f25a86f46fdd7ecab23470",
+          "grants": [
+            "INSERT",
+            "UPDATE"
+          ],
+          "columns": [
+            "registered_name_cipher mediumblob YES",
+            "jaf_entry_name_cipher mediumblob YES"
+          ]
+        },
+        "portal_member_numbers": {
+          "rows": 0,
+          "sha": "026ed8959ecd6af3cd88f052327b112f7112bf3f85a9fcdca24db38e928ac294",
+          "grants": [
+            "INSERT",
+            "UPDATE"
+          ],
+          "columns": [
+            "club_year_id bigint(20) unsigned YES"
+          ]
+        },
+        "portal_memberships": {
+          "rows": 0,
+          "sha": "3bfbfd4e2c8911af0e0904d097db41b2406e49d3aef4de459dc968855f22f1f1",
+          "grants": [
+            "INSERT",
+            "UPDATE"
+          ],
+          "columns": []
+        }
+      }
+    },
+    "保護ファイル数": 713,
+    "業務表数": 99,
+    "業務件数": {
+      "users": 325,
+      "jmrc_entries": 1204,
+      "jmrc_entry_fees": 1511,
+      "portal_profiles": 290,
+      "portal_applications": 7,
+      "portal_memberships": 0,
+      "portal_invoices": 1,
+      "portal_payments": 0
+    },
+    "保護対象一致": true,
+    "HTTP": {
+      "https://gymkinki.com/manage/": "302 https://jmrc-kinki.com/manage/",
+      "https://jmrc-kinki.com/manage/": "303 https://jmrc-kinki.com/entry/login.php",
+      "https://jmrc-kinki.com/manage/memberships.php": "401 ",
+      "https://jmrc-kinki.com/manage/licenses.php": "401 ",
+      "https://jmrc-kinki.com/entry/": "302 https://jmrc-kinki.com/manage/",
+      "https://jmrc-kinki.com/entry/login.php": "200 "
+    },
+    "受付": {
+      "new": true,
+      "rejoin": true,
+      "renewal": true,
+      "dirt_open_rows": 0
+    },
+    "正本": "2027\tshadow"
+  },
+  "保留": [
+    "個人受付",
+    "年度資格の正本切替",
+    "メール送信",
+    "削除実行",
+    "一般公開"
+  ]
+}

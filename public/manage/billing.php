@@ -24,7 +24,7 @@ if ($_SERVER['REQUEST_METHOD']==='POST') {
         'confirm'=>$service->confirm($user['id'],$id,$positive('amount'),$text('reference'),$text('operation')),
         'reverse'=>$service->reverse($user['id'],$id,$text('operation'),$text('reason')),
         'reallocate'=>$service->reallocate($user['id'],$id,$positive('payment'),$positive('amount'),$text('operation')),
-        'approve'=>(new \Jmrc\Membership\MembershipService($db))->approveGeneral($user['id'],$id),
+        'approve'=>(new \Jmrc\Membership\MembershipService($db,jmrc_auth_config()))->approveGeneral($user['id'],$id),
         default=>throw new \Jmrc\Auth\HttpFailure(422,'操作を選択してください'),
     };
     // 発行・入金APIにも暗号文を含めない。
@@ -55,13 +55,13 @@ require_once __DIR__.'/_office-layout.php';
 // フォームの送信先は固定し、閲覧中のinvoice指定で操作後の対象請求が上書きされることを防ぐ。
 jmrc_office_header('会費・入金状況','会費・入金');
 ?>
-<p class="office-intro">資格は承認・入金確認・有効期間などの条件が揃った場合に有効になります。</p>
+<p class="office-intro">2027年度以降のGeneralは、会費の全額を確認すると年度の有効期間内に個人資格が有効になります。シリーズポイントには正会員クラブの所属確認も必要です。</p>
 <?php if(!$portalReady): ?><p class="portal-notice" role="status">会費・入金の受付は準備中です。請求の発行や入金の登録は行えません。</p><?php elseif($_SERVER['REQUEST_METHOD']==='POST' && $result): ?><p class="office-success" role="status"><?=$e($messages[$_POST['action']])?></p><?php endif; ?>
 <nav class="office-actions" aria-label="会費の確認先"><a class="office-button secondary" href="#invoices">発行済みの請求を確認</a><a class="office-button secondary" href="/manage/memberships.php">個人会員の申請へ</a><a class="office-button secondary" href="/manage/club-finance.php">クラブ会費・承認へ</a></nav>
 <?php if($result && isset($result['invoice_no'])): ?>
 <section class="office-panel" aria-labelledby="invoice-heading"><h2 id="invoice-heading">請求 <?=$e($result['invoice_no'])?></h2><p class="office-meta">請求ID #<?=$e($result['id'])?></p>
 <div class="office-columns"><dl class="office-definition office-amounts"><dt>請求額</dt><dd data-amount="total"><?=number_format((int)$result['amount_yen'])?> 円</dd><dt>確認済み充当額</dt><dd data-amount="paid"><?=number_format((int)$result['paid_yen'])?> 円</dd><dt>残額</dt><dd data-amount="balance"><?=number_format((int)$result['balance_yen'])?> 円</dd></dl>
-<?php if(isset($result['eligibility'])): ?><section aria-labelledby="eligibility-heading"><h3 id="eligibility-heading">入金・承認・資格</h3><dl class="office-definition"><dt>入金</dt><dd data-state="paid"><?=$result['eligibility']['paid']?'確認済み':'未完了'?></dd><dt>承認</dt><dd data-state="approved"><?=$result['eligibility']['approved']?'承認済み':'未完了'?></dd><dt>資格</dt><dd data-state="active"><?=$result['eligibility']['active']?'有効':'現在は無効'?></dd></dl></section><?php endif; ?></div>
+<?php if(isset($result['eligibility'])): ?><section aria-labelledby="eligibility-heading"><h3 id="eligibility-heading">入金・承認・資格</h3><dl class="office-definition"><dt>入金</dt><dd data-state="paid"><?=$result['eligibility']['paid']?'確認済み':'未完了'?></dd><dt>個人の承認</dt><dd data-state="approved"><?=$result['eligibility']['approved']?'承認済み':'未完了'?></dd><dt>資格</dt><dd data-state="active"><?=$result['eligibility']['active']?'有効':'現在は無効'?></dd></dl></section><?php endif; ?></div>
 <?php
 // 支払済み・取り消し・切替前は、振込や決済の操作を促さない。
 $payable=$portalReady && $result['status']==='issued' && (int)$result['balance_yen']>0;

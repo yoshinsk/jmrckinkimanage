@@ -118,6 +118,8 @@ check('期間終了の瞬間は無効',!$elig->evaluate($mid,new DateTimeImmutab
 $futureId=(int)$db->query("SELECT id FROM portal_memberships WHERE user_id=3 AND year=$future AND member_type='general'")->fetchColumn();
 $fi=json_decode(billPost($finance,'issue',$futureId)['body'],true);$fid=(int)$fi['id'];
 check('先に満額入金可能',billPost($finance,'confirm',$fid,['amount'=>2000,'reference'=>'FUTURE'])['status']===200 && !billState($finance,$fid)['eligibility']['active']);
+$pendingState=(new \Jmrc\Billing\Eligibility($db))->evaluate($futureId,new DateTimeImmutable($future.'-02-01 UTC'));
+check('N70 年度内は満額で個人会員、所属未確認ではポイント対象外',$pendingState['active'] && $pendingState['approved'] && !$pendingState['affiliation_active']);
 check('事務局の所属承認',billPost($finance,'approve',$futureId)['status']===200);
 check('将来年度は承認入金済みでも開始前は無効',billState($finance,$fid)['eligibility']['ready'] && !billState($finance,$fid)['eligibility']['active']);
 // Temporaryは既存主催承認済みの申請を利用し、開催日の半開区間だけ有効。

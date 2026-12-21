@@ -116,12 +116,38 @@ final class MembershipService
                 AND (g.valid_until IS NULL OR UTC_TIMESTAMP(6)<g.valid_until) LIMIT 1 FOR UPDATE",[$actorId,$m['club_id']]);
             if (!$grant) { throw new HttpFailure(403,'所属クラブまたは事務局の承認権限が必要です'); }
             if ($m['approval']==='approved') { return $this->result($membershipId,true); }
-            if ($m['approval']!=='submitted' || $m['status']!=='pending') { throw new HttpFailure(409,'現在の状態では承認できません'); }
+            if ($m['approval']!=='submitted' || !in_array($m['status'],['pending','active'],true)) { throw new HttpFailure(409,'現在の状態では承認できません'); }
             $this->execute("UPDATE portal_applications SET status='approved',decided_by=?,decided_at=UTC_TIMESTAMP(6),row_version=row_version+1 WHERE id=?",[$actorId,$m['application_id']]);
             $this->execute("UPDATE portal_affiliations SET status='approved',decided_by=?,decided_at=UTC_TIMESTAMP(6),valid_from=UTC_TIMESTAMP(6),row_version=row_version+1 WHERE id=?",[$actorId,$m['affiliation_id']]);
             (new \Jmrc\Billing\Eligibility($this->db))->refresh($membershipId);
+            // N72。仮の末尾で発行済みなら、初回の所属承認でも番号を交換し旧QRを失効させる。
+            if((int)$m['year']>=2027){
+                (new \Jmrc\Card\CardService($this->db,$this->config))->replaceNumberForClubChange($actorId,$membershipId);
+            }
             $this->audit($actorId,'GENERAL_AFFILIATION_APPROVED',$membershipId);
             return $this->result($membershipId,false);
+        });
+    }
+
+    /** 所属なしで申請した本人が同年度の初回確認を依頼する。個人会費を再請求しない。 */
+    public function requestFirstClub(int $actor,int $id,int $club):array
+    {
+        return $this->transaction(function()use($actor,$id,$club):array{
+            $this->actor($actor);
+            $m=$this->one("SELECT m.year FROM portal_memberships m JOIN portal_applications a ON a.id=m.application_id
+                WHERE m.user_id=? AND m.id=? AND m.member_type='general' AND m.year>=2027
+                AND m.status<>'suspended' AND a.status='submitted' FOR UPDATE",[$actor,$id]);
+            if(!$m){throw new HttpFailure(404,'対象の申請がありません。');}
+            $year=(int)$m['year'];
+            $this->openYear($year);
+            $this->changeDestination($club,$year);
+            if($this->one('SELECT id FROM portal_affiliations WHERE membership_id=? FOR UPDATE',[$id])){
+                throw new HttpFailure(409,'すでに所属確認を依頼しています。');
+            }
+            $this->execute("INSERT INTO portal_affiliations(membership_id,year,club_year_id,status,requested_at)
+                VALUES(?,?,?,'pending',UTC_TIMESTAMP(6))",[$id,$year,$club]);
+            $this->changeAudit($actor,'FIRST_AFFILIATION_REQUESTED',(int)$this->db->lastInsertId());
+            return $this->result($id,false);
         });
     }
 
@@ -154,7 +180,7 @@ final class MembershipService
             $club = $this->one("SELECT cy.id FROM portal_club_years cy
                 JOIN portal_club_categories cc ON cc.category_digit=cy.category_digit
                 WHERE cy.id=? AND cy.year=? AND cy.status='approved' AND cy.shortfall_suspended_at IS NULL AND cc.enabled=1 FOR UPDATE",[$clubYearId,$year]);
-            if (!$club) { throw new HttpFailure(422,'承認済みの年度クラブを選択してください'); }
+            if (!$club && !($year>=2027 && $clubYearId===0)) { throw new HttpFailure(422,'承認済みの年度クラブを選択してください'); }
             $license = $this->one("SELECT * FROM portal_identifiers WHERE id=? AND user_id=?
                 AND kind IN ('jaf_competition','jaf_official') AND OCTET_LENGTH(value_cipher)>0 FOR UPDATE",[$identifierId,$actorId]);
             if (!$license) { throw new HttpFailure(422,'Generalは本人のJAF競技・審判員ライセンスが必要です'); }
@@ -168,10 +194,13 @@ final class MembershipService
             $this->execute("INSERT INTO portal_memberships(user_id,year,member_type,application_id,general_license_identifier_id,general_license_kind)
                 VALUES (?,?,'general',?,?,?)",[$actorId,$year,$application,$identifierId,$license['kind']]);
             $id=(int)$this->db->lastInsertId();
+            if($year>=2027){$fields['initial_club_year_id']=$clubYearId;}
             $profile->append($actorId,$id,$year,1,$fields);
             $this->execute('INSERT INTO portal_membership_declarations(membership_id,competition_type,official_type) VALUES(?,?,?)',[$id,$declared['competition_type'],$declared['official_type']]);
-            $this->execute("INSERT INTO portal_affiliations(membership_id,year,club_year_id,status,requested_at)
-                VALUES (?,?,?,'pending',UTC_TIMESTAMP(6))",[$id,$year,$clubYearId]);
+            if($clubYearId!==0){
+                $this->execute("INSERT INTO portal_affiliations(membership_id,year,club_year_id,status,requested_at)
+                    VALUES (?,?,?,'pending',UTC_TIMESTAMP(6))",[$id,$year,$clubYearId]);
+            }
             $this->audit($actorId,'GENERAL_SUBMITTED',$id);
             return $this->result($id,false);
         });
@@ -309,7 +338,9 @@ final class MembershipService
             && ($year===null || (int)$existing['year']===$year) && ($event===null || (int)$existing['event_id']===$event)
             && ($license===null || (int)$existing['general_license_identifier_id']===$license);
         if ($same && $club!==null) {
-            $same=(bool)$this->one('SELECT id FROM portal_affiliations WHERE membership_id=? AND club_year_id=?',[$existing['id'],$club]);
+            $initial=$year>=2027?(new MemberProfile($this->db,$this->config))->own($actor,(int)$existing['id'],true):null;
+            $same=isset($initial['initial_club_year_id'])?$initial['initial_club_year_id']===$club:
+                (bool)$this->one('SELECT id FROM portal_affiliations WHERE membership_id=? AND club_year_id=?',[$existing['id'],$club]);
         }
         if (!$same) { throw new HttpFailure(409,'申請キーは別の申請で使用済みです'); }
         return $this->result((int)$existing['id'],true);

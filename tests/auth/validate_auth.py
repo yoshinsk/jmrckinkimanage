@@ -111,6 +111,7 @@ def main():
     review_paths+=['src/Profile/ClubMemberView.php']
     review_paths+=['src/Club/ClubDuties.php','tests/club/club_duties_http.php','tests/auth/seed.php','tests/auth/run_http.php']
     review_paths+=['tests/club/club_readiness_http.php','tests/club/club_refund_http.php','design/phase2/024_club_refund_accounts.sql','src/Club/ClubRefundAccount.php','public/manage/club-refund.php']
+    review_paths+=['design/phase2/030_general_independent.sql','tests/license/registered_name_http.php']
     review_paths+=['src/Profile/MemberProfile.php','design/phase2/029_member_profiles.sql','tests/auth/preparation_http.php']
     review_paths+=['design/phase2/028_general_fee_2027.sql','tests/billing/member_opening.lab.php']
     review_paths+=['design/phase2/027_club_office_records.sql','src/Club/ClubOfficeRecords.php']
@@ -288,6 +289,7 @@ function send_mail(...$args): bool {
         validate_fee_receipts()
         db_sql((ROOT/'design/phase2/015_license_details.sql').read_text(encoding='utf-8'))
         db_sql((ROOT/'design/phase2/016_license_registered_name.sql').read_text(encoding='utf-8'))
+        db_sql((ROOT/'design/phase2/030_general_independent.sql').read_text(encoding='utf-8'))
         db_sql("CREATE TABLE email_verifications(id BIGINT UNSIGNED AUTO_INCREMENT PRIMARY KEY,user_id BIGINT UNSIGNED NOT NULL,purpose VARCHAR(32),token CHAR(64),email VARCHAR(255),expires_at DATETIME,consumed TINYINT NOT NULL DEFAULT 0);")
         db_sql("CREATE USER 'lab_fixture'@'%' IDENTIFIED BY 'lab_fixture_only';"
                "GRANT ALL ON jmrckinki_auth_lab.* TO 'lab_fixture'@'%';"

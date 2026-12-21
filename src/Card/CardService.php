@@ -22,7 +22,7 @@ final class CardService
         $basis=$this->basis($member);$box=$this->box();
         // 所属以外の採番元が同時に変わっていたら、この承認でライセンス訂正まで追認しない。
         $original=$basis;$original['club_year_id']=$n['club_year_id'];
-        $original['display_code']=$this->run('SELECT display_code FROM portal_club_years WHERE id=?',[$n['club_year_id']])->fetchColumn();
+        $original['display_code']=$n['club_year_id']===null?'000000':$this->run('SELECT display_code FROM portal_club_years WHERE id=?',[$n['club_year_id']])->fetchColumn();
         if (!$this->matches($n,$original,$this->fingerprint($original,$box))) { throw new HttpFailure(409,'所属以外の採番元に変更があります。事務局へ確認してください'); }
         if ((int)$n['club_year_id']===(int)$basis['club_year_id']) { throw new HttpFailure(409,'会員番号の変更先を確認してください'); }
         if ((int)$basis['key_version']!==1) { throw new HttpFailure(503,'ライセンス情報の鍵形式を確認してください'); }
@@ -146,11 +146,12 @@ final class CardService
     private function basis(int $member): array
     {
         $s=$this->run("SELECT m.id,m.user_id,m.year,i.id AS source_identifier_id,i.kind,i.key_version,i.value_cipher,i.license_type,d.types_json,
-            cy.id AS club_year_id,cy.display_code,COALESCE(cy.name_short,c.name_short) AS club_abbreviation
+            cy.id AS club_year_id,COALESCE(cy.display_code,'000000') AS display_code,
+            COALESCE(cy.name_short,c.name_short,IF(EXISTS(SELECT 1 FROM portal_affiliations p WHERE p.membership_id=m.id AND p.status='pending'),'所属確認中','所属クラブなし')) AS club_abbreviation
             FROM portal_memberships m JOIN portal_identifiers i ON i.id=m.general_license_identifier_id AND i.user_id=m.user_id AND i.kind=m.general_license_kind
             LEFT JOIN portal_license_details d ON d.identifier_id=i.id
-            JOIN portal_affiliations f ON f.membership_id=m.id AND f.status='approved' AND f.valid_until IS NULL
-            JOIN portal_club_years cy ON cy.id=f.club_year_id AND cy.year=m.year JOIN portal_clubs c ON c.id=cy.club_id WHERE m.id=?",[$member]);
+            LEFT JOIN portal_affiliations f ON f.membership_id=m.id AND f.status='approved' AND f.valid_until IS NULL
+            LEFT JOIN portal_club_years cy ON cy.id=f.club_year_id AND cy.year=m.year LEFT JOIN portal_clubs c ON c.id=cy.club_id WHERE m.id=?",[$member]);
         return $s->fetch(PDO::FETCH_ASSOC)?:throw new HttpFailure(409,'会員証の登録元を確認してください');
     }
     private function fingerprint(array $b,SecretBox $box): string

@@ -38,8 +38,11 @@ final class Eligibility
         // N69。承認済みのGeneralは、不足分によるクラブ停止中も個人資格を別に判定する。
         $paused=$m['member_type']==='general' && ($clubState['shortfall_suspended']??false)
             && $clubState['paid'] && $clubState['approved'];
-        $ready=$paid && $m['approval']==='approved' && $club!==false && (int)$m['email_verified']===1
-            && ($clubReady || $paused)
+        // N70・N71。2027年度以降のGeneralは全額入金確認で個人承認。所属と大会ごとの要件は別に確認する。
+        $independent=$m['member_type']==='general' && (int)$m['year']>=2027;
+        $approved=$independent?($paid && in_array($m['approval'],['submitted','approved'],true)):$m['approval']==='approved';
+        $ready=$paid && $approved && (int)$m['email_verified']===1
+            && ($independent || ($club!==false && ($clubReady || $paused)))
             && $m['account_status']==='active' && $m['status']!=='suspended' && $m['source_mode']==='portal';
         if ($m['member_type']==='general') {
             // L05: ライセンスの真偽・期限は本人申告。保有情報は必須だが、旧expires_onで会員資格を失効させない。
@@ -59,12 +62,12 @@ final class Eligibility
             $from=$m['valid_from'];$until=$m['valid_until'];
         }
         // 年度・所属の期間を超えて有効にしない。将来の所属開始もreadyとactiveを分離する。
-        if ($from!==null) { $from=max($from,$m['year_from'],$club['valid_from']??$from); }
+        if ($from!==null) { $from=max($from,$m['year_from'],$independent?$from:($club['valid_from']??$from)); }
         if ($until!==null) { $until=min($until,$m['year_until']); }
         $time=$at->format('Y-m-d H:i:s.u');
         $active=(bool)($ready && $from!==null && $until!==null && $from<=$time && $time<$until);
-        return ['membership_id'=>$id,'paid'=>(bool)$paid,'approved'=>$m['approval']==='approved',
-            'ready'=>(bool)$ready,'active'=>$active,'affiliation_active'=>$active && $clubReady,'affiliation_suspended'=>$paused,'valid_from'=>$from,'valid_until'=>$until];
+        return ['membership_id'=>$id,'paid'=>(bool)$paid,'approved'=>$approved,'affiliation_approved'=>$club!==false,
+            'ready'=>(bool)$ready,'active'=>$active,'affiliation_active'=>$active && $clubReady && $club['valid_from']!==null && $club['valid_from']<=$time,'affiliation_suspended'=>$paused,'valid_from'=>$from,'valid_until'=>$until];
     }
 
     /** キャッシュ状態は補助情報。利用時は必ずevaluateも実行し、期間経過/外部訂正を即時反映する。 */

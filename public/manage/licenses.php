@@ -29,7 +29,10 @@ $e=static fn($v)=>htmlspecialchars((string)$v,ENT_QUOTES,'UTF-8');jmrc_office_he
 <input type="hidden" name="_csrf" value="<?=jmrc_auth()->csrfToken()?>"><input type="hidden" name="id" value="<?=$e($edit['id']??0)?>"><input type="hidden" name="kind" value="<?=$e($kind)?>">
 <?php if($edit):?><input type="hidden" name="row_version" value="<?=$e($edit['row_version'])?>"><?php endif;?>
 <label for="jaf-number">JAFライセンス番号（必須）</label><input id="jaf-number" name="number" maxlength="64" value="<?=$e($values['number']??'')?>" required autocomplete="off" spellcheck="false" autocapitalize="none" autocorrect="off">
-<label for="jaf-name">JAFライセンス登録名（照会用・任意）</label><input id="jaf-name" name="registered_name" maxlength="128" value="<?=$e($values['registered_name']??'')?>" autocomplete="off" aria-describedby="jaf-name-help"><p id="jaf-name-help">JAFに登録しているカタカナまたはローマ字の名前を入力します。一般の氏名・エントリー名では代用しません。未登録の場合は照会用CSVを出力できません。個人申請の追加項目は別途準備中です。</p>
+<label for="jaf-name">JAFライセンス登録名（照会用・任意）</label><input id="jaf-name" name="registered_name" maxlength="128" value="<?=$e($values['registered_name']??'')?>" autocomplete="off" aria-describedby="jaf-name-help"><p id="jaf-name-help">JAFに登録しているカタカナまたはローマ字の名前を入力します。一般の氏名・エントリー名では代用しません。未登録の場合は照会用CSVを出力できません。</p>
+<label for="jaf-entry-name">JAFに登録した競技会エントリー名（任意）</label>
+<input id="jaf-entry-name" name="jaf_entry_name" maxlength="128" value="<?=$e($values['jaf_entry_name']??'')?>" autocomplete="off" aria-describedby="jaf-entry-help">
+<p id="jaf-entry-help">漢字やひらがなも使えます。登録していない場合は空欄で進めます。</p>
 <fieldset aria-describedby="types-help"><legend>ライセンスの種類（必須・複数選択可）</legend><p id="types-help">保有する種類を1つ以上選んでください。旧自由記載から自動変換はしません。</p>
 <?php foreach($options as $i=>$label):?><div class="license-choice"><input type="checkbox" id="license-type-<?=$i?>" name="license_types[]" value="<?=$e($label)?>" <?=in_array($label,$selected,true)?'checked':''?>><label for="license-type-<?=$i?>"><?=$e($label)?></label></div><?php endforeach;?></fieldset>
 <label for="issued-on">発行日（必須）</label><input id="issued-on" name="issued_on" type="date" value="<?=$e($values['issued_on']??'')?>" required aria-describedby="issue-help"><p id="issue-help">券面の下端に印刷された年月日を入力します。最初に更新した日、種別を追加した日のどちらでも申告できます。種別ごとに発行日を分ける必要はありません。前年度中に更新し、券面に翌年1月1日と印刷されている場合は、その印刷日を入力します。不明な場合は保存せず事務局へ確認してください。旧有効期限や今日の日付から補いません。</p>

@@ -249,6 +249,9 @@ PROFILES['member-prep-20261220']=(MEMBER_PREP,MEMBER_PREP)
 # 年度別の暗号保存を先に導入し、依存する申請画面を最後に置き換える。
 MEMBER_PROFILE = ['src/Profile/MemberProfile.php', 'src/Membership/MembershipService.php', 'src/Operations/PreparationService.php', 'public/manage/assets/operation-help.js', 'public/manage/memberships.php']
 PROFILES['member-profile-20261220']=(MEMBER_PROFILE,MEMBER_PROFILE[1:])
+# N70～N73。既存ポータルの資格・会員証・ライセンスと本人向け画面だけを対象にする。
+GENERAL_INDEPENDENT = ['src/License/LicenseService.php', 'src/Card/CardService.php', 'src/Profile/MemberProfile.php', 'src/Membership/MembershipService.php', 'src/Billing/Eligibility.php', 'public/manage/assets/operation-help.js', 'public/manage/licenses.php', 'public/manage/billing.php', 'public/manage/memberships.php']
+PROFILES['general-independent-20261221']=(GENERAL_INDEPENDENT,GENERAL_INDEPENDENT)
 CLUB_ACCOUNT_LINK = ['public/entry/clubregist.php','public/entry/login.php']
 PROFILES['club-account-link-20261214']=(CLUB_ACCOUNT_LINK,CLUB_ACCOUNT_LINK)
 
@@ -343,7 +346,7 @@ class Release:
         require(all(state['flags'][k] is False for k in ['license_self_service_enabled',
                 'insurance_intents_enabled', 'yucho_import_enabled']), 'Held feature enabled')
         require(state['years'] == '2027\tshadow', 'Year source mode changed')
-        if self.profile in ['invite-sender-20261215', 'operation-help-20261215', 'entry-help-20261215', 'portal-contact-20261216', 'club-jaf-20261216', 'club-refund-20261216', 'club-refund-20261217', 'club-bank-20261217', 'club-refund-20261218', 'club-followup-20261218', 'club-activity-mail-20261218', 'club-resend-20261218','club-roster-20261219','office-records-20261220','club-guide-20261220','member-prep-20261220','member-profile-20261220']:
+        if self.profile in ['invite-sender-20261215', 'operation-help-20261215', 'entry-help-20261215', 'portal-contact-20261216', 'club-jaf-20261216', 'club-refund-20261216', 'club-refund-20261217', 'club-bank-20261217', 'club-refund-20261218', 'club-followup-20261218', 'club-activity-mail-20261218', 'club-resend-20261218','club-roster-20261219','office-records-20261220','club-guide-20261220','member-prep-20261220','member-profile-20261220','general-independent-20261221']:
             require(all(state['flags'][k] is True for k in ['club_intake_enabled','staff_role_requests_enabled',
                     'staff_invitations_enabled']), 'Club or staff settings changed')
             require(not state['flags']['temporary_intake_enabled'] and not state['flags']['license_export_enabled'],
@@ -453,7 +456,7 @@ class Release:
             else:
                 self.target(name).unlink(missing_ok=True)
             # 旧画面をキャッシュに反映してから共通関数を戻す。
-            if (self.profile=='member-profile-20261220' and name=='src/Membership/MembershipService.php') or (self.profile=='member-prep-20261220' and name=='public/manage/billing.php') or (self.profile=='office-records-20261220' and name=='src/Club/ClubService.php') or (self.profile=='club-resend-20261218' and name=='public/manage/club-register.php') or (self.profile=='club-activity-mail-20261218' and name in ('public/manage/club-register.php','src/Billing/BillingService.php')) or name == 'src/bootstrap.php' or (self.profile == 'operation-help-20261215' and name == 'public/manage/information-preview.php'):
+            if (self.profile=='member-profile-20261220' and name=='src/Membership/MembershipService.php') or (self.profile=='general-independent-20261221' and name=='public/manage/assets/operation-help.js') or (self.profile=='member-prep-20261220' and name=='public/manage/billing.php') or (self.profile=='office-records-20261220' and name=='src/Club/ClubService.php') or (self.profile=='club-resend-20261218' and name=='public/manage/club-register.php') or (self.profile=='club-activity-mail-20261218' and name in ('public/manage/club-register.php','src/Billing/BillingService.php')) or name == 'src/bootstrap.php' or (self.profile == 'operation-help-20261215' and name == 'public/manage/information-preview.php'):
                 self.cache()
         content = self.source/'src/Content'
         for relative in reversed(manifest.get('created_directories', [])):
@@ -518,7 +521,7 @@ class Release:
             for name in self.order:
                 self.replace(stage/name, name)
                 # 新しいマイページが参照する共通認証のメソッドを先に反映する。
-                if (self.profile=='member-profile-20261220' and name=='src/Membership/MembershipService.php') or (self.profile=='member-prep-20261220' and name=='src/Operations/PreparationService.php') or (self.profile=='office-records-20261220' and name=='src/Mail/ClubActivityMail.php') or (self.profile=='club-resend-20261218' and name=='src/Mail/ClubActivityMail.php') or (self.profile=='club-activity-mail-20261218' and name=='public/manage/_bootstrap.php') or name == 'src/bootstrap.php' or (self.profile=='portal-entrance-20261214' and name=='src/Auth/SharedAuth.php'):
+                if (self.profile=='member-profile-20261220' and name=='src/Membership/MembershipService.php') or (self.profile=='general-independent-20261221' and name=='src/Billing/Eligibility.php') or (self.profile=='member-prep-20261220' and name=='src/Operations/PreparationService.php') or (self.profile=='office-records-20261220' and name=='src/Mail/ClubActivityMail.php') or (self.profile=='club-resend-20261218' and name=='src/Mail/ClubActivityMail.php') or (self.profile=='club-activity-mail-20261218' and name=='public/manage/_bootstrap.php') or name == 'src/bootstrap.php' or (self.profile=='portal-entrance-20261214' and name=='src/Auth/SharedAuth.php'):
                     self.cache()
                 # 呼び出し元を切り替える前に、共通関数をFPMから読み直せるようにする。
                 if self.profile == 'operation-help-20261215' and name == 'public/manage/_office-layout.php':

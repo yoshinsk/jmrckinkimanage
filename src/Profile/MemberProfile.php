@@ -84,7 +84,10 @@ final class MemberProfile
         foreach(['personal','beneficiary'] as $group){
             $fields+=json_decode($box->open($r[$group.'_cipher'],$context.$group),true,16,JSON_THROW_ON_ERROR);
         }
-        return ['revision'=>$version,'year'=>(int)$r['year'],'fields'=>$fields];
+        // 初版の申請内容と再送を比較するためにだけ使い、本人の入力欄には含めない。
+        $initial=$fields['initial_club_year_id']??null;
+        unset($fields['initial_club_year_id']);
+        return ['revision'=>$version,'year'=>(int)$r['year'],'fields'=>$fields,'initial_club_year_id'=>$initial];
     }
 
     /** 申請、所属、監査と同じ取引で保存する。未登録の受取人も同じ形式で暗号化する。 */
@@ -96,7 +99,7 @@ final class MemberProfile
         $seal=static fn($keys,$group)=>$box->seal(json_encode(array_intersect_key($fields,$keys),JSON_THROW_ON_ERROR|JSON_UNESCAPED_UNICODE),$context.$group);
         $s=$this->db->prepare('INSERT INTO portal_member_profiles(membership_id,revision,personal_cipher,beneficiary_cipher,recorded_at)
             VALUES(?,?,?,?,UTC_TIMESTAMP(6))');
-        $s->execute([$id,$version,$seal(self::PERSONAL,'personal'),$seal(self::BENEFICIARY,'beneficiary')]);
+        $s->execute([$id,$version,$seal(self::PERSONAL+['initial_club_year_id'=>true],'personal'),$seal(self::BENEFICIARY,'beneficiary')]);
     }
 
     /** 所有者・申請・年度・版・項目群のどれかが異なる暗号文は認証できない。 */
