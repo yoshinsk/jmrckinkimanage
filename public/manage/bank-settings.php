@@ -18,6 +18,9 @@ $source=isset($_GET['source'])?$service->sourceRead($user['id'],$positive($_GET[
 $change=isset($_GET['history'])?$service->change($user['id'],$positive($_GET['history'])):null;
 $list=$service->listing($user['id']);$sourceForm=$source!==null || ($_GET['new']??'')==='source';
 $history=$account?$service->changes($user['id'],'account',(int)$account['id'],isset($_GET['before'])?$positive($_GET['before']):0):($source?$service->changes($user['id'],'source',(int)$source['id'],isset($_GET['before'])?$positive($_GET['before']):0):[]);
+// 用途ごとの既存設定へ案内する。新規作成時に指定できる初期値は決済対象の2用途だけ。
+$corePages=['membership_fee'=>'個人年会費（2,000円の定額）','club_fee'=>'クラブ会費（請求額を入力）'];
+$purpose=$account['purpose_code']??(in_array($_GET['purpose']??'',array_keys($corePages),true)?$_GET['purpose']:'');
 if($json){header('Content-Type: application/json; charset=utf-8');echo json_encode($result??$change??$account??$source??$list,JSON_UNESCAPED_UNICODE|JSON_THROW_ON_ERROR);exit;}
 $e=static fn($v)=>htmlspecialchars((string)$v,ENT_QUOTES,'UTF-8');
 $local=static fn($v)=>$v===null?'':(new DateTimeImmutable($v,new DateTimeZone('UTC')))->setTimezone(new DateTimeZone('Asia/Tokyo'))->format('Y-m-d\TH:i:s.u');
@@ -30,6 +33,22 @@ jmrc_office_header('入金先・決済URLの設定');
 <?php if($result): ?>
 <div class="office-success" role="status"><p>設定を保存しました。#<?=$e($result['id'])?></p><a class="office-button secondary" href="?<?=$sourceForm||($_POST['action']??'')==='source'?'source':'account'?>=<?=$e($result['id'])?>">保存した設定を確認</a></div>
 <?php endif; ?>
+<?php if(!$sourceForm&&!$change):?>
+<section class="office-panel" aria-labelledby="core-title">
+<h2 id="core-title">ペイメントコアの決済ページを選ぶ</h2>
+<p>用途に合う口座を選び、「ペイメントコアURL」に専用のURLを貼り付けてください。銀行振込だけで受け付ける場合は空欄にします。</p>
+<?php foreach($corePages as $code=>$title):
+    $settings=array_filter($list['accounts'],static fn($a)=>$a['purpose_code']===$code);?>
+<h3><?=$e($title)?></h3>
+<?php if(!$settings):?><p><a href="?purpose=<?=$e($code)?>#account-heading"><?=$e($title)?>の口座を登録する</a></p>
+<?php else:?><ul class="office-list">
+<?php foreach($settings as $a):?><li><a href="?account=<?=$e($a['id'])?>#account-heading">
+<strong><?=$e($a['display_name'])?></strong>
+<small><?=$e(($a['year']??'全年度').' / '.($a['enabled']?'有効':'無効').' / 決済URL'.($a['has_payment_url']?'登録済み':'未登録'))?></small></a></li><?php endforeach;?>
+</ul><?php endif;endforeach;?>
+<p>Temporaryの会費（500円）には、2,000円の決済ページを表示しません。</p>
+</section>
+<?php endif;?>
 <nav class="office-actions" aria-label="設定の新規登録"><a class="office-button secondary" href="bank-settings.php">口座の新規登録</a><a class="office-button secondary" href="?new=source">取込元の新規登録</a></nav>
 <div class="office-columns">
   <details class="office-disclosure"><summary>用途別口座（<?=count($list['accounts'])?>件）</summary>
@@ -48,12 +67,13 @@ jmrc_office_header('入金先・決済URLの設定');
 <form class="office-form" method="post" autocomplete="off">
 <input type="hidden" name="_csrf" value="<?=$e(jmrc_auth()->csrfToken())?>"><input type="hidden" name="action" value="account"><input type="hidden" name="id" value="<?=$e($account['id']??0)?>"><input type="hidden" name="row_version" value="<?=$e($account['row_version']??0)?>">
 <fieldset><legend>口座・決済URL</legend><div class="office-fields">
-  <div class="office-field"><label for="purpose">用途</label><select id="purpose" name="purpose_code" aria-describedby="purpose-help"><?php if($account && !isset(\Jmrc\Bank\BankMasterService::PURPOSES[$account['purpose_code']])): ?><option value="<?=$e($account['purpose_code'])?>" selected><?=$e('既存の用途（'.$account['purpose_code'].'）')?></option><?php endif; ?><?php foreach(\Jmrc\Bank\BankMasterService::PURPOSES as $code=>$name): ?><option value="<?=$e($code)?>" <?=($account['purpose_code']??'')===$code?'selected':''?>><?=$e($name)?></option><?php endforeach; ?></select></div>
+  <div class="office-field"><label for="purpose">用途</label><select id="purpose" name="purpose_code" aria-describedby="purpose-help"><?php if($account && !isset(\Jmrc\Bank\BankMasterService::PURPOSES[$account['purpose_code']])): ?><option value="<?=$e($account['purpose_code'])?>" selected><?=$e('既存の用途（'.$account['purpose_code'].'）')?></option><?php endif; ?><?php foreach(\Jmrc\Bank\BankMasterService::PURPOSES as $code=>$name): ?><option value="<?=$e($code)?>" <?=$purpose===$code?'selected':''?>><?=$e($name)?></option><?php endforeach; ?></select></div>
   <div class="office-field"><label for="year">年度</label><select id="year" name="year" aria-describedby="purpose-help"><option value="">全年度</option><?php foreach($list['years'] as $y): ?><option value="<?=$e($y['year'])?>" <?=(int)($account['year']??0)===(int)$y['year']?'selected':''?>><?=$e($y['year'])?></option><?php endforeach; ?></select></div>
   <p id="purpose-help" class="office-help office-wide">登録済みの用途・年度を変更する場合は、新しい設定を作成してください。</p>
   <div class="office-field office-wide"><label for="display-name">口座の表示名</label><input id="display-name" name="display_name" maxlength="128" value="<?=$e($account['display_name']??'')?>" required></div>
   <div class="office-field office-wide"><label for="details">口座案内</label><textarea id="details" name="details" rows="5" maxlength="4000" aria-describedby="details-help" <?=empty($account)?'required':''?>><?=$e($account['details']??'')?></textarea><p id="details-help" class="office-help">金融機関・支店・種別・番号・名義などの案内を入力します。更新時の空欄は既存値を保持します。使用済み設定では案内を変更できません。</p></div>
-  <div class="office-field office-wide"><label for="payment-url">ペイメントコアURL</label><input id="payment-url" name="payment_url" type="url" maxlength="2048" value="<?=$e($account['payment_url']??'')?>" placeholder="https://" aria-describedby="url-help"><p id="url-help" class="office-help">ポータルでは個人会費とクラブ会費に利用できます。既存エントリーのジムカーナ参加料・ダート参加料は、それぞれ別口座・別URLで管理します。この画面へ参加料用URLを流用しないでください。スポーツ安全保険等には新規登録できません。既存URLは履歴を残し、必要なら空欄で解除してください。URLへのアクセスや支払済み登録は自動実行しません。</p></div>
+  <?php if($account&&isset($corePages[$purpose])):?><p class="office-help office-wide">この口座に登録する決済ページは「<?=$e($corePages[$purpose])?>」です。</p><?php endif;?>
+  <div class="office-field office-wide"><label for="payment-url">ペイメントコアURL</label><input id="payment-url" name="payment_url" type="url" maxlength="2048" value="<?=$e($account['payment_url']??'')?>" placeholder="https://" aria-describedby="url-help"><p id="url-help" class="office-help">個人年会費には2,000円の定額ページ、クラブ会費には支払う金額を入力するページのURLを登録します。保存する前に決済先と金額を確認してください。既存エントリーのジムカーナ参加料・ダート参加料は、それぞれ別口座・別URLで管理します。この画面へ参加料用URLを流用しないでください。スポーツ安全保険等には新規登録できません。既存URLは履歴を残し、必要なら空欄で解除してください。URLへのアクセスや支払済み登録は自動実行しません。</p></div>
 </div></fieldset>
 <fieldset><legend>利用期間・状態</legend><div class="office-fields">
   <div class="office-field"><label for="valid-from">開始日時（日本時間）</label><input id="valid-from" name="valid_from" type="datetime-local" step="0.000001" value="<?=$e($local($account['valid_from']??null))?>"></div>

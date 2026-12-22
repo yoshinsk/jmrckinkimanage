@@ -62,6 +62,7 @@ if(in_array(2027,[$nowYear,$future,$future+1],true)){
 check('旧管理者だけでは他人へ請求不可',billPost($admin,'issue',$mid)['status']===403);
 $r=billPost($member,'issue',$mid);$i=json_decode($r['body'],true);$iid=(int)($i['id']??0);
 check('本人の年度会費2000円請求',$r['status']===200 && (int)$i['amount_yen']===2000);
+check('テスト32 General年会費2,000円に定額URLを保存',$i['payment_url_snapshot']==='https://example.invalid/pay');
 check('請求レスポンスに暗号文なし',!str_contains($r['body'],'synthetic-account') && !array_key_exists('account_snapshot_cipher',$i));
 check('請求再送は同一ID',(int)json_decode(billPost($member,'issue',$mid)['body'],true)['id']===$iid);
 $db->exec("UPDATE portal_fee_rules SET amount_yen=2500 WHERE year=$nowYear");
@@ -175,6 +176,7 @@ $db->exec("INSERT INTO portal_events(id,organizer_club_year_id,year,title,starts
 $entrant=new Browser();$entrant->login(10);
 $t=json_decode(submitMember($entrant,['member_type'=>'temporary','event_id'=>900])['body'],true);$todayMember=(int)$t['id'];
 $t=json_decode(billPost($entrant,'issue',$todayMember)['body'],true);$todayInvoice=(int)$t['id'];
+check('テスト32 Temporaryの500円請求に定額URLを保存しない',(int)$t['amount_yen']===500&&$t['payment_url_snapshot']===null);
 check('財務単独grantで入金確認',billPost($onlyFinance,'confirm',$todayInvoice,['amount'=>500,'reference'=>'TODAY-TEMP'])['status']===200);
 check('当日でも主催承認前は資格無効',!billState($entrant,$todayInvoice)['eligibility']['active']);
 $approve=$host->request('/manage/temporary-approve.php?format=json',['_csrf'=>identity($host)['csrf'],'membership_id'=>$todayMember]);

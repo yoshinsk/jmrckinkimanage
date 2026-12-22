@@ -1,0 +1,93 @@
+{
+  "date_jst": "2026-12-22",
+  "profile": "core-urls-20261222",
+  "backup": "core-urls-20261222-20261222T001136Z",
+  "files": {
+    "src/Bank/BankMasterService.php": {
+      "old_sha256": "2a043cb7e16c0d282176feb4d89a242ce5a39effe3e5a0425f93b1c6ace22a71",
+      "new_sha256": "4ae336518813418d2e40599a8e2f0f9dd39e5b97581c4f54505e18f5cf39bcba",
+      "metadata": [
+        416,
+        10003,
+        1004
+      ]
+    },
+    "src/Billing/BillingService.php": {
+      "old_sha256": "5732e5d6bc68824825d0b5a85de1f57afc7e8db892170abd5d7b7c240bf3f9e4",
+      "new_sha256": "022700b1a533d4d88bf1346fe003b1f8fc33ae648258e354e74b6b1a61310288",
+      "metadata": [
+        416,
+        10003,
+        1004
+      ]
+    },
+    "public/manage/bank-settings.php": {
+      "old_sha256": "10fdc73e7f04b48903728a6ce53a1f08e82baa3f1f17cb1240720df4574ebcc2",
+      "new_sha256": "c9caca9955d02ac3d9bcc05cd6b4f00f50f97b7e131c21db1d203f37d7d4e7f3",
+      "metadata": [
+        420,
+        10003,
+        1004
+      ]
+    }
+  },
+  "script_sha256": "e14feaf1f4fcaa0fa8d9c7d8b7fc60cf5dc6482920c1324a2a141c21ff68f4eb",
+  "status": "PASS",
+  "protected_files": 719,
+  "protected_tables": 99,
+  "existing_data_unchanged": true,
+  "entry_head": "8262e3290dbf544b14561693f9cb0e5ecb2649ad",
+  "entry_worktree_preserved": true,
+  "bank_urls_registered": false,
+  "isolation": {
+    "http": 2321,
+    "browser": 220,
+    "staff": 72,
+    "db_restored": 79,
+    "settings_browser": [
+      "Chromium 1280",
+      "WebKit 375"
+    ]
+  },
+  "production": {
+    "schema_count": 103,
+    "schema_sha256": "94a0e9cd0dfb7faf07ec23a2f702ad60c15a107326040f724e107b19a7bed8dd",
+    "event_state_sha256": "22baf58a51b2d5b206e76195a3fa8aad76ba1421736bf629fb9649e0508be5c3",
+    "source_matches": {
+      "common/auth.php": true,
+      "common/portal_billing.php": true,
+      "common/dirt_trial_fees.php": true,
+      "common/entry_readiness.php": true,
+      "entrant/entries.php": true,
+      "login.php": true,
+      "logout.php": true
+    },
+    "billing_guard_triggers": "4",
+    "intake": {
+      "new": true,
+      "rejoin": true,
+      "renewal": true,
+      "transfer_guide_ready": true,
+      "payment_link_count": 0,
+      "missing": [],
+      "fee_ok": true,
+      "quote_checks": 39,
+      "old_entry_redirect": [
+        302,
+        "https://jmrc-kinki.com/entry/"
+      ],
+      "entry_final": [
+        200,
+        "https://jmrc-kinki.com/entry/login.php"
+      ],
+      "manage_redirect": [
+        302,
+        "https://jmrc-kinki.com/manage/"
+      ],
+      "manage_final": [
+        200,
+        "https://jmrc-kinki.com/entry/login.php"
+      ]
+    }
+  }
+}

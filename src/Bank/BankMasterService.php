@@ -23,7 +23,7 @@ final class BankMasterService
     /** 一覧は口座番号やURLを含めない。編集対象を選んだときだけ保護された詳細を返す。 */
     public function listing(int $actor): array
     {
-        $this->access($actor);return ['accounts'=>$this->all('SELECT a.id,a.purpose_code,a.year,a.display_name,a.enabled,a.valid_from,a.valid_until,a.row_version,l.source_id FROM portal_bank_accounts a LEFT JOIN portal_bank_source_accounts l ON l.account_id=a.id ORDER BY a.id',[]),
+        $this->access($actor);return ['accounts'=>$this->all('SELECT a.id,a.purpose_code,a.year,a.display_name,a.enabled,a.valid_from,a.valid_until,a.row_version,l.source_id,COALESCE(LENGTH(a.payment_url),0)>0 AS has_payment_url FROM portal_bank_accounts a LEFT JOIN portal_bank_source_accounts l ON l.account_id=a.id ORDER BY a.id',[]),
             'sources'=>$this->all('SELECT id,code,display_name,enabled,row_version FROM portal_bank_sources ORDER BY id',[]),
             'years'=>$this->all('SELECT year FROM portal_years ORDER BY year DESC',[])];
     }
@@ -44,8 +44,20 @@ final class BankMasterService
             $name=$this->text($in['display_name']??null,128);$enabled=$this->flag($in['enabled']??'0');$from=$this->time($in['valid_from']??'');$until=$this->time($in['valid_until']??'');
             if($until!==null && ($from===null || $from>=$until)){throw new HttpFailure(422,'終了日時には開始日時より後の日時を指定してください');}
             $url=$this->url($in['payment_url']??'');$source=$this->id($in['source_id']??0,true);$previous=(int)($old['source_id']??0);
-            // F11: 新しい決済URLは個人会費だけ。旧設定の保持は許し、訂正履歴や口座対応を壊さない。
+            // F11・N32・テスト32。個人会費の定額ページとクラブ会費の変動ページを別々に管理する。
             if($url!==null&&!in_array($purpose,['membership_fee','club_fee'],true)&&(!$old||$url!==$old['payment_url'])){throw new HttpFailure(422,'ペイメントコアURLは個人会費とクラブ会費だけに登録できます');}
+            // 設定変更はマスターのロック内で直列化する。別用途との使い回しを防ぎ、既存値の解除は妨げない。
+            if($url!==null&&(!$old||$url!==$old['payment_url']||($enabled&&!$old['enabled']))){
+                $other=match($purpose){'membership_fee'=>'club_fee','club_fee'=>'membership_fee',default=>null};
+                if($other!==null){
+                    $otherUrls=$this->all('SELECT payment_url FROM portal_bank_accounts WHERE purpose_code=? AND payment_url IS NOT NULL',[$other]);
+                    foreach($otherUrls as $otherUrl){
+                        if(self::paymentPage($url)===self::paymentPage($otherUrl['payment_url'])){
+                            throw new HttpFailure(422,'個人年会費とクラブ会費には別々の決済URLを登録してください。個人年会費は2,000円の定額、クラブ会費は金額を入力するページです。');
+                        }
+                    }
+                }
+            }
             // BankServiceもsource→口座の順に触れる。取込との並行実行で口座を先に占有しない。
             $locks=array_unique(array_filter([$source,$previous]));sort($locks,SORT_NUMERIC);foreach($locks as $sid){$this->source($sid,true);}
             if($old){$old=$this->account($id,true);}
@@ -159,6 +171,13 @@ final class BankMasterService
         $d=\DateTimeImmutable::createFromFormat('!Y-m-d\TH:i:s.u',$v,new \DateTimeZone('Asia/Tokyo'));
         if(!$d || $d->format('Y-m-d\TH:i:s.u')!==$v){throw new HttpFailure(422,'日本時間の正しい日時を入力してください');}return $d->setTimezone(new \DateTimeZone('UTC'))->format('Y-m-d H:i:s.u');
     }
+    /** 同じ決済先を比較する。ホストの大小、標準ポート、ページ内の位置は除き、決済先を識別するクエリは残す。 */
+    private static function paymentPage(string $url):array
+    {
+        $p=parse_url($url);
+        return [strtolower($p['host']??''),$p['port']??443,$p['path']??'/',$p['query']??''];
+    }
+
     private function url(mixed $v): ?string
     {
         if($v===''){return null;}if(!is_string($v) || strlen($v)>2048 || preg_match('/[\s\x00-\x1F\x7F\\\\]/',$v) || filter_var($v,FILTER_VALIDATE_URL)===false){throw new HttpFailure(422,'決済URLを確認してください');}

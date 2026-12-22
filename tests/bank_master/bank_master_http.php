@@ -76,7 +76,19 @@ $usedUrl=json_decode(masterPost($mOffice,masterInput($used,['payment_url'=>'http
 check('使用済み口座でも新規請求用URLを変更可能',$usedUrl['payment_url']==='https://example.invalid/master-pay');
 check('発行済み請求の口座とURLを維持',$db->query('SELECT id,account_snapshot_cipher,payment_url_snapshot FROM portal_invoices WHERE account_id='.$memberAccount.' ORDER BY id')->fetchAll(PDO::FETCH_ASSOC)===$snapshots);
 $unbilledTemp=(int)$db->query('SELECT id FROM portal_memberships WHERE user_id=86')->fetchColumn();$freshInvoice=json_decode(billPost($mOffice,'issue',$unbilledTemp)['body'],true);
-check('新規請求だけ変更後のURLを使用',$freshInvoice['payment_url_snapshot']==='https://example.invalid/master-pay');
+check('テスト32 変更後もTemporaryに2,000円用のリンクを出さない',(int)$freshInvoice['amount_yen']===500&&$freshInvoice['payment_url_snapshot']===null);
+// 新規登録・更新の両方で定額ページと変動ページの取り違えを防ぐ。
+$variable=['purpose_code'=>'club_fee','payment_url'=>'https://EXAMPLE.invalid:443/master-pay#top']+$account;
+check('同じページをクラブ用に登録できない',masterPost($mOffice,$variable)['status']===422);
+$variable['payment_url']='https://example.invalid/master-pay?mode=variable';
+$clubUrl=json_decode(masterPost($mOffice,$variable)['body'],true);
+check('金額を入力する別ページを登録可能',$clubUrl['payment_url']===$variable['payment_url']);
+check('個人用にクラブ用のURLを転用できない',masterPost($mOffice,masterInput($usedUrl,['payment_url'=>$variable['payment_url']]))['status']===422);
+$settingsPage=$mOffice->request('/manage/bank-settings.php')['body'];
+check('両用途の設定を個別に開ける',str_contains($settingsPage,'個人年会費（2,000円の定額）')&&str_contains($settingsPage,'クラブ会費（請求額を入力）')
+    &&str_contains($settingsPage,'?account='.$memberAccount.'#account-heading')&&str_contains($settingsPage,'?account='.$clubUrl['id'].'#account-heading')
+    &&!str_contains($settingsPage,'https://example.invalid/master-pay'));
+check('設定を取り違えた後も元のURLを保持',masterRead($mOffice,$memberAccount)['payment_url']==='https://example.invalid/master-pay');
 check('口座設定削除の入口はない',masterPost($mOffice,['action'=>'delete','id'=>$aid])['status']===422);
 $before=masterCount($db);$oldAlias=masterRead($mOffice,(int)$alias['id']);
 $db->exec('RENAME TABLE portal_audit_events TO master_unavailable_audit');$fail=masterPost($mOffice,masterInput($oldAlias,['display_name'=>'保存されない変更']));$db->exec('RENAME TABLE master_unavailable_audit TO portal_audit_events');

@@ -132,9 +132,11 @@ final class BillingService
                 AND (valid_until IS NULL OR UTC_TIMESTAMP(6)<valid_until) FOR UPDATE",[$m['year']]);
             if (count($accounts)!==1) { throw new HttpFailure(422,'入金先口座マスターを確認してください'); }
             $rule=$rules[0];$account=$accounts[0];$key='membership:'.$member;
-            if ($account['payment_url']!==null && !preg_match('~^https://[^\s]+$~D',$account['payment_url'])) { throw new HttpFailure(422,'決済URLはHTTPSで登録してください'); }
+            // テスト32。個人会費のURLは2,000円専用。Temporaryや別金額の請求には転用しない。
+            $url=$m['member_type']==='general'&&(int)$rule['amount_yen']===2000?$account['payment_url']:null;
+            if($url!==null&&!$this->validPaymentUrl($url)){throw new HttpFailure(422,'個人会費の決済URLは認証情報を含まないHTTPSで設定してください');}
             $this->run("INSERT INTO portal_invoices(application_id,invoice_no,payer_user_id,status,account_id,account_snapshot_cipher,payment_url_snapshot,idempotency_key,issued_at)
-                VALUES (?,?,?,'issued',?,?,?,?,UTC_TIMESTAMP(6))",[$m['application_id'],'JMRC-'.$m['year'].'-'.$member,$m['user_id'],$account['id'],$account['details_cipher'],$account['payment_url'],$key]);
+                VALUES (?,?,?,'issued',?,?,?,?,UTC_TIMESTAMP(6))",[$m['application_id'],'JMRC-'.$m['year'].'-'.$member,$m['user_id'],$account['id'],$account['details_cipher'],$url,$key]);
             $invoice=(int)$this->db->lastInsertId();
             $this->run("INSERT INTO portal_invoice_lines(invoice_id,fee_rule_id,purpose_code,membership_id,description,quantity,unit_amount_yen,amount_yen)
                 VALUES (?,?,'membership_fee',?,?,1,?,?)",[$invoice,$rule['id'],$member,$m['member_type'].'会費 '.$m['year'],$rule['amount_yen'],$rule['amount_yen']]);
