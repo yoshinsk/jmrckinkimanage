@@ -13,6 +13,10 @@ $config = jmrc_auth_config();
 $db = jmrc_db();
 $e = static fn(string $value): string => htmlspecialchars($value, ENT_QUOTES, 'UTF-8');
 
+// サインイン中に承認された場合も、ページを開くたびに最新の状態を表示する。
+$roleSummary=(new \Jmrc\Auth\StaffRoleService($db,($config['staff_role_requests_enabled']??false)===true))
+    ->dashboard((int)$identity['id']);
+
 // 導線の表示だけを判断する。年度の切替や受付日・資格・権限の業務判定は各遷移先が引き続き行う。
 // shadowの年度しかない間は、会員登録・会計・会員証の導線を準備中として扱う。
 $portalReady = (bool)$db->query("SELECT EXISTS(SELECT 1 FROM portal_years WHERE source_mode='portal')")->fetchColumn();
@@ -113,6 +117,23 @@ header('Content-Type: text/html; charset=utf-8');
   <?php if (is_string($notice) && $notice !== ''): ?>
     <p class="portal-notice" role="status"><?=$e($notice)?></p>
   <?php endif; ?>
+  <?php if ($roleSummary['count']>0): ?>
+    <p class="portal-notice" role="status">
+      <strong>あなたの承認待ち　役職の申請 <?=$roleSummary['count']?>件</strong><br>
+      <a href="/manage/staff-roles.php#staff-pending">申請内容を確認する</a>
+    </p>
+  <?php endif; ?>
+  <?php foreach ($roleSummary['mine'] as $pending): ?>
+    <p class="portal-notice" role="status">
+      <strong><?=$e($pending['role'])?>の<?=$pending['operation']==='register'?'登録':'解除'?>は承認待ちです。</strong><br>
+      <?php if($pending['operation']==='register'): ?>
+        承認されるまで、この役職の業務は利用できません。再申請は不要です。承認後にマイページを開き直してください。
+      <?php else: ?>
+        承認されるまで、現在の権限は変わりません。
+      <?php endif; ?>
+      <a href="/manage/staff-roles.php">役職の申請状況を確認する</a>
+    </p>
+  <?php endforeach; ?>
   <?php if ($identity['role_id']!==4): ?>
   <section class="entry-panel" aria-labelledby="entry-heading">
     <div><h2 id="entry-heading">オンラインエントリー</h2><p>競技会の確認・申込は、既存のエントリー画面から行えます。</p>
@@ -120,7 +141,7 @@ header('Content-Type: text/html; charset=utf-8');
     </div>
     <a class="entry-link" href="<?=$e(\Jmrc\Auth\SharedAuth::entryEventsPath($identity['role_id']))?>">オンラインエントリーへ</a>
   </section>
-  <?php else: ?>
+  <?php elseif(!$roleSummary['mine']): ?>
   <p class="portal-notice">担当者用のアカウントです。「ユーザー・権限管理」で役職の承認状況を確認できます。</p>
   <?php endif; ?>
   <?php foreach ($groups as $heading => $items): $available = array_filter($items, static fn(array $item): bool => $item['enabled']); ?>

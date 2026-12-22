@@ -5,7 +5,6 @@ declare(strict_types=1);
 use Jmrc\Auth\HttpFailure;
 use Jmrc\Auth\StaffRolePolicy as Policy;
 use Jmrc\Auth\StaffRoleService;
-use Jmrc\Mail\PortalMailer;
 require_once __DIR__.'/_bootstrap.php';
 require_once __DIR__.'/_card-public.php';
 $auth=jmrc_auth();
@@ -14,7 +13,7 @@ $portalConfig=jmrc_auth_config();
 $enabled=($portalConfig['staff_role_requests_enabled']??false)===true;
 $invites=$enabled && ($portalConfig['staff_invitations_enabled']??false)===true;
 if (!$enabled) { $auth->requirePermission('profiles.correct'); }
-$service=new StaffRoleService(jmrc_db(),$enabled);
+$service=new StaffRoleService(jmrc_db(),$enabled,$invites?jmrc_staff_mailer():null);
 $found=null;
 $email=null;
 $text=static function(string $key): string {
@@ -65,14 +64,7 @@ if ($_SERVER['REQUEST_METHOD']==='POST') {
             break;
         case 'invite':
             if (!$invites || $text('confirm_email')!==$text('email')) { throw new HttpFailure(422,'招待先と送信設定を確認してください'); }
-            // 隔離時はテスト用配送先を注入。本番では既存のメール送信関数に固定の差出人を渡す。
-            $transport=static function($to,$subject,$body,$options): bool {
-                // 既存の送信関数が参照するグローバル設定にはメール用設定を読み込む。
-                global $config;
-                require_once dirname(__DIR__).'/entry/common/mailer.php';
-                return send_mail($to,$subject,$body,$options);
-            };
-            $service->invite($actor,$text('email'),$text('role'),$text('reason'),$text('last_day'),new PortalMailer($transport,true));
+            $service->invite($actor,$text('email'),$text('role'),$text('reason'),$text('last_day'),jmrc_staff_mailer());
             $message='招待メールを送信しました。本人のパスワード設定が終わると、登録の承認待ちに移ります。';
             break;
         case 'cancel_invite':
@@ -83,6 +75,9 @@ if ($_SERVER['REQUEST_METHOD']==='POST') {
         default: throw new HttpFailure(422,'操作を確認してください');
     }
     if (isset($message)) {
+        if($service->noticeFailed()){
+            $message.=' 通知メールを送れなかった宛先があります。再申請せず、管理画面で状況を確認してください。';
+        }
         $_SESSION['staff_notice']=$message;
         header('Location: /manage/staff-roles.php',true,303);
         exit;
@@ -164,7 +159,10 @@ foreach ($found['roles'] as $grant):
 <p>リンクの期限　<?=$e($when($row['expires_at']))?></p>
 <form method="post"><?php $fields(['action'=>'cancel_invite','invitation'=>$row['id']]); ?><button class="office-button secondary">招待を取り消す</button></form></article><?php endforeach; ?>
 </section><?php endif; ?>
-<section class="office-panel"><h2><?=$history?'変更履歴':'担当者からの申請'?></h2>
+<section class="office-panel" id="staff-pending"><h2><?=$history?'変更履歴':'担当者からの申請'?></h2>
+<?php if(!$history&&array_filter($data['grants'],static fn($g)=>$g['can_approve'])):?>
+<p><a href="#self-requests">本人からの役職申請もあります。こちらから確認してください。</a></p>
+<?php endif;?>
 <a href="staff-roles.php<?=$history?'':'?view=history'?>"><?=$history?'承認待ちに戻る':'変更履歴を見る'?></a>
 <?php if (!$changes): ?><p>該当する申請はありません。</p><?php endif; ?>
 <?php foreach ($changes as $x): $remove=$x['operation']==='revoke'; ?>
@@ -190,7 +188,7 @@ foreach ($found['roles'] as $grant):
 <input type="hidden" name="_csrf" value="<?=$e($auth->csrfToken())?>"><input type="hidden" name="action" value="request">
 <div class="office-field"><label for="role">希望する役職</label><select id="role" name="role" required><?php foreach (\Jmrc\Auth\StaffRolePolicy::LABELS as $code=>$label): ?><option value="<?=$e($code)?>"><?=$e($label)?></option><?php endforeach; ?></select></div>
 <div class="office-submit"><button class="office-button" type="submit">役職を申請する</button></div></form></section><?php endif; ?>
-<section class="office-panel"><h2>自分の役職と本人からの申請</h2>
+<section class="office-panel" id="self-requests"><h2>自分の役職と本人からの申請</h2>
 <?php if (!$data['grants']): ?><p>表示できる役職・申請はありません。</p><?php endif; ?>
 <?php foreach ($data['grants'] as $row): ?><article class="office-history"><h3><?=$e(\Jmrc\Auth\StaffRolePolicy::LABELS[\Jmrc\Auth\StaffRolePolicy::canonical($row['code'])]??$row['code'])?></h3>
 <p><?=$e($row['email'])?>　<?=$e(['pending'=>'承認待ち','active'=>$row['effective']?'有効':'登録済み（現在は無効）','revoked'=>'解除済み'][$row['status']]??$row['status'])?></p>

@@ -4,6 +4,7 @@
 declare(strict_types=1);
 namespace Jmrc\Auth;
 use PDO;
+use Jmrc\Mail\PortalMailer;
 require_once __DIR__.'/StaffInvitations.php';
 require_once __DIR__.'/../Mail/PortalMailer.php';
 
@@ -11,7 +12,14 @@ final class StaffRoleService
 {
     use StaffInvitations;
 
-    public function __construct(private readonly PDO $db, private readonly bool $enabled = false) {}
+    /** 1回の申請・決定につき1件。コミットまではメールを送らない。 */
+    private ?array $notice=null;
+    private bool $deliveryFailed=false;
+
+    public function __construct(private readonly PDO $db, private readonly bool $enabled = false,
+                                private readonly ?PortalMailer $mailer=null) {}
+
+    public function noticeFailed():bool { return $this->deliveryFailed; }
 
     /** 自分の役職と、現在の相互承認権限で確認できる申請だけを返す。受付停止中も読取は可能。 */
     public function overview(int $actor): array
@@ -47,6 +55,39 @@ final class StaffRoleService
         return $this->activeCodes($actor);
     }
 
+    /**
+     * 招待・代理申請と本人申請の両方を数える。管理画面のページ上限に左右されず、
+     * 他人のメールアドレスや理由は読み込まない。本人には役職名と手続きの種類だけを返す。
+     */
+    public function dashboard(int $actor):array
+    {
+        $result=['count'=>0,'mine'=>[]];
+        if(!$this->enabled){return $result;}
+        $roles=$this->activeRoles($actor);
+        $reviewer=(bool)array_intersect(['APPROVER','COMMITTEE','FINANCE'],$roles);
+        $rows=$this->query("SELECT x.subject_id,x.requested_by,x.operation,r.code
+            FROM portal_staff_role_changes x JOIN portal_roles r ON r.id=x.role_id
+            WHERE x.status='pending' AND (x.subject_id=? OR ?=1)
+            UNION ALL
+            SELECT g.user_id,g.user_id,'register',r.code FROM portal_user_role_grants g
+            JOIN portal_roles r ON r.id=g.role_id JOIN users u ON u.id=g.user_id
+            JOIN portal_account_controls c ON c.user_id=g.user_id
+            WHERE g.status='pending' AND g.scope_type='global' AND g.scope_club_id IS NULL
+            AND g.approved_by IS NULL AND g.revoked_at IS NULL AND g.valid_until IS NULL
+            AND u.email_verified=1 AND c.status='active' AND (g.user_id=? OR ?=1)",
+            [$actor,(int)$reviewer,$actor,(int)$reviewer]);
+        foreach($rows as $row){
+            $code=StaffRolePolicy::canonical($row['code']);
+            if(!isset(StaffRolePolicy::LABELS[$code])){continue;}
+            if((int)$row['subject_id']===$actor){
+                $result['mine'][]=['role'=>StaffRolePolicy::LABELS[$code],'operation'=>$row['operation']];
+            }elseif((int)$row['requested_by']!==$actor&&StaffRolePolicy::canApprove($actor,(int)$row['subject_id'],$roles,$code)){
+                $result['count']++;
+            }
+        }
+        return $result;
+    }
+
     /** 本人が希望する役職をpendingで作る。旧entry役割からの自動昇格は行わない。 */
     public function request(int $actor, string $role): array
     {
@@ -67,6 +108,7 @@ final class StaffRoleService
             $this->query("INSERT INTO portal_user_role_grants(user_id,role_id,scope_type,status,valid_from,granted_by)
                 VALUES(?,?,'global','pending',UTC_TIMESTAMP(6),?)",[$actor,$id,$actor]);
             $grant=(int)$this->db->lastInsertId();$this->audit($actor,'STAFF_ROLE_REQUESTED',$grant);
+            $this->notice=['staff_role',$grant,false];
             return ['id'=>$grant,'status'=>'pending','replayed'=>false];
         });
     }
@@ -87,6 +129,7 @@ final class StaffRoleService
                 || $g['approved_by']!==null || $g['valid_until']!==null) { throw new HttpFailure(409,'申請内容が更新されています'); }
             $this->query("UPDATE portal_user_role_grants SET status='active',approved_by=?,valid_from=UTC_TIMESTAMP(6),row_version=row_version+1 WHERE id=?",[$actor,$grantId]);
             $this->audit($actor,'STAFF_ROLE_APPROVED',$grantId);
+            $this->notice=['staff_role',$grantId,true];
             return ['id'=>$grantId,'status'=>'active','row_version'=>$version+1];
         });
     }
@@ -144,6 +187,7 @@ final class StaffRoleService
             $old ? json_encode($old,JSON_THROW_ON_ERROR) : null]);
         $id=(int)$this->db->lastInsertId();
         $this->audit($actor,'STAFF_CHANGE_REQUESTED',$id,'staff_change');
+        $this->notice=['staff_change',$id,false];
         return $id;
     }
 
@@ -210,6 +254,7 @@ final class StaffRoleService
             $this->query("UPDATE portal_staff_role_changes SET status=?,decided_by=?,decided_at=UTC_TIMESTAMP(6) WHERE id=?",
                 [$decision,$actor,$id]);
             $this->audit($actor,'STAFF_CHANGE_'.strtoupper($decision),$id,'staff_change');
+            if($decision==='approved'){$this->notice=['staff_change',$id,true];}
         });
     }
 
@@ -331,16 +376,69 @@ final class StaffRoleService
         $this->query("INSERT INTO portal_audit_events(actor_user_id,action,entity_type,entity_id,request_id,changes_redacted,occurred_at)
             VALUES(?,?,?,?,?,'{}',UTC_TIMESTAMP(6))",[$actor,$action,$entity,$grant,bin2hex(random_bytes(16))]);
     }
+    /** 受諾・申請・承認が確定した後に最新の宛先と権限を取得し、対象者ごとに1通だけ送る。 */
+    private function deliverNotice(string $entity,int $id,bool $completed):void
+    {
+        $change=$entity==='staff_change';
+        $sql=$change
+            ?"SELECT x.subject_id,x.requested_by,x.operation,r.code FROM portal_staff_role_changes x
+              JOIN portal_roles r ON r.id=x.role_id WHERE x.id=? AND x.status=?"
+            :"SELECT g.user_id AS subject_id,g.user_id AS requested_by,'register' AS operation,r.code
+              FROM portal_user_role_grants g JOIN portal_roles r ON r.id=g.role_id WHERE g.id=? AND g.status=?";
+        $row=$this->query($sql,[$id,$completed?($change?'approved':'active'):'pending'])->fetch(PDO::FETCH_ASSOC);
+        if(!$row){return;} // 別の担当者がすでに処理した申請には依頼しない。
+        $subject=(int)$row['subject_id'];
+        $role=StaffRolePolicy::canonical($row['code']);
+        $recipients=[];
+        if($completed){
+            $email=$this->query("SELECT u.email FROM users u JOIN portal_account_controls c ON c.user_id=u.id
+                WHERE u.id=? AND u.email_verified=1 AND c.status='active'",[$subject])->fetchColumn();
+            if($email){$recipients[$subject]=$email;}
+        }else{
+            // 申請者と対象者を除く。兼任者への重複送信を防ぎ、自己承認禁止と相互承認の規則を共用する。
+            $candidates=$this->query("SELECT u.id,u.email,r.code FROM portal_user_role_grants g
+                JOIN portal_roles r ON r.id=g.role_id JOIN users u ON u.id=g.user_id
+                JOIN portal_account_controls c ON c.user_id=u.id
+                WHERE u.id<>? AND u.email_verified=1 AND u.role_id IN (1,2,3,4) AND c.status='active'
+                AND ".self::EFFECTIVE,[$row['requested_by']]);
+            foreach($candidates as $candidate){
+                $actor=(int)$candidate['id'];
+                if(StaffRolePolicy::canApprove($actor,$subject,[$candidate['code']],$role)){
+                    $recipients[$actor]=$candidate['email'];
+                }
+            }
+        }
+        if(!$recipients){$this->deliveryFailed=true;}
+        foreach($recipients as $email){
+            try{
+                $this->mailer->sendStaffRole($email,StaffRolePolicy::LABELS[$role],$row['operation']==='revoke',$completed);
+            }catch(\Throwable){
+                // 1宛先で失敗しても他の承認担当者には送る。個人情報をログに含めない。
+                $this->deliveryFailed=true;
+            }
+        }
+        if($this->deliveryFailed){error_log("Staff role mail incomplete: $entity #$id");}
+    }
+
     private function tx(callable $operation): mixed
     {
         if (!$this->enabled) { throw new HttpFailure(503,'役職の申請受付は準備中です'); }
         if ($this->db->inTransaction()) { throw new \LogicException('Independent staff transaction required'); }
+        $this->notice=null;
+        $this->deliveryFailed=false;
         $this->db->beginTransaction();
         try {
             // 複数の同時解除が互いを後任者として数えないよう、全職務の更新を同じ順で直列化する。
             $this->query("SELECT id FROM portal_roles WHERE code='OFFICE' FOR UPDATE",[])->fetchColumn()
                 ?: throw new HttpFailure(503,'役職マスターを確認してください');
-            $result=$operation();$this->db->commit();return $result; }
+            $result=$operation();$this->db->commit();
+        }
         catch (\Throwable $error) { if ($this->db->inTransaction()) { $this->db->rollBack(); }throw $error; }
+        // 配送エラーで確定済みの権限を巻き戻したり、画面の再送を促したりしない。
+        if($this->notice!==null&&$this->mailer!==null){
+            try{$this->deliverNotice(...$this->notice);}
+            catch(\Throwable){$this->deliveryFailed=true;error_log('Staff role notification unavailable');}
+        }
+        return $result;
     }
 }

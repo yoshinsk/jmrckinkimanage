@@ -213,6 +213,12 @@ function send_mail(...$args): bool {
             ||!str_contains($args[2],'https://jmrc-kinki.com/manage/')||str_contains($args[2],'架空')){return false;}
         return file_put_contents('/tmp/lab-club-notices',json_encode(array_slice($args,0,3)).PHP_EOL,FILE_APPEND|LOCK_EX)!==false;
     }
+    // 役職通知は外部へ出さず、招待の本文やパスワードを記録しない専用の受信箱で検査する。
+    if(str_starts_with($args[1]??'','【承認依頼】')||str_starts_with($args[1]??'','【承認完了】')){
+        if(!str_ends_with($args[0],'@example.invalid')||$args[3]['from_email']!=='system@jmrc-kinki.com'
+            ||$args[3]['reply_to_email']!=='system@jmrc-kinki.com'||isset($args[3]['cc'])||isset($args[3]['bcc'])){return false;}
+        return file_put_contents('/tmp/lab-role-notices',json_encode(array_slice($args,0,3)).PHP_EOL,FILE_APPEND|LOCK_EX)!==false;
+    }
     if (($args[1]??'')!=='JMRC近畿ポータルの担当者登録') { return true; }
     if ($args[0]!=='new-staff@example.invalid' || $args[3]['from_email']!=='system@jmrc-kinki.com'
         || $args[3]['reply_to_email']!=='system@jmrc-kinki.com') { return false; }

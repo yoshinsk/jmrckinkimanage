@@ -15,7 +15,7 @@ final class PortalMailer
     /** 外部入力のURLをメール本文のリンクとして採用せず、既知のポータル経路だけを生成する。 */
     public static function link(string $page): string
     {
-        $pages = ['staff_invite'=>'/manage/staff-invite.php', 'dashboard'=>'/manage/', 'club'=>'/manage/club-register.php', 'billing'=>'/manage/billing.php'];
+        $pages = ['staff_roles'=>'/manage/staff-roles.php', 'staff_invite'=>'/manage/staff-invite.php', 'dashboard'=>'/manage/', 'club'=>'/manage/club-register.php', 'billing'=>'/manage/billing.php'];
         if (!isset($pages[$page])) { throw new \InvalidArgumentException('Unknown portal mail page'); }
         return self::ORIGIN.$pages[$page];
     }
@@ -26,10 +26,29 @@ final class PortalMailer
         $this->deliver(self::FROM,$to,$subject,$body);
     }
 
-    /** 招待の差出人と返信先だけを専用アドレスにする。画面からの指定は受け付けない。 */
+    /** 招待の差出人と返信先を専用アドレスにする。画面からの指定は受け付けない。 */
     public function sendStaffInvitation(string $to, string $body): void
     {
         $this->deliver(self::STAFF_FROM,$to,'JMRC近畿ポータルの担当者登録',$body);
+    }
+
+    /** 招待リンク・申請理由・宛先一覧は含めず、認証が必要な管理画面へ案内する。 */
+    public function sendStaffRole(string $to,string $role,bool $remove,bool $completed):void
+    {
+        $item=$role.'の'.($remove?'解除':'登録');
+        if($completed){
+            $subject='【承認完了】'.$item;
+            $message='あなたの'.$item."が承認されました。\n";
+            $message.=$remove?'この役職の権限は解除されました。アカウントは引き続き使えます。'
+                :'マイページを開き直すと、担当の業務を利用できます。';
+            $link=self::link('dashboard');
+        }else{
+            $subject='【承認依頼】'.$item;
+            $message=$item."の申請が届きました。\nサインインして「ユーザー・権限管理」で対象者と申請内容を確認してください。\n"
+                .'すでに別の担当者が処理した場合、承認は不要です。';
+            $link=self::link('staff_roles');
+        }
+        $this->deliver(self::STAFF_FROM,$to,$subject.'｜JMRC近畿ポータル',$message."\n\n".$link);
     }
 
     /** 全通知で宛先の検査と送信失敗時の処理を共通にする。 */

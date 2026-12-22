@@ -18,8 +18,9 @@ if ($_SERVER['REQUEST_METHOD']==='POST') {
     foreach (['token','password','password_confirm'] as $key) {
         if (!is_string($_POST[$key]??null)) { throw new HttpFailure(422,'入力内容を確認してください'); }
     }
-    (new StaffRoleService(jmrc_db(),true))->acceptInvitation($_POST['token'],$_POST['password'],$_POST['password_confirm']);
-    $_SESSION['staff_invite_done']=true;
+    $service=new StaffRoleService(jmrc_db(),true,jmrc_staff_mailer());
+    $service->acceptInvitation($_POST['token'],$_POST['password'],$_POST['password_confirm']);
+    $_SESSION['staff_invite_done']=$service->noticeFailed()?'mail_failed':'pending';
     header('Location: /manage/staff-invite.php',true,303);
     exit;
 }
@@ -31,7 +32,8 @@ unset($_SESSION['staff_invite_done']);
 <title>担当者の登録 | JMRC近畿ポータル</title><link rel="stylesheet" href="/manage/assets/dashboard.css"><link rel="stylesheet" href="/manage/assets/office.css">
 </head><body><main class="portal-container office-page"><p>JMRC近畿ポータル</p><h1>担当者の登録</h1>
 <?php if ($done): ?>
-<p class="office-success">アカウントを作成し、役職を申請しました。別の担当者が承認すると、担当の業務を利用できます。</p>
+<p class="office-success">アカウントを作成しました。役職の登録は承認待ちです。別の担当者が承認すると、担当の業務を利用できます。再申請は不要です。</p>
+<?php if($done==='mail_failed'):?><p>承認依頼メールを送れなかった宛先があります。事務局に承認状況をお問い合わせください。</p><?php endif;?>
 <a class="office-button" href="/manage/">サインインする</a>
 <?php else: ?>
 <p id="invite-note">招待メールのリンクから開いてください。登録にはJavaScriptが必要です。</p>
