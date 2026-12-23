@@ -105,7 +105,11 @@ async function run(engine,name,device,uid){
    const temporary=mine.memberships.find(m=>m.member_type==='temporary');await navigate(p,'billing.php'+invoicePath);await submit(p,p.getByRole('form',{name:`申請番号 ${temporary.id} の請求`,exact:true}).getByRole('button'));const issued=await p.getByRole('link',{name:'最新の資格・入金明細を表示',exact:true}).getAttribute('href');const tempInvoice=await json(owner.c,'billing.php'+issued+'&format=json');check(prefix+' 別の請求詳細から発行した対象を表示',Number(tempInvoice.membership_id)===Number(temporary.id) && Number(tempInvoice.amount_yen)===500 && tempInvoice.id!==invoice.id);
   }
   await navigate(p,'memberships.php');await Promise.all([p.waitForURL('https://web/manage/'),p.getByRole('link',{name:'マイページへ戻る',exact:true}).tap()]);check(prefix+' マイページへ戻る',new URL(p.url()).pathname==='/manage/');
-  await navigate(p,'billing.php');await Promise.all([p.waitForURL('https://web/entry/login.php'),p.getByRole('button',{name:'サインアウト',exact:true}).tap()]);for(const path of ['memberships.php','billing.php'])check(prefix+' 未認証の'+path+'は401',(await owner.c.request.get('https://web/manage/'+path)).status()===401);
+  await navigate(p,'billing.php');await Promise.all([p.waitForURL('https://web/entry/login.php'),p.getByRole('button',{name:'サインアウト',exact:true}).tap()]);
+  check(prefix+' 未認証の会員申請は401',(await owner.c.request.get('https://web/manage/memberships.php')).status()===401);
+  // メールのリンクで使う請求画面はサインアウト後に本人確認を求める。
+  const billingGuest=await owner.c.request.get('https://web/manage/billing.php',{maxRedirects:0});
+  check(prefix+' 未認証の請求画面はサインインへ',billingGuest.status()===303&&billingGuest.headers().location==='/entry/login.php?app=manage&return_key=%2Fmanage%2Fbilling.php');
  }catch(e){throw new Error(current+' / '+String(e));}finally{for(const c of contexts)await c.close();await b.close();}
 }
 (async()=>{await run(chromium,'chromium','Pixel 7',181);await run(webkit,'webkit','iPhone 13',182);process.stdout.write(JSON.stringify({status:'PASS',browsers,cases,hold,javascript_disabled:true}));})().catch(e=>{process.stderr.write(JSON.stringify({status:'FAIL',lastPassed:cases.at(-1)?.case,error:String(e)}));process.exit(1);});

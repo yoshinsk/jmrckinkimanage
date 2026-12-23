@@ -13,6 +13,9 @@ foreach ([$app, $key, $next] as $argument) {
         throw new \Jmrc\Auth\HttpFailure(400, 'Invalid return destination');
     }
 }
+// 通知から開いたページはタブごとのフォーム内で保持し、通常のサインインには引き継がない。
+$mailPage = $app === 'manage' && is_string($key) && \Jmrc\Auth\SharedAuth::isMailPage($key);
+if ($mailPage) { header('Referrer-Policy: no-referrer'); }
 $error = '';
 if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     csrf_verify();
@@ -32,6 +35,12 @@ require_once __DIR__ . '/common/header.php';
 <link rel="stylesheet" href="/manage/assets/operation-help.css">
 <script src="/manage/assets/operation-help.js?v=entry-20261215" defer></script>
 <h1 class="h4 mb-3">JMRC近畿ポータルにサインイン</h1>
+<?php if ($mailPage): ?>
+<div class="alert alert-info" role="status">
+  <strong>現在、サインインしていません。</strong><br>
+  <?=str_starts_with($key,'/manage/staff-roles.php')?'担当者のアカウント':'申請したアカウント'?>でサインインしてください。サインインすると、メールに記載されたページが開きます。
+</div>
+<?php endif; ?>
 <?php if ($error): ?><div class="alert alert-danger" role="alert"><?=h($error)?></div><?php endif; ?>
 <!-- 既存headerのBootstrapに合わせ、ラベル・入力欄を項目ごとに縦配置する。 -->
 <form method="post">

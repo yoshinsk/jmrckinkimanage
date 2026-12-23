@@ -35,6 +35,29 @@ declare(strict_types=1);
         $r=$intake->submit(2,2027,$in,bin2hex(random_bytes(24)));return $intake->link(7,(int)$r['id'],1,0,$code,true);
     };
     $a=$make('99972','架空C5本体Ⅲ');$id=(int)$a['id'];$path='/manage/club-finance.php';
+    // メールを外部ブラウザーで開いた場合。リンクは実際のメール作成処理と同じ形式にする。
+    $annualLink=$path.'?intake='.$id.'&charge=annual';
+    $mailBrowser=new Browser();
+    foreach([$annualLink,$path.'?intake='.$id.'&charge=joining',$path.'?intake='.$id.'&charge=refund-5',
+        '/manage/club-register.php?id='.$id,'/manage/clubs.php?id=15','/manage/billing.php?invoice=7','/manage/staff-roles.php'] as $link){
+        $redirect=$mailBrowser->request($link);
+        $loginPage='/entry/login.php?'.http_build_query(['app'=>'manage','return_key'=>$link]);
+        check('メールの閲覧リンクを共通サインインへ '.$link,$redirect['status']===303&&$redirect['location']===$loginPage);
+        $form=$mailBrowser->request($loginPage);
+        check('サインイン前に案内と復帰先を表示 '.$link,$form['status']===200&&str_contains($form['body'],'現在、サインインしていません。')
+            &&str_contains($form['body'],'name="return_key" value="'.htmlspecialchars($link,ENT_QUOTES,'UTF-8').'"'));
+    }
+    $return=['app'=>'manage','return_key'=>$annualLink];
+    check('失敗しても元の申請への案内を保持',str_contains($mailBrowser->login(2,$return,'wrong')['body'],'申請したアカウント'));
+    check('本人の共通サインイン後は元の年会費を表示',$mailBrowser->login(2,$return)['location']===$annualLink&&$mailBrowser->request($annualLink)['status']===200);
+    $wrongClub=new Browser();
+    check('別利用者のサインインでは申請内容を開けない',$wrongClub->login(8,$return)['location']===$annualLink&&$wrongClub->request($annualLink)['status']===403);
+    foreach(['https://example.invalid/','//example.invalid/',$annualLink.'&next=external',$annualLink."\r\nX: bad",'/manage/staff-invite.php','/manage/club-register.php?id=0'] as $caseIndex=>$badLink){
+        $forged=$mailBrowser->request('/entry/login.php?'.http_build_query(['app'=>'manage','return_key'=>$badLink]));
+        check('通知用の復帰先に外部URL・対象外の値を拒否 '.$caseIndex,$forged['status']===400);
+    }
+    check('未認証の請求POSTをサインイン後に再送しない',$anon->request($annualLink,['action'=>'issue'])['status']===401);
+    check('通常のサインインにメール向けの案内を出さない',!str_contains($anon->request('/entry/login.php')['body'],'現在、サインインしていません。'));
     $save=static fn($b,$action,$params)=>$b->request('/manage/club-register.php',$params+['action'=>$action,'id'=>$id,'row_version'=>$a['row_version'],'revision'=>'0','_csrf'=>identity($b)['csrf']])['status'];
     $dates=['first_on'=>'2000-03-01','current_on'=>'2025-12-09'];
     $db->exec("UPDATE portal_club_intakes SET jaf_first_on='1998-11-30' WHERE id=$id");

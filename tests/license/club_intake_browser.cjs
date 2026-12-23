@@ -20,7 +20,10 @@ async function run(engine,name,device){
     return url.origin===origin?r.continue():r.abort();
    });
    const p=await c.newPage(),prefix=`${name} ${a.role} JS${js?'有':'無'}`;
-   check(prefix+' 未認証拒否',(await c.request.get(origin+base)).status()===401);
+   // 申請内容は返さず、共通サインインに元の閲覧先だけを渡す。
+   const guest=await c.request.get(origin+base,{maxRedirects:0});
+   check(prefix+' 未認証なら申請画面を戻り先にしてサインインへ案内',
+    guest.status()===303&&guest.headers().location==='/entry/login.php?app=manage&return_key='+encodeURIComponent(base));
    await p.goto(origin+'/manage/');await p.getByLabel('メールアドレス').fill(a.email);await p.getByLabel('パスワード').fill(a.password);
    await Promise.all([p.waitForURL(origin+'/manage/'),p.getByRole('button',{name:'サインイン',exact:true}).tap()]);
    await p.locator(`a[href="${base}"]`).tap();await p.waitForURL(origin+base);

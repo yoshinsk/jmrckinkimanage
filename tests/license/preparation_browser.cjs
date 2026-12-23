@@ -21,7 +21,10 @@ async function run(engine,name,device){
     return url.origin===origin?r.continue():r.abort();
    });
    const p=await c.newPage(),prefix=name+' '+account.role;
-   for(const path of ['/manage/preparation.php','/manage/staff-roles.php'])check(prefix+' 未認証 '+path,(await c.request.get(origin+path)).status()===401);
+   check(prefix+' 未認証の運用準備は401',(await c.request.get(origin+'/manage/preparation.php')).status()===401);
+   // 承認依頼メールのリンクからは、サインインを経て役職管理へ戻る。
+   const staffGuest=await c.request.get(origin+'/manage/staff-roles.php',{maxRedirects:0});
+   check(prefix+' 未認証の役職管理はサインインへ',staffGuest.status()===303&&staffGuest.headers().location==='/entry/login.php?app=manage&return_key=%2Fmanage%2Fstaff-roles.php');
    await p.goto(origin+'/manage/');await p.getByLabel('メールアドレス').fill(account.email);await p.getByLabel('パスワード').fill(account.password);
    await Promise.all([p.waitForURL(origin+'/manage/'),p.getByRole('button',{name:'サインイン',exact:true}).tap()]);
    check(prefix+' 既存ログイン',await p.locator('.account-email').innerText()===account.email);

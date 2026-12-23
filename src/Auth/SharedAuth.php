@@ -130,10 +130,31 @@ final class SharedAuth
             'created_at' => $user['created_at'], 'updated_at' => $user['updated_at']];
     }
 
-    /** 保護経路の本人確認。HTML誘導は呼出側、JSON経路は401として処理する。 */
+    /** 通知に使う閲覧ページだけを許可する。ログインの前後で同じ条件を確認する。 */
+    public static function isMailPage(string $path): bool
+    {
+        return (bool)preg_match('~\A/manage/(?:'
+            .'club-finance\.php\?intake=[1-9][0-9]{0,9}(?:&charge=(?:annual|joining|refund-[1-9][0-9]{0,9}))?'
+            .'|club-register\.php(?:\?id=[1-9][0-9]{0,9})?'
+            .'|clubs\.php\?id=[1-9][0-9]{0,9}'
+            .'|billing\.php(?:\?invoice=[1-9][0-9]{0,9})?'
+            .'|staff-roles\.php)\z~D', $path);
+    }
+
+    /** 未認証なら通知の閲覧は共通サインインへ誘導し、ほかの操作は拒否する。 */
     public function requireIdentity(): array
     {
-        return $this->identity() ?? throw new HttpFailure(401, 'Authentication required');
+        $user = $this->identity();
+        if ($user !== null) { return $user; }
+
+        // 閲覧のGETだけを復帰対象にする。操作の再送、招待トークンの転送、JSONへのHTML応答を避ける。
+        $path = $_SERVER['REQUEST_URI'] ?? '';
+        if (($_SERVER['REQUEST_METHOD'] ?? '') === 'GET' && self::isMailPage($path)) {
+            header('Referrer-Policy: no-referrer');
+            header('Location: /entry/login.php?' . http_build_query(['app'=>'manage', 'return_key'=>$path]), true, 303);
+            exit;
+        }
+        throw new HttpFailure(401, 'Authentication required');
     }
 
     /** portalの明示権限だけを照会する。旧JMRC_ADMINや自己申告のclub_idから昇格しない。 */
@@ -217,6 +238,10 @@ final class SharedAuth
     {
         $user = $this->requireIdentity();
         if ($app !== null || $key !== null) {
+            // フォームから戻る値も再検査する。遷移先で申請者・担当者の権限を改めて照合する。
+            if ($app === 'manage' && is_string($key) && self::isMailPage($key)) {
+                return $key;
+            }
             if ($app !== 'manage' || !is_string($key) || !isset(self::RETURNS[$key])) {
                 throw new HttpFailure(400, 'Invalid return destination');
             }
