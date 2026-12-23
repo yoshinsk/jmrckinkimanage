@@ -38,7 +38,12 @@ require_once __DIR__ . '/common/header.php';
 <?php if ($mailPage): ?>
 <div class="alert alert-info" role="status">
   <strong>現在、サインインしていません。</strong><br>
-  <?=str_starts_with($key,'/manage/staff-roles.php')?'担当者のアカウント':'申請したアカウント'?>でサインインしてください。サインインすると、メールに記載されたページが開きます。
+  <?=match(true){
+      $key==='/manage/staff-roles.php'=>'担当者のアカウント',
+      str_starts_with($key,'/manage/clubs.php?'),
+      str_starts_with($key,'/manage/club-finance.php?')&&!str_contains($key,'&charge=')=>'申請したアカウントまたは承認者のアカウント',
+      default=>'申請したアカウント',
+  }?>でサインインしてください。サインインすると、メールに記載されたページが開きます。
 </div>
 <?php endif; ?>
 <?php if ($error): ?><div class="alert alert-danger" role="alert"><?=h($error)?></div><?php endif; ?>

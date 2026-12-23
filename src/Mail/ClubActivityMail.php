@@ -1,9 +1,13 @@
 <?php
 // Path: src/Mail/ClubActivityMail.php
-// 機能: クラブの手続きが確定した後に、申請者への案内と事務局控えを送り、送信結果だけを記録する。
+// 機能: クラブの手続きが確定した後に、申請者への案内・事務局控えと承認者への年度承認依頼を送り、送信結果を記録する。
 declare(strict_types=1);
 namespace Jmrc\Mail;
 
+use Jmrc\Club\ClubDuties;
+use Jmrc\Club\ClubEligibility;
+use Jmrc\Club\ClubFeePolicy;
+use Jmrc\Club\ClubIntakePolicy;
 use PDO;
 require_once __DIR__.'/PortalMailer.php';
 
@@ -71,10 +75,82 @@ final class ClubActivityMail
         return count($rows)===1 && (int)($rows[0]['invoice_id']??0)===$invoice?$rows[0]:false;
     }
 
+    /** 入金確定後の最新状態を年度承認と同じ条件で判定し、満額になった充当ごとに一度だけ依頼する。 */
+    private static function requestApproval(PDO $db,int $actor,int $id):void
+    {
+        try{
+            // 年度行で同時入金を直列化する。入金の訂正後に再び満額になれば別の充当番号になる。
+            $db->beginTransaction();
+            $q=$db->prepare("SELECT cy.year,cy.category_digit,a.applicant_user_id,t.id AS intake_id
+                FROM portal_club_years cy JOIN portal_applications a ON a.id=cy.application_id AND a.kind='club' AND a.year=cy.year
+                JOIN portal_club_categories cc ON cc.category_digit=cy.category_digit AND cc.enabled=1
+                LEFT JOIN portal_club_intakes t ON t.club_year_id=cy.id AND t.application_id=a.id AND t.review_state='linked'
+                WHERE cy.id=? AND cy.status='pending' AND a.status='submitted' FOR UPDATE");
+            $q->execute([$id]);
+            $row=$q->fetch(PDO::FETCH_ASSOC);
+            if(!$row || !(new ClubEligibility($db))->evaluate($id)['paid']){$db->rollBack();return;}
+            ClubFeePolicy::requireRegistrationCategory((int)$row['year'],$row['category_digit']);
+            ClubIntakePolicy::requireClubStarted($db,$id);
+            $q=$db->prepare("SELECT MAX(al.id) FROM portal_invoice_charge_targets ch
+                JOIN portal_allocations al ON al.invoice_line_id=ch.invoice_line_id AND al.amount_yen>0
+                JOIN portal_payments p ON p.id=al.payment_id AND p.status='confirmed' WHERE ch.club_year_id=?");
+            $q->execute([$id]);
+            $allocation=$q->fetchColumn();
+            if(!$allocation){$db->rollBack();return;}
+            $key='club:request:'.$id.':'.$allocation;
+            $q=$db->prepare("SELECT id FROM portal_audit_events WHERE entity_type='club_approval_mail' AND entity_id=? AND request_id=? LIMIT 1");
+            $q->execute([$id,$key]);
+            if($q->fetchColumn()){$db->rollBack();return;}
+            $log=$db->prepare("INSERT INTO portal_audit_events(actor_user_id,action,entity_type,entity_id,request_id,changes_redacted,occurred_at)
+                VALUES(?,?,'club_approval_mail',?,?,'{}',UTC_TIMESTAMP(6))");
+            $log->execute([$actor,'STARTED',$id,$key]);
+            $db->commit();
+
+            // 申請者本人は自己承認不可。兼務や権限の重複があっても、同じアドレスには個別に1通だけ送る。
+            $recipients=[];
+            $address=$db->prepare('SELECT email FROM users WHERE id=?');
+            foreach((new ClubDuties($db))->actors('approve') as $user){
+                if($user===(int)$row['applicant_user_id']){continue;}
+                $address->execute([$user]);
+                $email=trim((string)$address->fetchColumn());
+                $recipients[strtolower($email)]=$email;
+            }
+            $intake=(int)$row['intake_id'];
+            $number=$intake?'申請番号 '.$intake:'年度登録番号 '.$id;
+            $url=PortalMailer::ORIGIN.($intake?'/manage/club-finance.php?intake='.$intake:'/manage/clubs.php?id='.$id);
+            $title='【承認依頼】JMRC近畿 クラブ登録の年度承認（'.$row['year'].'年度・'.$number.'）';
+            $button=$intake?'年度登録を承認する':'入金確認済みの年度登録を承認';
+            $body="クラブ会費の入金確認が完了しました。\n{$row['year']}年度　{$number}\n\n"
+                ."承認者のアカウントでサインインし、申請内容と入金額をご確認ください。\n"
+                .($intake?"画面下の「年度登録の承認」で確認欄にチェックを入れてください。\n":'')
+                ."問題がなければ「{$button}」を押してください。\n{$url}\n\n"
+                ."すでに別の担当者が承認した場合は、操作は不要です。";
+            $sent=0;
+            foreach($recipients as $email){
+                try{self::$mailer->send($email,$title,$body);$sent++;}catch(\Throwable){}
+            }
+            $result=match(true){
+                !$recipients=>'NO_RECIPIENT',
+                !$sent=>'FAILED',
+                $sent<count($recipients)=>'PARTIAL',
+                default=>'ACCEPTED',
+            };
+            $log->execute([$actor,$result,$id,$key]);
+        }catch(\Throwable){
+            // 入金はすでに確定している。通知失敗で入金をやり直させたり、申請者への案内を止めたりしない。
+            try{if($db->inTransaction()){$db->rollBack();}}catch(\Throwable){}
+            error_log('Club approval mail incomplete: '.$id);
+        }
+    }
+
     /** 送信は各サービスの新規確定分に限る。版・請求・入金ごとに送信開始を残し、失敗や応答不明でも自動再送しない。 */
     public static function send(PDO $db,int $actor,string $event,string $type,int $id,int $sequence,int $invoice=0):void
     {
         if(!self::$mailer || $db->inTransaction()){return;}
+        if($type==='year'&&in_array($event,['payment','allocation'],true)){
+            self::requestApproval($db,$actor,$id);
+            if($event==='allocation'){return;}
+        }
         try{
             $entity='club_mail_'.$type;
             $key='club:'.$event.':'.$id.':'.$sequence;
@@ -118,6 +194,7 @@ final class ClubActivityMail
         if($type==='intake'){
             $sql.=" OR (entity_type='club_intake' AND action IN ('CLUB_RETURN_MAIL_SENT','CLUB_RETURN_MAIL_BOTH','CLUB_RETURN_MAIL_FAILED'))";
         }
+        if($type==='year'){$sql.=" OR entity_type='club_approval_mail'";}
         $q=$db->prepare($sql.') ORDER BY id DESC');
         $q->execute([$id,'club_mail_'.$type,'club_resend_'.$type]);
         $groups=[];
@@ -142,6 +219,18 @@ final class ClubActivityMail
                 continue;
             }
             if(isset($g['summary'])){continue;}
+            // 担当者宛ての依頼を申請者への再送候補にしない。
+            if($r['entity_type']==='club_approval_mail'){
+                $status=match($action){
+                    'ACCEPTED'=>'送信受付',
+                    'PARTIAL'=>'一部の送信が未確認です。配送記録を確認してください',
+                    'NO_RECIPIENT'=>'送信できる承認者がいません。担当者の権限を確認してください',
+                    'FAILED'=>'送信未確認。配送記録を確認してください',
+                    default=>'送信結果を確認中',
+                };
+                $g+=['summary'=>$when.'　承認者への年度承認依頼　'.$status,'time'=>$when,'available'=>false,'key'=>$key];
+                continue;
+            }
             $returned=$r['entity_type']==='club_intake';
             $label=$returned?'差し戻し':(self::LABELS[explode(':',$key)[1]??'']??'通知');
             $status=match($action){

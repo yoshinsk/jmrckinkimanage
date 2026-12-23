@@ -98,6 +98,12 @@ declare(strict_types=1);
     check('代表者本人の自己入金確認を拒否',$post($clubUser,$id,'confirm',$data)['status']===403);
     check('銀行明細の未来日を拒否',$post($office,$id,'confirm',array_replace($data,['received_on'=>'2099-01-01']))['status']===422);
     $res=$post($finance,$id,'confirm',$data);$r=json_decode($res['body'],true);check('財務が実入金日で不足入金を記録',$res['status']===200&&(int)$r['invoice']['balance_yen']===25000&&!$r['eligibility']['ready']);
+    // 架空の受信箱から、この申請に対する年度承認の依頼だけを抽出する。
+    $approvalMails=static function()use($id):array{
+        $rows=array_map(static fn($line)=>json_decode($line,true),file('/tmp/lab-club-notices',FILE_IGNORE_NEW_LINES));
+        return array_values(array_filter($rows,static fn($m)=>str_starts_with($m[1],'【承認依頼】')&&str_contains($m[1],"申請番号 $id）")));
+    };
+    check('一部入金では年度承認を依頼しない',!$approvalMails());
     check('N66 初回の通帳確認日を記録',$r['payments'][0]['passbook_on']===$day);
     $details=$office->request($path.'?intake='.$id)['body'];
     $confirmed=(new DateTimeImmutable($r['payments'][0]['confirmed_at'],new DateTimeZone('UTC')))->setTimezone(new DateTimeZone('Asia/Tokyo'))->format('Y/m/d H:i');
@@ -114,8 +120,31 @@ declare(strict_types=1);
     check('N66 日付の訂正は確認操作日時と金額を維持',$edited['status']===200&&$paid['passbook_on']===$day&&$paid['confirmed_at']===$r['payments'][0]['confirmed_at']&&(int)$paid['amount_yen']===5000);
     $history=$office->request($path.'?intake='.$id)['body'];
     check('N66 変更前後・担当者・再送拒否',str_contains($history,$day.' → '.$changed)&&str_contains($history,'担当者ID 7')&&$post($office,$id,'correct_dates',$correction)['status']===409);
-    $res=$post($office,$id,'confirm',['amount'=>'27000','reference'=>'C5-SECOND','operation'=>bin2hex(random_bytes(24)),'received_on'=>$day]);$r=json_decode($res['body'],true);
+    $finalPayment=['amount'=>'27000','reference'=>'C5-SECOND','operation'=>bin2hex(random_bytes(24)),'received_on'=>$day];
+    $res=$post($office,$id,'confirm',$finalPayment);$r=json_decode($res['body'],true);
     check('事務局も入金確認でき過入金は未充当で保持',$res['status']===200&&(int)$r['invoice']['balance_yen']===0&&$r['payments'][1]['unallocated_yen']===2000&&!$r['eligibility']['ready']);
+    $requests=$approvalMails();
+    $eligible=(new \Jmrc\Club\ClubDuties($db))->actors('approve');
+    $expected=[];
+    foreach(array_diff($eligible,[2]) as $uid){$expected[]=$db->query("SELECT email FROM users WHERE id=$uid")->fetchColumn();}
+    check('満額で有効な承認者だけに個別送信し事務局控えは作らない',$expected&&array_column($requests,0)===array_values(array_unique($expected)));
+    $approvalLink=$path.'?intake='.$id;
+    check('承認依頼には本人情報や口座を載せず、年度と番号と承認画面を案内',
+        str_contains($requests[0][2],"2027年度　申請番号 $id")&&str_contains($requests[0][2],'https://jmrc-kinki.com'.$approvalLink)
+        &&str_contains($requests[0][2],'年度登録を承認する')&&!str_contains($requests[0][2],'架空')&&!str_contains($requests[0][2],'口座'));
+    $recipient=new Browser();
+    $landing=$recipient->request($approvalLink);
+    check('未認証の承認者を担当画面に戻し、リンクを開くだけでは承認しない',
+        $landing['status']===303&&str_contains($recipient->request($landing['location'])['body'],'承認者のアカウント')
+        &&$recipient->login(7,['app'=>'manage','return_key'=>$approvalLink])['location']===$approvalLink
+        &&str_contains($recipient->request($approvalLink)['body'],'年度登録を承認する')&&$ops->read(7,$id)['stage']==='approval');
+    check('同じ入金の再実行は承認依頼を増やさない',$post($office,$id,'confirm',$finalPayment)['status']===200&&$approvalMails()===$requests);
+    $year=(int)$r['intake']['club_year_id'];
+    $event=(int)$db->query("SELECT id FROM portal_audit_events WHERE entity_id=$year AND entity_type='club_approval_mail' AND action='ACCEPTED'")->fetchColumn();
+    check('年度承認依頼の履歴は担当者だけが参照し申請者宛てには再送できない',$event>0
+        &&str_contains($office->request($approvalLink)['body'],'承認者への年度承認依頼　送信受付')
+        &&!str_contains($clubUser->request($approvalLink)['body'],'承認者への年度承認依頼')
+        &&$office->request('/manage/club-mail-resend.php',['action'=>'preview','type'=>'year','intake'=>$id,'latest'=>$event,'_csrf'=>identity($office)['csrf']])['status']===409);
     check('財務単独・本人は年度承認不可',$post($finance,$id,'approve',['checked'=>'1'])['status']===403&&$post($clubUser,$id,'approve',['checked'=>'1'])['status']===403);
     $res=$post($office,$id,'approve',['checked'=>'1']);$r=json_decode($res['body'],true);check('満額確認と承認で先行登録済み・個人正本は維持',$res['status']===200&&$r['eligibility']['ready']&&!$r['eligibility']['active']&&$r['intake']['source_mode']==='shadow');
     // 請求・複数の入金・年度承認は別々の履歴から元の申請を復元する。
@@ -137,6 +166,7 @@ declare(strict_types=1);
     check('別請求の充当をこの画面から訂正しない',$post($office,$id,'reverse',['allocation'=>$badAllocation,'operation'=>bin2hex(random_bytes(24)),'reason'=>'架空'])['status']===409);
     $res=$post($finance,$id,'reverse',['allocation'=>$first,'operation'=>bin2hex(random_bytes(24)),'reason'=>'銀行照合の訂正']);$r=json_decode($res['body'],true);check('財務の入金訂正で先行登録済みを取り消す',$res['status']===200&&!$r['eligibility']['ready']&&(int)$r['invoice']['balance_yen']===5000);
     $res=$post($office,$id,'reallocate',['payment'=>$payment,'amount'=>'5000','operation'=>bin2hex(random_bytes(24))]);check('同じ請求への再充当で再判定',$res['status']===200&&json_decode($res['body'],true)['eligibility']['ready']);
+    check('年度承認後の入金訂正と再充当では再び承認依頼を送らない',$approvalMails()===$requests);
     $db->exec("UPDATE portal_club_years SET status='returned' WHERE id=".(int)$a['club_year_id']);
     check('差し戻し状態を入金待ちと区別し承認で変更しない',$ops->read(2,$id)['stage']==='inactive'&&$post($office,$id,'approve',['checked'=>'1'])['status']===409);
     $db->exec("UPDATE portal_club_years SET status='approved' WHERE id=".(int)$a['club_year_id']);

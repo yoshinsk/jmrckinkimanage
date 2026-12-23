@@ -273,7 +273,7 @@ final class BillingService
     /** 既存の再充当と分割で、ロック順・残額検証・監査を共有する。入金自体は増やさない。 */
     private function allocateRemainder(int $actor,int $invoice,int $payment,int $amount,string $operation,bool $split):array
     {
-        return $this->tx(function () use ($actor,$invoice,$payment,$amount,$operation,$split): array {
+        return $this->tx(function (?array &$notice) use ($actor,$invoice,$payment,$amount,$operation,$split): array {
             $ch=$this->lockInvoice($invoice);$this->actor($actor);$this->permission($actor,'billing.correct');$this->clubRecorder($actor,$ch,'billing.correct');$this->key($operation);
             $p=$this->one("SELECT * FROM portal_payments WHERE id=? AND status='confirmed' FOR UPDATE",[$payment]);
             $i=$this->invoice($invoice);
@@ -297,6 +297,8 @@ final class BillingService
             if ($amount<=0 || $amount>(int)$p['amount_yen']-(int)$used['amount']-($split?(int)$reserved['amount']:0) || $amount>$i['balance_yen'] || !in_array($i['status'],['issued','finalized'],true)) { throw new HttpFailure(422,'未充当残と請求残額の範囲で指定してください'); }
             $this->run('INSERT INTO portal_allocations(payment_id,invoice_line_id,amount_yen,operation_key,created_by) VALUES (?,?,?,?,?)',[$payment,$ch['invoice_line_id'],$amount,$operation,$actor]);
             $this->synchronize($ch['membership_id']===null?null:(int)$ch['membership_id'],$invoice);$this->record($actor,$split?'PAYMENT_SPLIT':'PAYMENT_REALLOCATED',$ch,$operation);
+            // 分割・再充当で満額になる場合も承認待ちを確認する。元の入金メールは再送しない。
+            if($ch['club_year_id']!==null){$notice=[$actor,'allocation','year',(int)$ch['club_year_id'],$payment,$invoice];}
             return $this->invoice($invoice);
         });
     }
