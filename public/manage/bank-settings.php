@@ -46,7 +46,7 @@ jmrc_office_header('入金先・決済URLの設定');
 <strong><?=$e($a['display_name'])?></strong>
 <small><?=$e(($a['year']??'全年度').' / '.($a['enabled']?'有効':'無効').' / 決済URL'.($a['has_payment_url']?'登録済み':'未登録'))?></small></a></li><?php endforeach;?>
 </ul><?php endif;endforeach;?>
-<p>Temporaryの会費（500円）には、2,000円の決済ページを表示しません。</p>
+<p>Temporaryの会費（500円）には、2,000円の決済ページを表示しません。<?php if((jmrc_auth_config()['temporary_payment_enabled']??false)!==true): ?>支払方法は未定です。振込や現金での支払いを案内せず、決定をお待ちください。<?php endif; ?></p>
 </section>
 <?php endif;?>
 <nav class="office-actions" aria-label="設定の新規登録"><a class="office-button secondary" href="bank-settings.php">口座の新規登録</a><a class="office-button secondary" href="?new=source">取込元の新規登録</a></nav>

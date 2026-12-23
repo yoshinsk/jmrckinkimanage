@@ -125,8 +125,19 @@ check('事務局の所属承認',billPost($finance,'approve',$futureId)['status'
 check('将来年度は承認入金済みでも開始前は無効',billState($finance,$fid)['eligibility']['ready'] && !billState($finance,$fid)['eligibility']['active']);
 // Temporaryは既存主催承認済みの申請を利用し、開催日の半開区間だけ有効。
 $temp=(int)$db->query("SELECT m.id FROM portal_memberships m JOIN portal_applications a ON a.id=m.application_id WHERE m.member_type='temporary' AND m.user_id=3 AND a.status='approved' LIMIT 1")->fetchColumn();
+// N74。Generalが開いていても、別途許可されていないTemporaryでは事務局も請求できない。
+$heldBilling=new \Jmrc\Billing\BillingService($db);
+$invoiceCount=(int)$db->query('SELECT COUNT(*) FROM portal_invoices')->fetchColumn();
+foreach([3,7] as $actor){
+    $blocked=false;
+    try{$heldBilling->issue($actor,$temp);}catch(\Jmrc\Auth\HttpFailure $e){$blocked=$e->status===409&&str_contains($e->getMessage(),'支払方法は未定');}
+    check('N74 本人・事務局の新規請求を保留 '.$actor,$blocked&&(int)$db->query('SELECT COUNT(*) FROM portal_invoices')->fetchColumn()===$invoiceCount);
+}
 $ti=json_decode(billPost($finance,'issue',$temp)['body'],true);$tid=(int)$ti['id'];
 check('Temporaryイベント会費500円',(int)$ti['amount_yen']===500);
+$held=$heldBilling->issue(3,$temp);
+check('N74 既存請求を再発行せず金額と履歴を維持',(int)$held['id']===$tid&&$held['payment_held']&&(int)$held['amount_yen']===500&&!$ti['payment_held']);
+check('N74 振込案内を非表示',$heldBilling->readInvoiceForTransfer(3,$tid,jmrc_auth_config())===null);
 check('Temporary満額入金',billPost($finance,'confirm',$tid,['amount'=>500,'reference'=>'TEMP'])['status']===200);
 $ts=billState($finance,$tid)['eligibility'];
 check('将来Temporaryは開始前に無効',!$ts['active'] && $ts['ready']);

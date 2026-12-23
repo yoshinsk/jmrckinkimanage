@@ -3,7 +3,10 @@
 // 機能: 本人の会費請求と会計担当の入金確認・訂正、所属承認をCSRF保護付きで提供する。
 declare(strict_types=1);
 require_once __DIR__.'/_bootstrap.php';
-$user=jmrc_auth()->requireIdentity();$db=jmrc_db();$service=new \Jmrc\Billing\BillingService($db);
+$user=jmrc_auth()->requireIdentity();$db=jmrc_db();
+// N74。URLやフォームの値では支払いを開始できない。
+$temporaryPayment=(jmrc_auth_config()['temporary_payment_enabled']??false)===true;
+$service=new \Jmrc\Billing\BillingService($db,$temporaryPayment);
 $json=($_GET['format']??'')==='json';$result=null;
 // 全年度が保留中なら、直POSTによる入金・承認・訂正も受け付けない。閲覧権限は既存サービスで確認する。
 $portalReady=(bool)$db->query("SELECT EXISTS(SELECT 1 FROM portal_years WHERE source_mode='portal')")->fetchColumn();
@@ -64,10 +67,12 @@ jmrc_office_header('会費・入金状況','会費・入金');
 <?php if(isset($result['eligibility'])): ?><section aria-labelledby="eligibility-heading"><h3 id="eligibility-heading">入金・承認・資格</h3><dl class="office-definition"><dt>入金</dt><dd data-state="paid"><?=$result['eligibility']['paid']?'確認済み':'未完了'?></dd><dt>個人の承認</dt><dd data-state="approved"><?=$result['eligibility']['approved']?'承認済み':'未完了'?></dd><dt>資格</dt><dd data-state="active"><?=$result['eligibility']['active']?'有効':'現在は無効'?></dd></dl></section><?php endif; ?></div>
 <?php
 // 支払済み・取り消し・切替前は、振込や決済の操作を促さない。
-$payable=$portalReady && $result['status']==='issued' && (int)$result['balance_yen']>0;
+$payable=$portalReady && !$result['payment_held'] && $result['status']==='issued' && (int)$result['balance_yen']>0;
 if(!empty($result['membership_id'])):
     $payable=$payable && (int)$result['payer_user_id']===(int)$user['id'] && (bool)array_filter($members,static fn($m)=>$m['can_issue'] && (int)$m['id']===(int)$result['membership_id']);
-    if($payable):
+    if($result['payment_held'] && $result['status']==='issued' && (int)$result['balance_yen']>0): ?>
+<p class="office-readonly">Temporaryの支払方法は未定です。振り込まずに、事務局からの案内をお待ちください。</p>
+<?php elseif($payable):
         $guide=$service->readInvoiceForTransfer($user['id'],(int)$result['id'],jmrc_auth_config()); ?>
 <h3>請求発行時の振込先</h3>
 <?php if($guide!==null):?><p class="office-readonly"><?=nl2br($e($guide))?></p>
@@ -80,7 +85,9 @@ if(!empty($result['membership_id'])):
 </section><?php endif; ?>
 <section class="office-panel" aria-labelledby="fees-heading"><h2 id="fees-heading">申請した会員の会費</h2>
 <?php if(!$members): ?><p>対象となる個人会員の申請はまだありません。</p><?php else: ?><ul class="office-records"><?php foreach($members as $m): ?><li><h3><?=$e($m['year'].'年度 '.($typeLabels[$m['member_type']]??$m['member_type']))?></h3><p class="office-meta">申請番号 #<?=$e($m['id'])?></p>
-<?php if($m['can_issue']): ?><form method="post" action="/manage/billing.php" class="office-form" aria-label="申請番号 <?=$e($m['id'])?> の請求"><input type="hidden" name="_csrf" value="<?=$e(jmrc_auth()->csrfToken())?>"><input type="hidden" name="action" value="issue"><input type="hidden" name="id" value="<?=$e($m['id'])?>"><div class="office-submit"><button class="office-button" type="submit">請求を表示・発行</button></div></form><?php endif; ?>
+<?php if($m['member_type']==='temporary'&&!$temporaryPayment): ?>
+<p class="office-readonly">Temporaryの支払方法は未定です。新しい請求は発行できません。</p>
+<?php elseif($m['can_issue']): ?><form method="post" action="/manage/billing.php" class="office-form" aria-label="申請番号 <?=$e($m['id'])?> の請求"><input type="hidden" name="_csrf" value="<?=$e(jmrc_auth()->csrfToken())?>"><input type="hidden" name="action" value="issue"><input type="hidden" name="id" value="<?=$e($m['id'])?>"><div class="office-submit"><button class="office-button" type="submit">請求を表示・発行</button></div></form><?php endif; ?>
 </li><?php endforeach; ?></ul><?php endif; ?></section>
 <section id="invoices" class="office-panel" aria-labelledby="invoices-heading"><h2 id="invoices-heading">発行済みの請求</h2><p class="office-help">直近100件を表示します。</p>
 <?php if(!$invoices): ?><p>発行済みの請求はありません。</p><?php else: ?><ul class="office-list"><?php foreach($invoices as $i): ?><li><a href="?invoice=<?=$e($i['id'])?>"><strong><?=$e($i['invoice_no'])?></strong><small><?=$e($i['year'].'年度 '.($typeLabels[$i['member_type']]??$i['member_type']).' / 請求ID #'.$i['id'])?></small></a></li><?php endforeach; ?></ul><?php endif; ?></section>

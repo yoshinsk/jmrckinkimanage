@@ -16,7 +16,8 @@ final class BillingService
     // N63。既存の共通ビューを変更せず、返金後の不足分にも同じ入金確認・逆仕訳を適用する。
     private const CHARGES='(SELECT invoice_id,invoice_line_id,amount_yen,membership_id,club_year_id FROM portal_invoice_charge_targets
         UNION ALL SELECT invoice_id,invoice_line_id,amount_yen,NULL,club_year_id FROM portal_refund_shortfalls WHERE invoice_id IS NOT NULL)';
-    public function __construct(private readonly PDO $db) {}
+    // N74。個人会員の受付開始だけではTemporaryの支払いを案内しない。設定がなければ保留する。
+    public function __construct(private readonly PDO $db,private readonly bool $temporaryPaymentEnabled=false) {}
 
     /** 年度クラブごとに一件だけ発行。金額は年度・区分のマスターから取得し、仮の金額を採用しない。 */
     public function issueClub(int $actor,int $clubYear): array
@@ -113,6 +114,9 @@ final class BillingService
                 AND member_self_open_at<=UTC_TIMESTAMP(6) AND UTC_TIMESTAMP(6)<valid_until FOR UPDATE",[$m['year']]);
             if (!$year) { throw new HttpFailure(409,'この年度の会費は受付対象外です'); }
             if ($m['member_type']==='temporary') {
+                if(!$this->temporaryPaymentEnabled){
+                    throw new HttpFailure(409,'Temporaryの支払方法は未定です。請求は発行していません。');
+                }
                 $event=$this->one("SELECT participation_date FROM portal_events WHERE id=? AND status='published' FOR UPDATE",[$m['event_id']]);
                 $today=(new \DateTimeImmutable('now',new \DateTimeZone('Asia/Tokyo')))->format('Y-m-d');
                 if (!$event || $event['participation_date']!==$m['participation_date'] || $event['participation_date']<$today) { throw new HttpFailure(409,'終了・中止・変更されたイベントの請求はできません'); }
@@ -224,7 +228,7 @@ final class BillingService
     {
         // 必ず請求の閲覧権限を再確認。個人請求の残額があるときだけ発行時の原文を表示する。
         $item=$this->read($actor,$invoice);
-        if((int)$item['payer_user_id']!==$actor||!$item['membership_id']||$item['status']!=='issued'||!$item['balance_yen']){return null;}
+        if($item['payment_held']||(int)$item['payer_user_id']!==$actor||!$item['membership_id']||$item['status']!=='issued'||!$item['balance_yen']){return null;}
         $bank=$this->one("SELECT account_id,account_snapshot_cipher FROM portal_invoices WHERE id=? AND status='issued'",[$invoice]);
         if(!$bank){return null;}
         $text=self::transferDetails((int)$bank['account_id'],$bank['account_snapshot_cipher'],$config);
@@ -314,11 +318,15 @@ final class BillingService
     private function charge(int $id): array|false { return $this->one('SELECT * FROM portal_membership_charges WHERE membership_id=?',[$id]); }
     private function invoice(int $id): array
     {
-        $row=$this->one("SELECT i.*,ch.membership_id,ch.club_year_id,ch.invoice_line_id,ch.amount_yen,
+        $row=$this->one("SELECT i.*,ch.membership_id,ch.club_year_id,ch.invoice_line_id,ch.amount_yen,m.member_type,
             COALESCE((SELECT SUM(al.amount_yen) FROM portal_allocations al JOIN portal_payments p ON p.id=al.payment_id
                 WHERE al.invoice_line_id=ch.invoice_line_id AND p.status='confirmed'),0) AS paid_yen
-            FROM portal_invoices i JOIN ".self::CHARGES." ch ON ch.invoice_id=i.id WHERE i.id=?",[$id]);
+            FROM portal_invoices i JOIN ".self::CHARGES." ch ON ch.invoice_id=i.id LEFT JOIN portal_memberships m ON m.id=ch.membership_id WHERE i.id=?",[$id]);
         if (!$row) { throw new HttpFailure(404,'会費請求がありません'); }
+        // 発行済みの明細と入金履歴は保持し、保留中はHTML・JSONのどちらにも決済先を出さない。
+        $row['payment_held']=$row['member_type']==='temporary'&&!$this->temporaryPaymentEnabled;
+        unset($row['member_type']);
+        if($row['payment_held']){$row['payment_url_snapshot']=null;}
         // N32: 用途別に発行時保存したURLを返す。現在の口座URLで過去請求を補完しない。
         if($row['payment_url_snapshot']!==null&&!$this->validPaymentUrl($row['payment_url_snapshot'])){$row['payment_url_snapshot']=null;}
         $row['balance_yen']=max(0,(int)$row['amount_yen']-(int)$row['paid_yen']);

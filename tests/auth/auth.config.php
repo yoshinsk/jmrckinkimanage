@@ -2,6 +2,7 @@
 // Path: tests/auth/auth.config.php
 // 機能: network=internalの隔離コンテナ専用設定。実在アカウントの資格情報ではない。
 return [
+    'temporary_payment_enabled'=>true, // 架空の500円請求・主催承認を試す隔離環境専用。
     'temporary_intake_enabled'=>true, // 架空データの既存Temporary処理だけを検証。本番未設定は停止。
     'club_return_mail_enabled'=>true,
     'club_activity_mail_enabled'=>true,

@@ -1,0 +1,71 @@
+{
+  "date_jst": "2026-12-23",
+  "profile": "temporary-hold-20261223",
+  "backup": "temporary-hold-20261223-20261223T000924Z",
+  "files": {
+    "src/Billing/BillingService.php": {
+      "old_sha256": "022700b1a533d4d88bf1346fe003b1f8fc33ae648258e354e74b6b1a61310288",
+      "new_sha256": "de85968177d33b860591a9055b5f7c0313938d23c6ff834faab510f3030fede4"
+    },
+    "public/manage/billing.php": {
+      "old_sha256": "265c16458ccacea0b611be0e72c0657dfbba54df0a9fdc9d5e02a7a8b32af738",
+      "new_sha256": "1847a331f042f9f9abcf7944563f9733ee40fcc249339d77639f5bfa31d136d7"
+    },
+    "public/manage/bank-settings.php": {
+      "old_sha256": "c9caca9955d02ac3d9bcc05cd6b4f00f50f97b7e131c21db1d203f37d7d4e7f3",
+      "new_sha256": "3832271e86103b0b0db9caf5cd1f1a17049eb964c7769e95fb25e2dad423fbeb"
+    }
+  },
+  "script_sha256": "5ffe1812053db33d8f2181fef2acc57f63140b20d5fb318a63d00591bebb30b8",
+  "status": "PASS",
+  "protected_files": 719,
+  "protected_tables": 99,
+  "existing_data_unchanged": true,
+  "entry_head": "8262e3290dbf544b14561693f9cb0e5ecb2649ad",
+  "entry_worktree_preserved": true,
+  "isolation": {
+    "http": 2340,
+    "staff_mobile": 72,
+    "club_browser": 220,
+    "domain_http": 39,
+    "domain_browser": 14,
+    "restore_tables": 79,
+    "temporary_held_browser": [
+      "Chromium 1280",
+      "WebKit 375"
+    ]
+  },
+  "production": {
+    "intake": {
+      "new": true,
+      "rejoin": true,
+      "renewal": true,
+      "transfer_guide_ready": true,
+      "payment_link_count": 0,
+      "missing": [],
+      "fee_ok": true,
+      "quote_checks": 39,
+      "old_entry_redirect": [
+        302,
+        "https://jmrc-kinki.com/entry/"
+      ],
+      "entry_final": [
+        200,
+        "https://jmrc-kinki.com/entry/login.php"
+      ],
+      "manage_redirect": [
+        302,
+        "https://jmrc-kinki.com/manage/"
+      ],
+      "manage_final": [
+        200,
+        "https://jmrc-kinki.com/entry/login.php"
+      ]
+    },
+    "schema_count": 103,
+    "schema_unchanged": true,
+    "event_state_unchanged": true,
+    "temporary_payment_enabled": false,
+    "source_mode_2027": "shadow"
+  }
+}
