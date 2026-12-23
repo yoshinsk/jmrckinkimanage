@@ -2,6 +2,10 @@
 
 オンラインエントリーのアカウントで、JMRC近畿ポータルにサインインできます。クラブの新規登録・再加入・年度更新は受付中です。
 
+## クラブの申請日を確認する（2026年12月23日）
+
+[事務局の申請一覧](https://jmrc-kinki.com/manage/club-register.php?all=1#club-list-title)と[自分の申請一覧](https://jmrc-kinki.com/manage/club-register.php#club-list-title)で、申請番号の下に初回の申請日を日本時間で表示します。訂正して再申請した場合も、最初の日付を確認できます。[検証と復元手順](Documents/phase2/20261223_クラブ申請一覧の初回申請日.md)
+
 ## Temporaryの会費は支払方法が決まるまで請求しません（2026年12月23日）
 
 Temporaryの会費は1イベント500円です。[N74の回答](https://docs.google.com/spreadsheets/d/1z0WuTupTRBSXgzMNBRjosTNgOi13HyVPYtn1knIsato/edit#gid=202611261&range=F92)では、1月20日の運営委員会で手数料や会場での現金払いを含めて検討する予定です。支払方法が決まるまで、振込や決済ページでの支払いを案内しないでください。

@@ -74,6 +74,14 @@ use Jmrc\Input\TextInput as TextInput;
     $response=$post($owner,$form);check('shadowでもクラブ申請を提出できる',$response['status']===200);
     $r=json_decode($response['body'],true,512,JSON_THROW_ON_ERROR);$id=(int)$r['id'];
     check('事前照合なしで正式入力を保存',$r['review_state']==='submitted'&&$r['club_year_id']===null&&$r['data']['club_name']==='架空ABC Ⅲ'&&$r['data']['club_short']==='ABCⅢ'&&$r['data']['company']===''&&$r['data']['contact_email']==='club@example.invalid');
+    // 架空の申請だけで未記録・日本の年越し・再提出を試す。作成日時や更新日時で代用しない。
+    $stamp=$db->prepare('UPDATE portal_applications SET submitted_at=? WHERE id=?');
+    $stamp->execute([null,$r['application_id']]);
+    check('申請日が未記録のときに当日を表示しない',str_contains($office->request($path.'?all=1')['body'],'申請日 記録なし'));
+    $stamp->execute(['2026-12-31 14:59:59.999999',$r['application_id']]);
+    check('自分の一覧に日本時間の初回申請日を表示',str_contains($owner->request($path)['body'],'申請日 <time datetime="2026-12-31">2026/12/31</time>'));
+    $stamp->execute(['2026-12-31 15:00:00.000000',$r['application_id']]);
+    check('担当者の絞り込み一覧では日本の午前0時に日付が変わる',str_contains($office->request($path.'?all=1&list_year=2027&list_state=submitted')['body'],'申請日 <time datetime="2027-01-01">2027/01/01</time>'));
     $filtered=$owner->request($path.'?format=json&list_year=2027&list_state=submitted');$found=json_decode($filtered['body'],true)['applications'];
     check('本人の年度と確認状況で絞り込む',$filtered['status']===200&&in_array($id,array_map(static fn($x)=>(int)$x['id'],$found),true)&&count(array_filter($found,static fn($x)=>(int)$x['applicant_user_id']!==1||$x['review_state']!=='submitted'||(int)$x['year']!==2027))===0);
     check('別年度の申請を混在させない',json_decode($owner->request($path.'?format=json&list_year=2028')['body'],true)['applications']===[]);
@@ -159,6 +167,7 @@ use Jmrc\Input\TextInput as TextInput;
         $t=$take($perform($office,$preview));
         check($kind.' は元の履歴を選んで再送できる',$t!==''&&$perform($office,['ticket'=>$t]+$send)['status']===303);
     }
+    check('訂正再申請でも初回申請日を維持',$r['submitted_date']==='2027-01-01'&&str_contains($office->request($path.'?all=1')['body'],'申請日 <time datetime="2027-01-01">2027/01/01</time>'));
     check('訂正再申請にも本人と控えを各一通',$pair('訂正再申請'));
     check('訂正して再申請し差し戻し理由を履歴へ保存',$again['status']===200&&$r['review_state']==='submitted'&&!isset($r['data']['return_reason'])&&(int)$db->query('SELECT COUNT(*) FROM portal_club_intake_revisions WHERE intake_id='.$id)->fetchColumn()===3);
     check('申請JAF番号と別の番号で接続しない',$post($office,['action'=>'link','id'=>$id,'row_version'=>$r['row_version'],'fixed_code'=>'12345','checked'=>'1'])['status']===409);

@@ -40,7 +40,8 @@ final class ClubIntakeService
     /** 本人・事務局が対象申請を読む。入力したクラブ名やIDだけで他クラブへの権限を付与しない。 */
     public function read(int $actor,int $id):array
     {
-        $this->actor($actor);$r=$this->one('SELECT i.*,a.status AS application_status,a.decided_at,a.decided_by,a.reason FROM portal_club_intakes i JOIN portal_applications a ON a.id=i.application_id WHERE i.id=?',[$id])?:throw new HttpFailure(404,'クラブ申請がありません');
+        // 初回の提出日時を日本の日付に変換する。訂正・照合時の更新日時は使わない。
+        $this->actor($actor);$r=$this->one('SELECT i.*,DATE(a.submitted_at + INTERVAL 9 HOUR) AS submitted_date,a.status AS application_status,a.decided_at,a.decided_by,a.reason FROM portal_club_intakes i JOIN portal_applications a ON a.id=i.application_id WHERE i.id=?',[$id])?:throw new HttpFailure(404,'クラブ申請がありません');
         if((int)$r['applicant_user_id']!==$actor){(new ClubDuties($this->db))->requireDuty($actor,'read');}
         // 元の照合状態を履歴として残し、親申請の取消を優先する。担当者IDと残す申請番号は事務局だけに返す。
         if($r['application_status']==='cancelled'){
