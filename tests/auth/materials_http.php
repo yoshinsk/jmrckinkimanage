@@ -20,7 +20,21 @@ $bud=AC::budget(['club_fee'=>'0']);$r=AC::report($ledger,$bud,$year,$year.'-01-0
 check('未設定と0円を区別しゼロ除算しない',$r['items']['club_fee']['rate']===null&&$r['items']['club_fee']['budget']===0&&$r['items']['member_fee']['budget']===null);
 check('会費連携の再実行で二重計上しない',AC::synchronize(AC::synchronize($ledger,$state['fees']),$state['fees'])===AC::synchronize($ledger,$state['fees'])&&count(AC::synchronize($ledger,$state['fees']))===3);
 $fees=$state['fees'];$fees[0]['amount']=1500;$new=AC::synchronize($ledger,$fees);
-check('個人会費の訂正でも手入力のクラブ費と支出を保持',count($new)===3&&$new[0]['item']==='club_fee'&&$new[1]===$manual&&$new[2]['amount']===1500);
+check('個人会費の訂正でも連携したクラブ費と手入力の支出を保持',count($new)===3&&$new[0]===$manual&&$new[1]['amount']===1500&&$new[2]['item']==='club_fee');
+check('N33 個人・クラブの両方を入金番号で連携',array_column($state['ledger'],'receipt_id')===['DEMO-MEMBER-1','DEMO-CLUB-1']);
+$old=$state;
+$old['fees']=[$fees[0]];
+$old['ledger'][1]=AC::entry(['item'=>'club_fee','amount'=>30000,'date'=>$month.'-10','memo'=>'旧明細'],'before','manual:DEMO-CLUB-1');
+$old=MR::upgrade($old);
+$linked=AC::synchronize($old['ledger'],$old['fees']);
+check('N33 手入力済みの同一入金は明細を維持し1件だけ計上',count($linked)===2&&$linked[0]['memo']==='旧明細'&&$linked[0]['receipt_id']==='DEMO-CLUB-1'&&MR::upgrade($old)===$old);
+foreach([['amount'=>500],['date'=>$month.'-09'],['item'=>'member_fee'],['status'=>'cancelled']] as $change){
+    $reject('N33 手入力との不一致を保留 '.key($change),fn()=>AC::synchronize($linked,[array_replace($fees[1],$change)]),409);
+}
+$unknown=array_replace($linked[0],['receipt_id'=>'']);
+$reject('N33 番号のない同日同額は推測で結び付けない',fn()=>AC::synchronize([$unknown],$fees),409);
+$another=array_replace($linked[0],['receipt_id'=>'DEMO-CLUB-2']);
+check('N33 同日同額でも別番号は別入金',count(AC::synchronize([$another],$fees))===3);
 $cancel=$fees;$cancel[0]['status']='cancelled';check('未確定・取消は自動計上せず手入力を保持',count(AC::synchronize($ledger,$cancel))===2);
 check('同じ連携元の重複スナップショットを一度だけ計上',count(AC::synchronize([],[$fees[0],$fees[0]]))===1);
 $conflict=$fees[0];$conflict['amount']++;
@@ -100,6 +114,12 @@ check('予算入力をPRGで保持',$post(['action'=>'budget','year'=>$initial['
 check('古い版の再送を拒否',$office->request($base,['_csrf'=>$csrf,'action'=>'reset','instance'=>$initial['instance'],'revision'=>(string)$initial['revision']])['status']===409);
 check('不正入力は状態を部分更新しない',$post(['action'=>'budget','year'=>2027,'amounts'=>['club_fee'=>'abc']])['status']===422&&$get()['budget']['club_fee']===70000);
 check('手入力の支出を追加',$post(['action'=>'manual','date'=>$initial['month'].'-15','item'=>'supplies','amount'=>'500','detail'=>'<script>alert(1)</script>'])['status']===303&&$get()['report']['expense']===500);
+$clubEntry=['action'=>'manual','date'=>$initial['month'].'-10','item'=>'club_fee','amount'=>'30000'];
+check('N33 連携後の手入力は重複・曖昧な入金・配列を拒否',
+    $post($clubEntry+['receipt_id'=>'ＤＥＭＯ-ＣＬＵＢ-１'])['status']===409&&$post($clubEntry)['status']===409
+    &&$post($clubEntry+['receipt_id'=>['bad']])['status']===422&&$get()['report']['income']===32000);
+check('N33 画面と監査CSVは入金番号を表示',str_contains($office->request($base.'?section=income')['body'],'DEMO-CLUB-1')
+    &&str_contains($office->request($base.'?download=audit')['body'],'入金番号'));
 check('会費再連携しても実績は増えない',$post(['action'=>'sync'])['status']===303&&$get()['report']['income']===32000&&count($get()['report']['audit'])===3);
 $saved=$office->request($base.'?download=budget')['body'];check('HTTPで予算保存・再読込',$post(['action'=>'budget_import','csv_text'=>$saved])['status']===303&&$get()['budget']['club_fee']===70000);
 check('別サインインへ確認データを共有しない',(function()use($base){$other=new Browser();$other->login(7);$s=json_decode($other->request($base.'?format=json')['body'],true);return $s['budget']['club_fee']===60000;})());

@@ -20,22 +20,48 @@ final class MaterialsReview
     public static function initial(int $owner):array
     {
         $now=new \DateTimeImmutable('now',new \DateTimeZone('Asia/Tokyo'));$month=$now->modify('first day of last month')->format('Y-m');$year=(int)substr($month,0,4);
-        $fees=[['id'=>'DEMO-MEMBER-1','status'=>'confirmed','item'=>'member_fee','date'=>$month.'-12','amount'=>2000,'detail'=>'架空会員の会費','memo'=>'自動連携の確認例','registered_at'=>$month.'-13 09:00:00']];
-        $fees=array_map(static fn($r)=>AccountingPolicy::receipt(['persons'=>1,'receipt_id'=>$r['id'],'item'=>$r['item'],'amount'=>$r['amount'],'paid_on'=>$r['date'],'confirmed_at'=>$r['registered_at']]),$fees);
-        $club=AccountingReview::entry(['item'=>'club_fee','date'=>$month.'-10','amount'=>30000,'detail'=>'架空クラブの年会費','memo'=>'手入力の確認例'],$month.'-11 09:00:00 JST','manual:DEMO-CLUB-1');
-        return ['schema'=>2,'owner'=>$owner,'created'=>time(),'instance'=>bin2hex(random_bytes(16)),'revision'=>1,'year'=>$year,'month'=>$month,'budgets'=>[$year=>AccountingReview::budget(['club_fee'=>60000,'member_fee'=>20000,'meeting'=>10000,'supplies'=>5000])],'ledger'=>AccountingReview::synchronize([$club],$fees),'fees'=>$fees,'balances'=>[],'closed'=>[],'club'=>self::sampleClub(),'departments'=>[],'budget_status'=>[],'month_approved'=>[],'refunds'=>[],'terms'=>[]];
+        $fees=[
+            AccountingPolicy::receipt(['persons'=>1,'receipt_id'=>'DEMO-MEMBER-1','item'=>'member_fee','amount'=>2000,'paid_on'=>$month.'-12','confirmed_at'=>$month.'-13 09:00:00']),
+            self::clubReceipt($month),
+        ];
+        return ['schema'=>2,'owner'=>$owner,'created'=>time(),'instance'=>bin2hex(random_bytes(16)),'revision'=>1,'year'=>$year,'month'=>$month,'budgets'=>[$year=>AccountingReview::budget(['club_fee'=>60000,'member_fee'=>20000,'meeting'=>10000,'supplies'=>5000])],'ledger'=>AccountingReview::synchronize([],$fees),'fees'=>$fees,'balances'=>[],'closed'=>[],'club'=>self::sampleClub(),'departments'=>[],'budget_status'=>[],'month_approved'=>[],'refunds'=>[],'terms'=>[]];
     }
-    /** 旧画面で入力した予算と手入力明細を失わず、クラブ会費の架空自動行を手入力例へ移す。 */
+    /** 実際の会員や口座は参照しない。旧版の手入力例と同じ入金を使う。 */
+    private static function clubReceipt(string $month):array
+    {
+        return AccountingPolicy::receipt(['persons'=>1,'receipt_id'=>'DEMO-CLUB-1','item'=>'club_fee','amount'=>30000,
+            'paid_on'=>$month.'-10','confirmed_at'=>$month.'-11 09:00:00']);
+    }
+
+    /** 旧画面の予算、手入力と会費の連携元を保持し、架空の入金番号を補う。 */
     public static function upgrade(array $state):array
     {
+        if(($state['schema']??null)===2){
+            // 以前の画面が生成した固定の例だけに番号を補う。手入力、返金の参照先、締め済みの金額は残す。
+            if(!in_array('DEMO-CLUB-1',array_column($state['fees'],'id'),true)){
+                foreach($state['ledger'] as &$line){
+                    if($line['item']==='club_fee'&&in_array($line['key'],['manual:DEMO-CLUB-1','fee:DEMO-CLUB-1'],true)){
+                        $line['receipt_id']='DEMO-CLUB-1';
+                        $state['fees'][]=self::clubReceipt($state['month']);
+                        break;
+                    }
+                }
+                unset($line);
+            }
+            foreach($state['ledger'] as &$line){
+                if($line['source']==='portal_fee_example'&&str_starts_with($line['key'],'fee:')){$line['receipt_id']=substr($line['key'],4);}
+            }
+            unset($line);
+            return $state;
+        }
         if(($state['schema']??null)!==1){return $state;}
-        $state['fees']=array_values(array_filter($state['fees'],static fn($r)=>$r['item']==='member_fee'));
-        foreach($state['ledger'] as &$r){if($r['source']==='portal_fee_example'&&$r['item']!=='member_fee'){$r['source']='manual';}}unset($r);
+        $state['fees']=array_values(array_filter($state['fees'],static fn($r)=>in_array($r['item'],['member_fee','club_fee'],true)));
+        foreach($state['ledger'] as &$r){if($r['source']==='portal_fee_example'&&!in_array($r['item'],['member_fee','club_fee'],true)){$r['source']='manual';}}unset($r);
         $state['club']=array_intersect_key($state['club'],self::CLUB_FIELDS+['same_contact'=>true,'region_other'=>true]);
         $state+=['departments'=>[],'budget_status'=>[],'month_approved'=>[],'refunds'=>[],'terms'=>[]];$state['schema']=2;
         // 変更前の確認用セッションもF19の集計方法に合わせる。
         foreach($state['refunds'] as $key=>$refund){$state['refunds'][$key]['included_in_totals']=true;}
-        return $state;
+        return self::upgrade($state);
     }
     /** 実在情報を含まない入力例。会社名は任意、連絡先の省略は兼任選択時だけ。 */
     public static function sampleClub():array
@@ -100,6 +126,7 @@ final class MaterialsReview
             $row=AccountingReview::entry($in,gmdate('Y-m-d H:i:s').' UTC','manual:'.$state['revision']);
             if(isset($state['closed'][substr($row['date'],0,7)])){throw new HttpFailure(409,'確認用に確定した月です。事務局長の解除例を先に試してください');}
             if($row['item']==='contribution'){$d=AccountingWorkflow::department($in['department_name']??null,0);$row['department']=$d['name'];}
+            AccountingReview::checkManual($state['ledger'],$row);
             $state['ledger'][]=$row;unset($state['month_approved'][substr($row['date'],0,7)]);
         }elseif($action==='sync'){
             foreach($state['fees'] as $fee){if(isset($state['closed'][substr($fee['date'],0,7)])){throw new HttpFailure(409,'確定済み月への連携例は保留します');}}

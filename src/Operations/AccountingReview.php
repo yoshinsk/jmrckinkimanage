@@ -38,19 +38,63 @@ final class AccountingReview
         $item=$in['item']??null;$date=$in['date']??null;$detail=$in['detail']??'';$memo=$in['memo']??'';
         if(!is_string($item)||!isset(self::ITEMS[$item])||!is_string($date)||!is_string($detail)||!is_string($memo)||mb_strlen($detail)>200||mb_strlen($memo)>1000||preg_match('/[\x00-\x08\x0b\x0c\x0e-\x1f]/',$detail.$memo)){throw new HttpFailure(422,'科目・費目明細・備考を確認してください');}
         if($item==='member_fee'&&!$automatic){throw new HttpFailure(422,'個人会員費は確認済み入金の連携を使います。まとめ払いは事務局の照合が必要です');}
-        return ['key'=>$key,'source'=>'manual','registered_at'=>$registeredAt,'date'=>self::date($date),'item'=>$item,'amount'=>self::money($in['amount']??null),'detail'=>trim($detail),'memo'=>trim($memo)];
+        $receipt=$in['receipt_id']??'';
+        if(!is_string($receipt)||($receipt!==''&&($item!=='club_fee'||!preg_match('/^[A-Za-z0-9_-]{1,64}$/D',$receipt)))){
+            throw new HttpFailure(422,'入金番号はクラブ年会費のときだけ、半角の英数字、ハイフン、下線で入力してください。');
+        }
+        return ['key'=>$key,'source'=>'manual','receipt_id'=>$receipt,'registered_at'=>$registeredAt,'date'=>self::date($date),'item'=>$item,'amount'=>self::money($in['amount']??null),'detail'=>trim($detail),'memo'=>trim($memo)];
     }
+    /** N33。手入力を後から追加する場合も、既存の入金番号と番号不明の候補を確認する。 */
+    public static function checkManual(array $ledger,array $row):void
+    {
+        if($row['item']!=='club_fee'){return;}
+        foreach($ledger as $other){
+            $number=$other['receipt_id']??'';
+            if($number!==''&&$number===$row['receipt_id']){
+                throw new HttpFailure(409,'その入金番号はすでに明細にあります。新しい明細は追加していません。');
+            }
+            if(($number===''||$row['receipt_id']==='')&&$other['item']==='club_fee'
+                &&$other['date']===$row['date']&&$other['amount']===$row['amount']){
+                throw new HttpFailure(409,'同じ日付と金額のクラブ年会費があります。別の入金かどうか、入金番号を確認してください。');
+            }
+        }
+    }
+
     /** 会費連携の試算。最新スナップショットで置換し、再実行・訂正・取消で金額を重ねない。実DBの計上時点は未接続。 */
     public static function synchronize(array $ledger,array $fees):array
     {
         if(count($ledger)>2000||count($fees)>2000){throw new HttpFailure(422,'確認用明細は2000件以内です');}
         $out=array_values(array_filter($ledger,static fn($r)=>$r['source']==='manual'));$seen=[];
+        // 入金番号で照合する。日付と金額だけで自動的に同じ入金とみなさない。
+        $manual=[];$unknown=[];
+        foreach($out as $line){
+            if($line['item']!=='club_fee'){continue;}
+            $number=$line['receipt_id']??'';
+            if($number===''){$unknown[$line['date']][$line['amount']]=true;continue;}
+            if(isset($manual[$number])){throw new HttpFailure(409,'手入力の入金番号が重複しています。明細を確認してください。');}
+            $manual[$number]=$line;
+        }
         foreach($fees as $fee){
             $id=$fee['id']??null;$kind=$fee['item']??null;
             if(!is_string($id)||!preg_match('/^[A-Za-z0-9_-]{1,64}$/D',$id)||!in_array($kind,['member_fee','club_fee'],true)||!in_array($fee['status']??null,['confirmed','cancelled','pending'],true)){throw new HttpFailure(422,'会費連携は個人会員費とクラブ年会費だけです。スポーツ安全保険・救済基金は含めません');}
             if(isset($seen[$id])){if($seen[$id]!==$fee){throw new HttpFailure(409,'同じ連携元に異なる内容があります');}continue;}$seen[$id]=$fee;
+            if(isset($manual[$id])&&$fee['status']!=='confirmed'){
+                throw new HttpFailure(409,'手入力した入金が未確認または取消済みです。入金状況を確認してください。');
+            }
             if($fee['status']!=='confirmed'){continue;}
-            $row=self::entry($fee,(string)($fee['registered_at']??''),'fee:'.$id,true);$row['source']='portal_fee_example';$out[]=$row;
+            $row=self::entry($fee,(string)($fee['registered_at']??''),'fee:'.$id,true);
+            $row['source']='portal_fee_example';$row['receipt_id']=$id;
+            if(isset($manual[$id])){
+                $match=$manual[$id];
+                if($kind!==$match['item']||$row['amount']!==$match['amount']||$row['date']!==$match['date']){
+                    throw new HttpFailure(409,'同じ入金番号で科目、金額、入金日のいずれかが違います。手入力の明細を確認してください。');
+                }
+                continue;
+            }
+            if($kind==='club_fee'&&isset($unknown[$row['date']][$row['amount']])){
+                throw new HttpFailure(409,'入金番号のない手入力分と日付と金額が同じです。クラブ年会費の明細を確認してください。');
+            }
+            $out[]=$row;
         }
         if(count($out)>2000){throw new HttpFailure(422,'確認用明細は2000件以内です');}return $out;
     }
