@@ -267,6 +267,9 @@ PROFILES['core-urls-20261222']=(CORE_URLS,CORE_URLS)
 STAFF_NOTICE = ['src/Mail/PortalMailer.php', 'src/Auth/StaffRoleService.php', 'public/manage/_bootstrap.php', 'public/manage/staff-roles.php', 'public/manage/staff-invite.php', 'public/manage/index.php']
 TEMPORARY_HOLD = ['src/Billing/BillingService.php', 'public/manage/billing.php', 'public/manage/bank-settings.php']
 INTAKE_DATE = ['src/Club/ClubIntakeService.php', 'public/manage/club-register.php']
+# N75。既存の入口は最後に更新し、復元時は入口から先に戻す。
+CLUB_MEMBERS = ['src/Profile/ClubMemberRoster.php','public/manage/club-members.php','public/manage/index.php','public/manage/_review-workspace.php','public/manage/review.php']
+PROFILES['club-members-20261225']=(CLUB_MEMBERS,CLUB_MEMBERS[2:])
 ACCOUNTING_FEES = ['src/Operations/AccountingReview.php','src/Operations/MaterialsReview.php','public/manage/accounting-review.php']
 PROFILES['accounting-fees-20261224']=(ACCOUNTING_FEES,ACCOUNTING_FEES)
 CLUB_APPROVAL_MAIL = ['public/entry/login.php','src/Mail/ClubActivityMail.php','src/Billing/BillingService.php','public/manage/club-finance.php']
@@ -371,7 +374,7 @@ class Release:
         require(all(state['flags'][k] is False for k in ['license_self_service_enabled',
                 'insurance_intents_enabled', 'yucho_import_enabled']), 'Held feature enabled')
         require(state['years'] == '2027\tshadow', 'Year source mode changed')
-        if self.profile in ['invite-sender-20261215', 'operation-help-20261215', 'entry-help-20261215', 'portal-contact-20261216', 'club-jaf-20261216', 'club-refund-20261216', 'club-refund-20261217', 'club-bank-20261217', 'club-refund-20261218', 'club-followup-20261218', 'club-activity-mail-20261218', 'club-resend-20261218','club-roster-20261219','office-records-20261220','club-guide-20261220','member-prep-20261220','member-profile-20261220','general-independent-20261221','club-fee-notice-20261221','club-fee-wording-20261221','club-intake-guard-20261221','club-duplicate-cancel-20261221','core-urls-20261222','staff-notice-20261222','temporary-hold-20261223','intake-date-20261223','mail-login-20261223','club-approval-mail-20261223','accounting-fees-20261224']:
+        if self.profile in ['invite-sender-20261215', 'operation-help-20261215', 'entry-help-20261215', 'portal-contact-20261216', 'club-jaf-20261216', 'club-refund-20261216', 'club-refund-20261217', 'club-bank-20261217', 'club-refund-20261218', 'club-followup-20261218', 'club-activity-mail-20261218', 'club-resend-20261218','club-roster-20261219','office-records-20261220','club-guide-20261220','member-prep-20261220','member-profile-20261220','general-independent-20261221','club-fee-notice-20261221','club-fee-wording-20261221','club-intake-guard-20261221','club-duplicate-cancel-20261221','core-urls-20261222','staff-notice-20261222','temporary-hold-20261223','intake-date-20261223','mail-login-20261223','club-approval-mail-20261223','accounting-fees-20261224','club-members-20261225']:
             require(all(state['flags'][k] is True for k in ['club_intake_enabled','staff_role_requests_enabled',
                     'staff_invitations_enabled']), 'Club or staff settings changed')
             require(not state['flags']['temporary_intake_enabled'] and not state['flags']['license_export_enabled'],

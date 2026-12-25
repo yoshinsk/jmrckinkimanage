@@ -139,6 +139,8 @@ final class JmrcReviewWorkspace
         if(!$this->visible('affiliations')){throw new \Jmrc\Auth\HttpFailure(403,'この立場では出力できません');}
         $this->requireVersion($input);
         if(!$this->state['profile']||!$this->state['member']['submitted']){throw new \Jmrc\Auth\HttpFailure(422,'先に架空の個人会員申請を確認してください');}
+        // N75。所属承認を待つ間はCSV・Excelを直接要求しても出力しない。
+        if(!$this->state['member']['approved']){throw new \Jmrc\Auth\HttpFailure(409,'先に所属を承認してください。');}
         return \Jmrc\Profile\ClubMemberView::project(['jaf_number'=>$this->state['license']['number']??'']+$this->state['profile']);
     }
 

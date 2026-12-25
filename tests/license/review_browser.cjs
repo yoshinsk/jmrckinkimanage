@@ -56,6 +56,10 @@ async function run(engine,name,device){
   await p.screenshot({path:`/artifacts/${name}-review-member-privacy.png`,fullPage:true});
   await role('club');await go('affiliations');
   check(name+' 12/5 代表の表示に生年月日の値なし',!(await p.locator('main').innerText()).includes('1990-04-01'));
+  // このセッションでは冒頭の会員証の例で承認済み。いったん所属を差し戻してから境界を確認する。
+  await submit('所属を差し戻す');
+  check(name+' N75 所属承認前は名簿を保存できない',await p.getByRole('form',{name:'架空の会員一覧CSV'}).count()===0);
+  await submit('所属を承認する');
   const csvForm=p.getByRole('form',{name:'架空の会員一覧CSV',exact:true});
   const csvData=await csvForm.locator('input[name]').evaluateAll(xs=>Object.fromEntries(xs.map(x=>[x.name,x.value])));
   const memberCsv=await c.request.post('https://web/manage/review.php?screen=affiliations',{form:csvData});

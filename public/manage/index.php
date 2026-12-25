@@ -49,6 +49,14 @@ if ($refunds['office'] || $refunds['items'] || $refunds['pending']) {
     $groups['会費・クラブ'][] = ['title'=>'クラブの返金用口座','url'=>'club-refund.php',
         'description'=>$refunds['pending']?'クラブと返金額を確認して承認します。':($refunds['office']?'返金先を照合し、代表者に口座の確認を依頼します。振込が済んだら結果を記録します。':'事務局から届いた依頼を開き、返金先の口座を確認してください。'),'enabled'=>true];
 }
+// N75。明示的に閲覧を認めた代表だけに、現在の担当クラブの名簿を案内する。
+if ($portalReady && $clubIds && $canForAnyClub('club.members.read')) {
+    require_once dirname($authBootstrap).'/Profile/ClubMemberRoster.php';
+    if (\Jmrc\Profile\ClubMemberRoster::clubs($db,(int)$identity['id'])) {
+        $groups['会費・クラブ'][]=['title'=>'クラブの会員名簿','url'=>'club-members.php',
+            'description'=>'所属を承認した方を確認し、CSVやExcelで保存できます。','enabled'=>true];
+    }
+}
 if ($canForAnyClub('club.registration.write')) {
     $groups['会費・クラブ'][] = ['title'=>'正会員クラブの年度登録','url'=>'clubs.php','description'=>'担当クラブの年度登録・年会費を確認します。','enabled'=>$portalReady];
 }
