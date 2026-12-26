@@ -14,7 +14,7 @@ import deploy_information_preview as deploy
 class LabRelease(deploy.Release):
     """ファイル操作は実行し、DB集計とFPM呼出しだけを架空状態へ置換する。"""
     def snapshot(self):
-        staff_enabled = self.profile in ['club-members-20261225','invite-sender-20261215','operation-help-20261215','entry-help-20261215','portal-contact-20261216','club-jaf-20261216','club-refund-20261216','club-refund-20261217', 'club-bank-20261217', 'club-refund-20261218']
+        staff_enabled = self.profile in ['club-fee-parts-20261226','club-members-20261225','invite-sender-20261215','operation-help-20261215','entry-help-20261215','portal-contact-20261216','club-jaf-20261216','club-refund-20261216','club-refund-20261217', 'club-bank-20261217', 'club-refund-20261218']
         return {'release_root': str(self.source), 'protected_files': {'config': deploy.sha(self.private/'auth.config.php')},
                 'business_checksums': 'fixture', 'counts': {'users': 1},
                 'flags': {'license_self_service_enabled': False, 'insurance_intents_enabled': False,
@@ -576,6 +576,28 @@ class ReleaseTest(unittest.TestCase):
             payload['files'][name]['new_sha256'] = deploy.sha(path)
         (self.stage/'payload.json').write_text(json.dumps(payload))
         return update, payload
+
+    def test_club_fee_parts_restore(self):
+        # N61。追加した内訳確認と既存画面の復元を確認し、他の入口を対象にできないことも検証する。
+        (self.release.source/'src/Club').mkdir(parents=True,exist_ok=True)
+        update,_=self.confirmed_stage('club-fee-parts-20261226')
+        self.assertEqual(set(update.order)-set(update.existing),{'public/manage/club-fee-parts.php','src/Club/ClubFeeParts.php'})
+        with self.assertRaisesRegex(RuntimeError,'allowlist'):
+            update.target('public/entry/login.php')
+        before=update.preflight()
+        backup=Path(update.apply(self.stage)['backup'])
+        update.restore(backup,json.loads((backup/'manifest.json').read_text()))
+        self.assertEqual(update.preflight(),before)
+
+    def test_club_fee_parts_failure_restores(self):
+        # キャッシュ更新に失敗した場合も、内訳確認の入口と依存先を一緒に戻す。
+        (self.release.source/'src/Club').mkdir(parents=True,exist_ok=True)
+        update,_=self.confirmed_stage('club-fee-parts-20261226')
+        before=update.preflight()
+        update.fail_cache_once=True
+        with self.assertRaisesRegex(RuntimeError,'Synthetic cache failure'):
+            update.apply(self.stage)
+        self.assertEqual(update.preflight(),before)
 
     def test_club_members_restore(self):
         # N75。追加した名簿と既存画面の復元を確認し、他の入口を対象にできないことも検証する。

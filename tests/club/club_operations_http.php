@@ -101,12 +101,41 @@ declare(strict_types=1);
     // 架空の受信箱から、この申請に対する年度承認の依頼だけを抽出する。
     $approvalMails=static function()use($id):array{
         $rows=array_map(static fn($line)=>json_decode($line,true),file('/tmp/lab-club-notices',FILE_IGNORE_NEW_LINES));
-        return array_values(array_filter($rows,static fn($m)=>str_starts_with($m[1],'【承認依頼】')&&str_contains($m[1],"申請番号 $id）")));
+        return array_values(array_filter($rows,static fn($m)=>str_starts_with($m[1],'【承認依頼】')&&str_contains($m[1],"申請番号 {$id}）")));
     };
     check('一部入金では年度承認を依頼しない',!$approvalMails());
     check('N66 初回の通帳確認日を記録',$r['payments'][0]['passbook_on']===$day);
     $details=$office->request($path.'?intake='.$id)['body'];
     $confirmed=(new DateTimeImmutable($r['payments'][0]['confirmed_at'],new DateTimeZone('UTC')))->setTimezone(new DateTimeZone('Asia/Tokyo'))->format('Y/m/d H:i');
+    // N61。事務局が既存の一部入金を検算する。保存の有効化は隔離DBを使う直接試験だけ。
+    $partsPath='/manage/club-fee-parts.php?intake='.$id;
+    $preview=$office->request($partsPath);
+    check('N61 事務局だけが合算請求の内訳を開ける',str_contains($details,$partsPath)&&$preview['status']===200
+        &&$clubUser->request($partsPath)['status']===403&&$finance->request($partsPath)['status']===403
+        &&preg_match('/name="version" value="([a-f0-9]{64})"/',$preview['body'],$match)===1);
+    $receipt=(int)$r['payments'][0]['id'];
+    $form=['action'=>'check','_csrf'=>identity($office)['csrf'],'intake'=>$id,'version'=>$match[1],
+        'parts'=>[$receipt=>['annual'=>'3000','joining'=>'2000']]];
+    $trial=$office->request($partsPath,$form);
+    check('N61 5千円を3千円と2千円に分けて両方の残額を確認', $trial['status']===200
+        &&str_contains($trial['body'],'17,000円')&&str_contains($trial['body'],'8,000円')&&!str_contains($trial['body'],'value="save"'));
+    foreach([['parts'=>[$receipt=>['annual'=>'0','joining'=>'100']]],['parts'=>[$receipt=>['annual'=>'-1','joining'=>'5001']]]] as $bad){
+        check('N61 合計不一致・負数を拒否 '.$bad['parts'][$receipt]['annual'],$office->request($partsPath,$bad+$form)['status']===422);
+    }
+    check('N61 別の入金・古い明細・CSRFを拒否',$office->request($partsPath,['parts'=>[999999=>['annual'=>'10']]]+$form)['status']===409
+        &&$office->request($partsPath,['version'=>'old']+$form)['status']===409
+        &&$office->request($partsPath,['_csrf'=>'invalid']+$form)['status']===400);
+    check('N61 検算だけでは保存せず直接の保存も拒否',$office->request($partsPath,['action'=>'save','checked'=>'1']+$form)['status']===409
+        &&!(int)$db->query('SELECT COUNT(*) FROM portal_club_fee_parts')->fetchColumn()&&!$approvalMails());
+    require_once '/srv/auth/src/Club/ClubFeeParts.php';
+    $stored=new \Jmrc\Club\ClubFeeParts($db,['club_fee_parts_enabled'=>true]+$cfg);
+    $saveParts=['version'=>$stored->inspect(7,$id)['version'],'checked'=>'1']+$form;
+    $stored->inspect(7,$id,$saveParts,true);
+    $partsView=$stored->inspect(7,$id);
+    check('N61 隔離DBで内訳と履歴を一度だけ保存',$partsView['pending']===[]&&$partsView['annual']===17000&&$partsView['joining']===8000
+        &&(int)$db->query("SELECT COUNT(*) FROM portal_audit_events WHERE action='CLUB_FEE_PARTS_RECORDED' AND entity_id=$receipt")->fetchColumn()===1);
+    try{$stored->inspect(7,$id,$saveParts,true);check('N61 二重登録を拒否',false);}
+    catch(\Jmrc\Auth\HttpFailure $ex){check('N61 二重登録を拒否',$ex->status===409);}
     check('明細で実入金日と事務局の確認日時を日本時間で区別',str_contains($details,'実際の入金日（日本時間）</dt><dd>'.str_replace('-','/',$day))&&str_contains($details,'システムに記録した日時（日本時間）</dt><dd>'.$confirmed));
     $expected=(new DateTimeImmutable($day.'T00:00:00+09:00'))->setTimezone(new DateTimeZone('UTC'))->format('Y-m-d H:i:s.u');check('実入金日と確認時刻を区別して保存',$r['payments'][0]['received_at']===$expected&&$r['payments'][0]['confirmed_at']!==$expected);
     $payCount=(int)$db->query('SELECT COUNT(*) FROM portal_payments')->fetchColumn();check('同じ入金を再送しても一件',$post($finance,$id,'confirm',$data)['status']===200&&(int)$db->query('SELECT COUNT(*) FROM portal_payments')->fetchColumn()===$payCount);
@@ -120,10 +149,32 @@ declare(strict_types=1);
     check('N66 日付の訂正は確認操作日時と金額を維持',$edited['status']===200&&$paid['passbook_on']===$day&&$paid['confirmed_at']===$r['payments'][0]['confirmed_at']&&(int)$paid['amount_yen']===5000);
     $history=$office->request($path.'?intake='.$id)['body'];
     check('N66 変更前後・担当者・再送拒否',str_contains($history,$day.' → '.$changed)&&str_contains($history,'担当者ID 7')&&$post($office,$id,'correct_dates',$correction)['status']===409);
+    try{$stored->inspect(7,$id);check('N61 入金日の訂正後は再照合',false);}
+    catch(\Jmrc\Auth\HttpFailure $ex){check('N61 入金日の訂正後は再照合',$ex->status===409);}
     $finalPayment=['amount'=>'27000','reference'=>'C5-SECOND','operation'=>bin2hex(random_bytes(24)),'received_on'=>$day];
     $res=$post($office,$id,'confirm',$finalPayment);$r=json_decode($res['body'],true);
     check('事務局も入金確認でき過入金は未充当で保持',$res['status']===200&&(int)$r['invoice']['balance_yen']===0&&$r['payments'][1]['unallocated_yen']===2000&&!$r['eligibility']['ready']);
     $requests=$approvalMails();
+    // 本番と同じ検算モードでは、2回の入金をまとめて指定しても入金や承認依頼を増やさない。
+    $inspect=new \Jmrc\Club\ClubFeeParts($db,$cfg);
+    try{$inspect->inspect(7,$id);check('N61 過入金の内訳は先に照合',false);}
+    catch(\Jmrc\Auth\HttpFailure $ex){check('N61 過入金の内訳は先に照合',$ex->status===409);}
+    // 隔離試験の架空入金だけを一時的に満額へ合わせる。後続の過入金試験へ同じ条件で戻す。
+    $second=(int)$r['payments'][1]['id'];
+    $db->exec("UPDATE portal_payments SET amount_yen=25000 WHERE id=$second AND amount_yen=27000");
+    try{
+        $both=$inspect->inspect(7,$id);
+        check('N61 二回分の内訳をそれぞれ入力',count($both['pending'])===2&&$both['pending'][0]===$receipt);
+        $next=$both['pending'][1];
+        $two=['version'=>$both['version'],'parts'=>[$receipt=>['annual'=>'3000','joining'=>'2000'],$next=>['annual'=>'17000','joining'=>'8000']]];
+        $balanced=$inspect->inspect(7,$id,$two);
+        check('N61 合計三万円の照合で残額ゼロ・通知の重複なし',$balanced['annual']===0&&$balanced['joining']===0&&$approvalMails()===$requests);
+        $two['parts'][$next]=['annual'=>'16999','joining'=>'8001'];
+        try{$inspect->inspect(7,$id,$two);check('N61 累計で入会金の上限を超えたら拒否',false);}
+        catch(\Jmrc\Auth\HttpFailure $ex){check('N61 累計で入会金の上限を超えたら拒否',$ex->status===422);}
+    }finally{
+        $db->exec("UPDATE portal_payments SET amount_yen=27000 WHERE id=$second AND amount_yen=25000");
+    }
     $eligible=(new \Jmrc\Club\ClubDuties($db))->actors('approve');
     $expected=[];
     foreach(array_diff($eligible,[2]) as $uid){$expected[]=$db->query("SELECT email FROM users WHERE id=$uid")->fetchColumn();}

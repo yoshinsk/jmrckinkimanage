@@ -112,6 +112,7 @@ def main():
     review_paths+=['src/Club/ClubDuties.php','tests/club/club_duties_http.php','tests/auth/seed.php','tests/auth/run_http.php']
     review_paths+=['tests/club/club_readiness_http.php','tests/club/club_refund_http.php','design/phase2/024_club_refund_accounts.sql','src/Club/ClubRefundAccount.php','public/manage/club-refund.php']
     review_paths+=['design/phase2/031_club_organization_annual_2027.sql']
+    review_paths+=['design/phase2/033_club_fee_parts.sql','src/Club/ClubFeeParts.php','public/manage/club-fee-parts.php']
     review_paths+=['design/phase2/032_registered_organization_fees_2027.sql']
     review_paths+=['design/phase2/030_general_independent.sql','tests/license/registered_name_http.php']
     review_paths+=['src/Profile/MemberProfile.php','design/phase2/029_member_profiles.sql','tests/auth/preparation_http.php']
@@ -381,6 +382,7 @@ function send_mail(...$args): bool {
         db_sql((ROOT/'design/phase2/017_regular_organization_fees_2027.sql').read_text(encoding='utf-8'))
         db_sql((ROOT/'design/phase2/018_supporting_organization_fees_2027.sql').read_text(encoding='utf-8'))
         db_sql((ROOT/'design/phase2/031_club_organization_annual_2027.sql').read_text(encoding='utf-8'))
+        db_sql((ROOT/'design/phase2/033_club_fee_parts.sql').read_text(encoding='utf-8'))
         db_sql((ROOT/'design/phase2/032_registered_organization_fees_2027.sql').read_text(encoding='utf-8'))
         db_sql((ROOT/'design/phase2/billing_permissions.sql').read_text(encoding='utf-8'))
         db_sql((ROOT/'design/phase2/club_permissions.sql').read_text(encoding='utf-8'))
